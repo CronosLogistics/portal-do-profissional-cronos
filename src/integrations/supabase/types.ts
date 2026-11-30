@@ -62,6 +62,7 @@ export type Database = {
           editado_em: string | null
           exige_confirmacao: boolean
           expira_em: string | null
+          html_rico: boolean
           id: string
           importante: boolean
           mensagem: string
@@ -79,6 +80,7 @@ export type Database = {
           editado_em?: string | null
           exige_confirmacao?: boolean
           expira_em?: string | null
+          html_rico?: boolean
           id?: string
           importante?: boolean
           mensagem?: string
@@ -96,6 +98,7 @@ export type Database = {
           editado_em?: string | null
           exige_confirmacao?: boolean
           expira_em?: string | null
+          html_rico?: boolean
           id?: string
           importante?: boolean
           mensagem?: string
@@ -1953,7 +1956,9 @@ export type Database = {
         Args: { _id: string }
         Returns: undefined
       }
+      limpar_estilo_aviso: { Args: { _css: string }; Returns: string }
       limpar_html_aviso: { Args: { _html: string }; Returns: string }
+      limpar_html_aviso_rico: { Args: { _html: string }; Returns: string }
       listar_auditoria: {
         Args: {
           _ate: string

@@ -38,5 +38,6 @@ export async function receberAvisoAutomatico(request: Request) {
   }
   const { data, error } = await supabaseAdmin.rpc("receber_aviso_automatico", { _titulo: r.data.titulo, _html: extraido.html });
   if (error) return Response.json({ erro: "Falha ao gravar" }, { status: 500 });
-  return Response.json({ sucesso: true, aviso_id: data });
+  if (extraido.ignoradas.length) console.warn("aviso automático: imagens ignoradas", extraido.ignoradas);
+  return Response.json({ sucesso: true, aviso_id: data, imagens_convertidas: extraido.convertidas, imagens_ignoradas: extraido.ignoradas });
 }
