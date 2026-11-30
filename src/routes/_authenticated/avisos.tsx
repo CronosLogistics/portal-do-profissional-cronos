@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, CheckCheck, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, CheckCheck, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -167,6 +167,7 @@ function Enviados({ onEdit }: { onEdit: (a: AvisoEnviado) => void }) {
   const qc = useQueryClient();
   const me = useCurrentUser();
   const [acompanhamento, setAcompanhamento] = useState<string | null>(null);
+  const [visualizando, setVisualizando] = useState<AvisoExibido | null>(null);
   const enviados = useQuery({ queryKey: [...avisosKey, "enviados"], queryFn: avisosEnviados });
   const [confirmar, setConfirmar] = useState<{ tipo: "arquivar" | "cancelar"; aviso: AvisoEnviado } | null>(null);
   const acao = useMutation({
@@ -204,11 +205,13 @@ function Enviados({ onEdit }: { onEdit: (a: AvisoEnviado) => void }) {
               {a.exige_confirmacao && me.data?.can("avisos.confirmacao") && <Button size="sm" variant="outline" onClick={() => setAcompanhamento(a.id)}><CheckCheck />Acompanhar leituras</Button>}
               {(st === "Agendado" || st === "Publicado") && <Button size="sm" variant="ghost" onClick={() => onEdit(a)}><Pencil />{st === "Agendado" ? "Editar" : "Corrigir"}</Button>}
               {st === "Agendado" && <Button size="sm" variant="ghost" onClick={() => setConfirmar({ tipo: "cancelar", aviso: a })}><Trash2 />Cancelar</Button>}
+              {st === "Arquivado" && <Button size="sm" variant="ghost" onClick={() => setVisualizando({ titulo: a.titulo, mensagem: a.mensagem, perfil_nome: rotuloRemetente(a.perfil_nome, a.autor_nome), publicar_em: a.publicar_em, editado_em: a.editado_em, tipo: a.tipo, ...(a.importante ? { importante: true } : {}) })}><Eye />Visualizar</Button>}
               {(st === "Publicado" || st === "Expirado") && <Button size="sm" variant="ghost" onClick={() => setConfirmar({ tipo: "arquivar", aviso: a })}><Archive />Arquivar</Button>}
             </div>
           </article>
         );
       })}
+      <AvisoLeitura aviso={visualizando} onClose={() => setVisualizando(null)} />
       <AvisoAcompanhamento id={acompanhamento} onClose={() => setAcompanhamento(null)} />
       <AlertDialog open={Boolean(confirmar)} onOpenChange={(o) => !o && setConfirmar(null)}>
         <AlertDialogContent>
