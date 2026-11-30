@@ -77,13 +77,11 @@ describe("Solicitação de férias", () => {
     expect(e.mailto.startsWith("mailto:gestaodepessoas@cronoslogistics.com.br?subject=")).toBe(true);
   });
 
-  it("aparece no menu Formulários apenas para administradores", () => {
+  it.each(([[], ["funcionario"], ["funcionario", "rh"], ["funcionario", "admin"]] as Parameters<typeof principalNav>[0][]).map((roles) => ({ roles })))("libera Solicitação de Férias em Formulários para os perfis $roles", ({ roles }) => {
     const tem = (roles: Parameters<typeof principalNav>[0]) => {
       const grupo = principalNav(roles).find((e) => e.type === "group" && e.id === "formularios");
       return grupo?.type === "group" && grupo.children.some((c) => c.to === "/solicitar-ferias");
     };
-    expect(tem(["funcionario"])).toBe(false);
-    expect(tem(["funcionario", "rh"])).toBe(false);
-    expect(tem(["funcionario", "admin"])).toBe(true);
+    expect(tem(roles)).toBe(true);
   });
 });
