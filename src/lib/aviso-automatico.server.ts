@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { extrairImagensEmbutidas, LIMITE_HTML_AVISO_AUTOMATICO } from "@/lib/aviso-imagens";
 
 const Corpo = z.object({
   titulo: z.string().trim().min(1).max(200),
-  html: z.string().min(1).max(2_000_000),
+  html: z.string().min(1).max(LIMITE_HTML_AVISO_AUTOMATICO),
 });
 
 async function iguais(a: string, b: string) {
@@ -25,8 +26,17 @@ export async function receberAvisoAutomatico(request: Request) {
   try { json = await request.json(); } catch { return Response.json({ erro: "JSON inválido" }, { status: 400 }); }
   const r = Corpo.safeParse(json);
   if (!r.success) return Response.json({ erro: "Esperado { titulo, html }" }, { status: 400 });
+  const extraido = await extrairImagensEmbutidas(r.data.html);
+  if ("erro" in extraido) return Response.json({ erro: extraido.erro }, { status: 400 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc("receber_aviso_automatico", { _titulo: r.data.titulo, _html: r.data.html });
+  for (const img of extraido.imagens) {
+    const { error: falha } = await supabaseAdmin.storage.from("avisos-imagens").upload(img.arquivo, img.bytes, { contentType: img.tipo, upsert: true });
+    if (falha) {
+      console.error("aviso automático: falha ao guardar imagem", falha.message);
+      return Response.json({ erro: "Falha ao guardar imagem" }, { status: 500 });
+    }
+  }
+  const { data, error } = await supabaseAdmin.rpc("receber_aviso_automatico", { _titulo: r.data.titulo, _html: extraido.html });
   if (error) return Response.json({ erro: "Falha ao gravar" }, { status: 500 });
   return Response.json({ sucesso: true, aviso_id: data });
 }

@@ -54,6 +54,7 @@ import { Route as AuthenticatedAdminBeneficioIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminCadastrosIndexRouteImport } from './routes/_authenticated/admin.cadastros.index'
 import { Route as AuthenticatedAdminParceiroIdRouteImport } from './routes/_authenticated/admin.parceiro.$id'
 import { Route as AuthenticatedAdminRecompensaIdRouteImport } from './routes/_authenticated/admin.recompensa.$id'
+import { Route as ApiPublicAvisoImagemArquivoRouteImport } from './routes/api/public/aviso-imagem.$arquivo'
 import { Route as ApiPublicJobsEntraSyncRouteImport } from './routes/api/public/jobs/entra-sync'
 import { Route as ApiPublicJobsInsiderRouteImport } from './routes/api/public/jobs/insider'
 import { Route as AuthenticatedAdminCadastrosCategoriaIdRouteImport } from './routes/_authenticated/admin.cadastros.categoria.$id'
@@ -310,6 +311,12 @@ const AuthenticatedAdminRecompensaIdRoute =
     path: '/recompensa/$id',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiPublicAvisoImagemArquivoRoute =
+  ApiPublicAvisoImagemArquivoRouteImport.update({
+    id: '/api/public/aviso-imagem/$arquivo',
+    path: '/api/public/aviso-imagem/$arquivo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsEntraSyncRoute = ApiPublicJobsEntraSyncRouteImport.update({
   id: '/api/public/jobs/entra-sync',
   path: '/api/public/jobs/entra-sync',
@@ -371,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/admin/cadastros/': typeof AuthenticatedAdminCadastrosIndexRoute
@@ -419,6 +427,7 @@ export interface FileRoutesByTo {
   '/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/admin/cadastros': typeof AuthenticatedAdminCadastrosIndexRoute
@@ -470,6 +479,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/_authenticated/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/_authenticated/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/_authenticated/admin/cadastros/': typeof AuthenticatedAdminCadastrosIndexRoute
@@ -521,6 +531,7 @@ export interface FileRouteTypes {
     | '/admin/beneficio/$id'
     | '/admin/parceiro/$id'
     | '/admin/recompensa/$id'
+    | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/admin/cadastros/'
@@ -569,6 +580,7 @@ export interface FileRouteTypes {
     | '/admin/beneficio/$id'
     | '/admin/parceiro/$id'
     | '/admin/recompensa/$id'
+    | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/admin/cadastros'
@@ -619,6 +631,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/beneficio/$id'
     | '/_authenticated/admin/parceiro/$id'
     | '/_authenticated/admin/recompensa/$id'
+    | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/_authenticated/admin/cadastros/'
@@ -633,6 +646,7 @@ export interface RootRouteChildren {
   ApiPublicAvisoFeriasRoute: typeof ApiPublicAvisoFeriasRoute
   ApiPublicCompiladoElogiosRoute: typeof ApiPublicCompiladoElogiosRoute
   ApiPublicPartnerLogoRoute: typeof ApiPublicPartnerLogoRoute
+  ApiPublicAvisoImagemArquivoRoute: typeof ApiPublicAvisoImagemArquivoRoute
   ApiPublicJobsEntraSyncRoute: typeof ApiPublicJobsEntraSyncRoute
   ApiPublicJobsInsiderRoute: typeof ApiPublicJobsInsiderRoute
 }
@@ -954,6 +968,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRecompensaIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/public/aviso-imagem/$arquivo': {
+      id: '/api/public/aviso-imagem/$arquivo'
+      path: '/api/public/aviso-imagem/$arquivo'
+      fullPath: '/api/public/aviso-imagem/$arquivo'
+      preLoaderRoute: typeof ApiPublicAvisoImagemArquivoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/entra-sync': {
       id: '/api/public/jobs/entra-sync'
       path: '/api/public/jobs/entra-sync'
@@ -1083,6 +1104,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAvisoFeriasRoute: ApiPublicAvisoFeriasRoute,
   ApiPublicCompiladoElogiosRoute: ApiPublicCompiladoElogiosRoute,
   ApiPublicPartnerLogoRoute: ApiPublicPartnerLogoRoute,
+  ApiPublicAvisoImagemArquivoRoute: ApiPublicAvisoImagemArquivoRoute,
   ApiPublicJobsEntraSyncRoute: ApiPublicJobsEntraSyncRoute,
   ApiPublicJobsInsiderRoute: ApiPublicJobsInsiderRoute,
 }

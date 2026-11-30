@@ -1,5 +1,6 @@
 import sanitizeHtml from "sanitize-html";
 import { gifPermitido } from "@/lib/giphy";
+import { imagemAvisoPermitida } from "@/lib/aviso-imagens";
 
 export function limparTextoFormatado(html: string) {
   return sanitizeHtml(html, {
@@ -8,8 +9,8 @@ export function limparTextoFormatado(html: string) {
     allowedSchemes: ["https", "http", "mailto"],
     allowedSchemesByTag: { img: ["https"] },
     allowProtocolRelative: false,
-    // GIFs: only Giphy-hosted images, mirroring limpar_html_aviso in the database.
-    exclusiveFilter: (frame) => frame.tag === "img" && !gifPermitido(frame.attribs["src"]),
+    // Images: Giphy GIFs or portal-served notice images, mirroring limpar_html_aviso in the database.
+    exclusiveFilter: (frame) => frame.tag === "img" && !gifPermitido(frame.attribs["src"]) && !imagemAvisoPermitida(frame.attribs["src"]),
   });
 }
 
