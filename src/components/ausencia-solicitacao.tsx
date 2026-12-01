@@ -39,15 +39,19 @@ export function AusenciaSolicitacao() {
   }
 
   return <>
-    <article className="rounded-lg border border-border bg-card p-5">
-      <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
+    <section aria-labelledby="titulo-ausencia" className="max-w-2xl py-2">
+      <div className="mb-4 flex items-center gap-3">
         <CalendarPlus className="size-6 shrink-0 text-secondary" aria-hidden="true" />
-        <h2 className="text-base font-bold text-foreground">Comunicação de ausência</h2>
+        <h2 id="titulo-ausencia" className="text-lg font-bold text-foreground">Comunicação de ausência</h2>
       </div>
-      <Button className="w-full" onClick={() => setAberto(true)}>
+      <div className="mb-6 space-y-3 text-sm leading-relaxed text-muted-foreground">
+        <p>Comunique uma ausência pontual, de dia inteiro ou meio período, para Rayane Betin, Gestão de Pessoas e seu coordenador ou supervisor vinculado ao perfil.</p>
+        <p>Informe a data, o período e, se desejar, uma observação. O Outlook será aberto com o e-mail preenchido para você revisar e enviar. Nenhum registro será salvo no portal.</p>
+      </div>
+      <Button onClick={() => setAberto(true)}>
         <Mail aria-hidden="true" /> Informar ausência
       </Button>
-    </article>
+    </section>
     <Dialog open={aberto} onOpenChange={(valor) => { if (!valor) fechar(); }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
