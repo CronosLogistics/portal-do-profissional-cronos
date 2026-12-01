@@ -8,11 +8,11 @@ describe("Comunicação de ausência", () => {
     expect(endereco).toBe("mailto:gestaodepessoas@cronoslogistics.com.br;rayane.betin@cronoslogistics.com.br;coordenador@cronoslogistics.com.br");
     const query = new URLSearchParams(parametros);
     expect(query.get("subject")).toBe("Comunicação de Ausência – Maria");
-    expect(query.get("body")).toBe("Oi Rayane, 10/12/2026 no período meio período irei me ausentar por consulta médica & exames.");
+    expect(query.get("body")).toBe("Oi Rayane, no dia 10/12/2026, irei me ausentar durante meio período por consulta médica & exames.");
   });
   it("gera o e-mail de dia inteiro sem exigir observação", () => {
     const link = emailAusencia({ data: "2026-12-10", periodo: "Dia inteiro" }, "Maria", destinatariosAusencia(null));
-    expect(new URLSearchParams(link.split("?")[1]).get("body")).toBe("Oi Rayane, 10/12/2026 no período dia inteiro irei me ausentar.");
+    expect(new URLSearchParams(link.split("?")[1]).get("body")).toBe("Oi Rayane, no dia 10/12/2026, irei me ausentar durante o dia inteiro.");
   });
   it("aceita somente meio período ou dia inteiro", () => {
     expect(ausenciaSchema.safeParse({ data: "2026-12-10", periodo: "Meio período" }).success).toBe(true);

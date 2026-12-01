@@ -14,7 +14,8 @@ export const ausenciaSchema = z.object({
 export function mensagemAusencia(pedido: z.input<typeof ausenciaSchema>): string {
   const { data, periodo, observacao } = ausenciaSchema.parse(pedido);
   const [ano, mes, dia] = data.split("-");
-  return `Oi Rayane, ${dia}/${mes}/${ano} no período ${periodo.toLocaleLowerCase("pt-BR")} irei me ausentar${observacao ? ` por ${observacao}` : ""}.`;
+  const duracao = periodo === "Dia inteiro" ? "durante o dia inteiro" : "durante meio período";
+  return `Oi Rayane, no dia ${dia}/${mes}/${ano}, irei me ausentar ${duracao}${observacao ? ` por ${observacao}` : ""}.`;
 }
 
 export function emailAusencia(pedido: z.input<typeof ausenciaSchema>, nome: string, destinatarios: readonly string[]): string {
