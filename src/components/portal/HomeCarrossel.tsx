@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Briefcase, CakeSlice, CalendarCheck, CalendarHeart, ChevronLeft, ChevronRight, Heart, MapPin, Medal, Newspaper, UserPlus } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { muralKey, muralVigentes, TIPOS_MURAL_CELEBRACAO, urlImagem, type PostVigente, type TipoMural } from "@/lib/mural-client";
-import { AvisoLeitura, type AvisoExibido } from "@/components/avisos/AvisoLeitura";
+import type { AvisoExibido } from "@/components/avisos/AvisoLeitura";
 import { avisosKey, compiladoVigente, insiderVigente } from "@/lib/avisos-client";
 import { CRONOS_DAY_FIM, formatarDataBrasilia } from "@/lib/avisos-rules";
 
@@ -17,13 +17,21 @@ const CRONOS_DAY_INICIO = new Date("2026-12-12T00:00:00-03:00");
  * demais posts gerais, Cronos Insider e Compilado de elogios.
  * Posição sem conteúdo vigente não aparece; sem nenhum slide, o carrossel some.
  */
-export function HomeCarrossel() {
+const carregarLeitor = () => import("@/components/avisos/AvisoLeitura");
+const AvisoLeitura = lazy(() => carregarLeitor().then((m) => ({ default: m.AvisoLeitura })));
+
+function useAgora(intervaloMs: number) {
   const [agora, setAgora] = useState<Date | null>(null);
   useEffect(() => {
     setAgora(new Date());
-    const t = setInterval(() => setAgora(new Date()), 1000);
+    const t = setInterval(() => setAgora(new Date()), intervaloMs);
     return () => clearInterval(t);
-  }, []);
+  }, [intervaloMs]);
+  return agora;
+}
+
+export function HomeCarrossel() {
+  const agora = useAgora(60_000);
   const insider = useQuery({ queryKey: [...avisosKey, "insider-vigente"], queryFn: insiderVigente, staleTime: 60_000 });
   const compilado = useQuery({ queryKey: [...avisosKey, "compilado-vigente"], queryFn: compiladoVigente, staleTime: 60_000 });
   const mural = useQuery({ queryKey: [...muralKey, "vigentes"], queryFn: muralVigentes, staleTime: 60_000 });
@@ -32,7 +40,7 @@ export function HomeCarrossel() {
   const [pausado, setPausado] = useState(false);
 
   const slides: Slide[] = [];
-  if (agora && agora <= CRONOS_DAY_FIM) slides.push({ id: "cronos-day", conteudo: <SlideCronosDay agora={agora} /> });
+  if (agora && agora <= CRONOS_DAY_FIM) slides.push({ id: "cronos-day", conteudo: <SlideCronosDay /> });
   const posts = mural.data ?? [];
   for (const tipo of TIPOS_MURAL_CELEBRACAO) {
     const hoje = agora ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora) : null;
@@ -73,6 +81,15 @@ export function HomeCarrossel() {
     });
   }
 
+  const temLeitura = !!ed || !!comp;
+  useEffect(() => {
+    if (temLeitura) void carregarLeitor();
+  }, [temLeitura]);
+  const [leitorMontado, setLeitorMontado] = useState(false);
+  useEffect(() => {
+    if (aberto) setLeitorMontado(true);
+  }, [aberto]);
+
   const total = slides.length;
   const idx = total ? Math.min(atual, total - 1) : 0;
   const ir = useCallback((i: number) => setAtual(((i % total) + total) % total), [total]);
@@ -110,7 +127,11 @@ export function HomeCarrossel() {
           </div>
         </>
       )}
-      <AvisoLeitura aviso={aberto} onClose={() => setAberto(null)} />
+      {leitorMontado && (
+        <Suspense fallback={null}>
+          <AvisoLeitura aviso={aberto} onClose={() => setAberto(null)} />
+        </Suspense>
+      )}
     </section>
   );
 }
@@ -129,8 +150,9 @@ function SlideTexto({ icone, tag, titulo, texto, acao, visual }: { icone: ReactN
   );
 }
 
-function SlideCronosDay({ agora }: { agora: Date }) {
-  const dist = Math.max(0, CRONOS_DAY_INICIO.getTime() - agora.getTime());
+function SlideCronosDay() {
+  const agora = useAgora(1000);
+  const dist = Math.max(0, CRONOS_DAY_INICIO.getTime() - (agora ?? new Date()).getTime());
   const hoje = dist === 0;
   const partes = [
     { v: Math.floor(dist / 86_400_000), l: "Dias", destaque: true },

@@ -11,7 +11,7 @@ async function ler<T>(path: string): Promise<T[]> {
   let url: string | null = BASE + path;
   const itens: T[] = [];
   for (let pagina = 0; url && pagina < 50; pagina++) {
-    const response: Response = await fetch(url, { headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key } });
+    const response: Response = await fetch(url, { headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key }, signal: AbortSignal.timeout(20000) });
     if (!response.ok) {
       const body = await response.text();
       console.error(`SharePoint Férias [${response.status}]: ${body}`);

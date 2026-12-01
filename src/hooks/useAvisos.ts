@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,15 +21,26 @@ export function useAvisosAoVivo(meId: string | undefined, naoLidos: number) {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    void qc.invalidateQueries({ queryKey: naoLidosKey });
+    void qc.refetchQueries({ queryKey: naoLidosKey, stale: true });
   }, [pathname, qc]);
 
   useEffect(() => {
     if (!meId) return;
+    const pendentes = new Map<string, QueryKey>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const recarregar = (...chaves: QueryKey[]) => {
+      for (const chave of chaves) pendentes.set(JSON.stringify(chave), chave);
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        for (const chave of pendentes.values()) void qc.invalidateQueries({ queryKey: chave });
+        pendentes.clear();
+      }, 500 + Math.random() * 2500);
+    };
     const channel = supabase
       .channel(`avisos-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "avisos" }, async (payload) => {
-        void qc.invalidateQueries({ queryKey: avisosKey });
+        recarregar(avisosKey);
         if (payload.eventType !== "INSERT") return;
         const novo = payload.new as { id: string; titulo: string; perfil_id: string; autor_id: string; publicar_em: string };
         if (novo.autor_id === meId || new Date(novo.publicar_em) > new Date()) return;
@@ -41,7 +52,7 @@ export function useAvisosAoVivo(meId: string | undefined, naoLidos: number) {
         });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "mural_posts" }, async (payload) => {
-        void qc.invalidateQueries({ queryKey: avisosKey });
+        recarregar(avisosKey);
         if (payload.eventType !== "INSERT") return;
         const novo = payload.new as { id: string; titulo: string; autor_id: string; tipo: string };
         if (novo.autor_id === meId || !["aniversario", "tempo_casa", "job_rotation", "admissao", "data_comemorativa"].includes(novo.tipo)) return;
@@ -50,9 +61,7 @@ export function useAvisosAoVivo(meId: string | undefined, naoLidos: number) {
         toast(novo.titulo, { description: "Nova comemoração no mural", duration: 10_000, action: { label: "Abrir", onClick: () => void navigate({ to: "/mural", search: { post: novo.id } }) } });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "questionarios_internos" }, async (payload) => {
-        void qc.invalidateQueries({ queryKey: avisosKey });
-        void qc.invalidateQueries({ queryKey: questionariosPendentesKey });
-        void qc.invalidateQueries({ queryKey: ["questionarios"] });
+        recarregar(avisosKey, questionariosPendentesKey, ["questionarios"]);
         if (payload.eventType !== "INSERT") return;
         const novo = payload.new as { id: string; titulo: string; criador_id: string; excluindo?: boolean };
         if (novo.criador_id === meId || novo.excluindo) return;
@@ -64,6 +73,7 @@ export function useAvisosAoVivo(meId: string | undefined, naoLidos: number) {
       })
       .subscribe();
     return () => {
+      if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, [meId, qc, navigate]);

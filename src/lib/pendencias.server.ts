@@ -25,7 +25,7 @@ async function lerTudo<T>(caminho: string): Promise<T[]> {
   let url: string | null = `${GATEWAY_URL}/azure_graph/v1.0${caminho}`;
   const all: T[] = [];
   for (let p = 0; url && p < 50; p++) {
-    const res: Response = await fetch(url, { headers: headers() });
+    const res: Response = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(20000) });
     if (!res.ok) {
       console.error(`SharePoint NC [${res.status}]: ${(await res.text()).slice(0, 300)}`);
       throw new Error(res.status === 403 ? "Sem permissão para ler as pendências de NC." : "Falha ao consultar as pendências de NC.");
@@ -73,14 +73,16 @@ export async function titulosNC(ids: string[], sm = false): Promise<Map<string, 
   const mapa = sm ? smTitulos : ncTitulos;
   const lista = sm ? LISTA_CONTROLE_SM : LISTA_CONTROLE_NC;
   const faltam = [...new Set(ids)].filter((id) => id && !mapa.has(id));
-  await Promise.all(
-    faltam.map(async (id) => {
-      const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${lista}/items/${encodeURIComponent(id)}?$expand=fields($select=Title)`, { headers: headers() });
-      if (!res.ok) { console.error(`SharePoint NC título [${res.status}]: ${(await res.text()).slice(0, 200)}`); return; }
-      const body = (await res.json()) as { fields?: { Title?: string } };
-      if (body.fields?.Title) mapa.set(id, body.fields.Title);
-    }),
-  );
+  for (let i = 0; i < faltam.length; i += 8) {
+    await Promise.all(
+      faltam.slice(i, i + 8).map(async (id) => {
+        const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${lista}/items/${encodeURIComponent(id)}?$expand=fields($select=Title)`, { headers: headers(), signal: AbortSignal.timeout(20000) });
+        if (!res.ok) { console.error(`SharePoint NC título [${res.status}]: ${(await res.text()).slice(0, 200)}`); return; }
+        const body = (await res.json()) as { fields?: { Title?: string } };
+        if (body.fields?.Title) mapa.set(id, body.fields.Title);
+      }),
+    );
+  }
   return mapa;
 }
 
@@ -95,7 +97,7 @@ export async function linksNCPorTitulo(titulos: string[]): Promise<Map<string, s
   for (let i = 0; i < faltam.length; i += 8) {
     await Promise.all(faltam.slice(i, i + 8).map(async (t) => {
       const filtro = encodeURIComponent(`fields/Title eq '${t.replace(/'/g, "''")}'`);
-      const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${LISTA_CONTROLE_NC}/items?$filter=${filtro}&$select=id&$top=1`, { headers: headers() });
+      const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${LISTA_CONTROLE_NC}/items?$filter=${filtro}&$select=id&$top=1`, { headers: headers(), signal: AbortSignal.timeout(20000) });
       if (!res.ok) { console.error(`SharePoint NC por título [${res.status}]: ${(await res.text()).slice(0, 200)}`); return; }
       const body = (await res.json()) as { value?: { id: string }[] };
       ncIdsPorTitulo.set(t, { id: body.value?.[0]?.id ?? null, em: agora });

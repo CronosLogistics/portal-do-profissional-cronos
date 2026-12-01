@@ -22,7 +22,10 @@ const opcoes = (mes: string) => queryOptions({
   }, staleTime: 60_000, refetchInterval: 60_000,
 });
 export const Route = createFileRoute('/_authenticated/relatorios-humor')({
-  beforeLoad: async () => { if (!(await acessoFelizometro())) throw redirect({ to: '/' }); },
+  beforeLoad: async ({ context }) => {
+    const permitido = await context.queryClient.ensureQueryData({ queryKey: ['felizometro-acesso', context.user.id], queryFn: acessoFelizometro, staleTime: 5 * 60_000 });
+    if (!permitido) throw redirect({ to: '/' });
+  },
   loader: ({ context }) => context.queryClient.ensureQueryData(opcoes(mesAtual())),
   head: () => ({ meta: [
     { title: 'Painel Pulso Cronos — Felizômetro | Portal do Profissional' },

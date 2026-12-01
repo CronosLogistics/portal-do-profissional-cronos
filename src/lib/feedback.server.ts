@@ -17,7 +17,7 @@ async function lerTudo<T>(caminho: string, extra: Record<string, string> = {}): 
   let url: string | null = `${GATEWAY_URL}/azure_graph/v1.0${caminho}`;
   const all: T[] = [];
   for (let p = 0; url && p < 50; p++) {
-    const res: Response = await fetch(url, { headers });
+    const res: Response = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
     if (!res.ok) {
       console.error(`SharePoint [${res.status}]: ${(await res.text()).slice(0, 300)}`);
       throw new Error(res.status === 403 ? "Sem permissão para ler a lista de elogios." : "Falha ao consultar a lista de elogios.");

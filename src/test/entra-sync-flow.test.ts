@@ -16,7 +16,7 @@ const user: EntraUser = { id: "11111111-1111-4111-8111-111111111111", displayNam
 const profile: ProfileRow = { id: "auth-ana", email: "ana@cronos.com", full_name: "Ana Souza", entra_oid: user.id, employee_id: null, is_active: true };
 
 function database(profiles: ProfileRow[] = []) {
-  const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
+  const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }), in: vi.fn().mockResolvedValue({ error: null }) });
   const status = vi.fn().mockResolvedValue({ error: null });
   mocks.from.mockImplementation((table: string) => {
     if (table === "status_sincronizacao") return { upsert: status };
@@ -53,6 +53,19 @@ describe("fluxo diário/manual de atualização do organograma", () => {
     database([profile]);
     expect(await runEntraSync()).toMatchObject({ sucesso: true, incluidos: 0 });
     expect(mocks.provision).not.toHaveBeenCalled();
+  });
+  it("profissional sem mudança só recebe a marca de sincronização, em lote", async () => {
+    const db = database([profile, { ...profile, id: "auth-bia", email: "bia@cronos.com" }]);
+    const bia = { ...user, id: "22222222-2222-4222-8222-222222222222", displayName: "Bia", mail: "bia@cronos.com" };
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ value: [user, bia] })));
+    mocks.ativos.mockResolvedValue(new Map([[user.mail, {}], [bia.mail, {}]]));
+    await runEntraSync();
+    const lote = db.update.mock.results.map((r) => r.value as { in: ReturnType<typeof vi.fn>; eq: ReturnType<typeof vi.fn> });
+    const chamadasIn = lote.flatMap((r) => r.in.mock.calls);
+    const chamadasEq = lote.flatMap((r) => r.eq.mock.calls);
+    expect(chamadasEq.filter(([, id]) => id === "auth-ana")).toHaveLength(0);
+    expect(chamadasIn.some(([, ids]) => (ids as string[]).includes("auth-ana"))).toBe(true);
+    expect(db.update).toHaveBeenCalledWith({ sincronizado_em: expect.any(String) });
   });
   it("bloqueia e inativa um desligado sem criar nova conta", async () => {
     const db = database([profile]);

@@ -15,7 +15,7 @@ import { QuestionarioExcluir } from "@/components/portal/QuestionarioExcluir";
 import { RascunhosQuestionario } from "@/components/portal/RascunhosQuestionario";
 import type { RascunhoQuestionario } from "@/lib/questionarios-importacao.rules";
 
-export const questionariosOptions = queryOptions({ queryKey: ["questionarios", "lista"], queryFn: () => listarQuestionarios(), refetchInterval: 30_000 });
+export const questionariosOptions = queryOptions({ queryKey: ["questionarios", "lista"], queryFn: () => listarQuestionarios(), refetchInterval: 60_000 });
 export const Route = createFileRoute("/_authenticated/formularios-internos")({
   validateSearch: (s: Record<string, unknown>): { pesquisa?: string } => (typeof s["pesquisa"] === "string" ? { pesquisa: s["pesquisa"] } : {}),
   loader: ({ context }) => context.queryClient.ensureQueryData(questionariosOptions),
@@ -32,7 +32,7 @@ function FormulariosInternos() {
   const [resultado, setResultado] = useState<Questionario | null>(null);
   const [exclusao, setExclusao] = useState<Questionario | null>(null);
   const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
   const pendentes = data.filter(q => !q.respondido && !q.excluindo && !questionarioExpirado(q, agora));
   const respondidos = data.filter(q => q.respondido && !q.excluindo);
 

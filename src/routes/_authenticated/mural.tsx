@@ -154,10 +154,12 @@ function PostAntigoModal({ id }: { id: string }) {
   const [lightbox, setLightbox] = useState(false);
   const post: PostVigente | null | undefined = q.data && q.data.data_post <= hojeBrasil() ? q.data : q.data === undefined ? undefined : null;
   useEffect(() => { if (post?.imagem_path) void urlImagem(post.imagem_path).then(setImg); }, [post?.imagem_path]);
+  const postId = post?.id;
+  const postTipo = post?.tipo;
   useEffect(() => {
-    if (!post || post.tipo === "geral") return;
-    void marcarMuralLido(post.id).then(() => qc.invalidateQueries({ queryKey: avisosKey })).catch(() => {});
-  }, [post, qc]);
+    if (!postId || postTipo === "geral") return;
+    void marcarMuralLido(postId).then(() => qc.invalidateQueries({ queryKey: avisosKey })).catch(() => {});
+  }, [postId, postTipo, qc]);
   const fechar = () => void navigate({ search: {} });
   if (q.isLoading) return null;
   return (

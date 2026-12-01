@@ -71,7 +71,7 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
   const [temPrazo, setTemPrazo] = useState(Boolean(prazoInicial));
   const [prazo, setPrazo] = useState(prazoInicial ?? "");
   const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
   const expirado = respondendo && questionario ? questionarioExpirado(questionario, agora) : false;
   const prazoInvalido = temPrazo && (!prazo || (prazo < hojeQuestionarioBrasil(agora) && !(edicao && prazo === prazoInicial)));
   const [perguntas, setPerguntas] = useState<PerguntaQuestionario[]>(edicao ? questionario?.perguntas ?? [novaPergunta()] : rascunho?.perguntas?.length ? rascunho.perguntas : [novaPergunta()]);

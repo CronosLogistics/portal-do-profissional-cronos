@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,6 @@ export type CurrentUser = {
   id: string;
   email: string;
   fullName: string;
-  departamento: string | null;
   roles: PortalRole[];
   permissions: Permissao[];
   can: (p: Permissao) => boolean;
@@ -21,11 +20,9 @@ export type CurrentUser = {
 export const currentUserQueryKey = ["current-user"] as const;
 
 async function fetchCurrentUser(): Promise<CurrentUser | null> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw new Error("Não foi possível confirmar seu acesso.");
-  const user = data.user;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
   if (!user) return null;
-  const setor = await meuDepartamento();
   const [profileResult, permsResult] = await Promise.all([
     supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
     supabase.rpc("minhas_permissoes"),
@@ -41,7 +38,6 @@ async function fetchCurrentUser(): Promise<CurrentUser | null> {
     id: user.id,
     email: profile?.email ?? user.email ?? "",
     fullName: profile?.full_name ?? "",
-    departamento: setor.departamento,
     roles,
     permissions,
     can,
@@ -50,9 +46,20 @@ async function fetchCurrentUser(): Promise<CurrentUser | null> {
   };
 }
 
+export const currentUserQuery = queryOptions({ queryKey: currentUserQueryKey, queryFn: fetchCurrentUser, staleTime: 5 * 60_000 });
+
 export function useCurrentUser() {
   // Recarrega a cada abertura de página: retirar alguém de um perfil vale no próximo carregamento.
-  return useQuery({ queryKey: currentUserQueryKey, queryFn: fetchCurrentUser, staleTime: 30_000 });
+  return useQuery(currentUserQuery);
+}
+
+export function useMeuDepartamento(userId: string | undefined) {
+  return useQuery({
+    queryKey: ["meu-departamento", userId],
+    queryFn: async () => (await meuDepartamento()).departamento,
+    enabled: !!userId,
+    staleTime: 5 * 60_000,
+  });
 }
 
 export function useSignOut() {

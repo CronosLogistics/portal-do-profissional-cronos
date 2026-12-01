@@ -5,6 +5,7 @@ import { Download, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserQuery } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,9 +16,9 @@ import { useOrdenacaoTabela } from "@/hooks/useOrdenacaoTabela";
 import { diasSemAcessar, indicadores, situacao, type EventoAcesso, type UsuarioAcesso } from "@/lib/relatorios-acessos.rules";
 
 export const Route = createFileRoute("/_authenticated/relatorios-acessos")({
-  beforeLoad: async () => {
-    const { data } = await supabase.rpc("minhas_permissoes");
-    if (!((data as string[] | null) ?? []).includes("acessos.relatorios")) throw redirect({ to: "/" });
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(currentUserQuery);
+    if (!me?.can("acessos.relatorios")) throw redirect({ to: "/" });
   },
   head: () => ({
     meta: [

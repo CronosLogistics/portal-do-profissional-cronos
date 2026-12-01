@@ -71,18 +71,24 @@ async function doSync(
     }
     const novos = novosAdmitidos(users, profiles, new Set(ativos.keys()));
     pendentes = Math.max(0, novos.length - MAX_ADMISSOES_POR_SYNC);
+    const semMudanca: string[] = [];
     for (const p of profiles) {
       const patch = computePatch(p, matchEntraUser(p, byOid, byEmail));
-      if (patch && patch.is_active !== p.is_active) {
+      if (!patch) { semMudanca.push(p.id); continue; }
+      if (patch.is_active !== p.is_active) {
         const ban = await supabaseAdmin.auth.admin.updateUserById(p.id, { ban_duration: patch.is_active ? "none" : "876000h" });
         if (ban.error) throw new Error("Não foi possível atualizar o bloqueio de uma conta; sincronização interrompida.");
       }
       const up = await supabaseAdmin
         .from("profiles")
-        .update({ ...(patch ?? {}), sincronizado_em: now })
+        .update({ ...patch, sincronizado_em: now })
         .eq("id", p.id);
       if (up.error) throw new Error("Não foi possível atualizar um profissional; sincronização interrompida.");
-      if (patch) alterados++;
+      alterados++;
+    }
+    for (let i = 0; i < semMudanca.length; i += 200) {
+      const up = await supabaseAdmin.from("profiles").update({ sincronizado_em: now }).in("id", semMudanca.slice(i, i + 200));
+      if (up.error) throw new Error("Não foi possível atualizar um profissional; sincronização interrompida.");
     }
     const { provisionarAdmitido } = await import("./entra-admissions.server");
     for (const user of novos.slice(0, MAX_ADMISSOES_POR_SYNC)) {

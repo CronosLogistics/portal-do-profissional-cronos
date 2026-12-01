@@ -8,7 +8,7 @@ type MicrosoftIdentity = { oid: string | null; name: string | null; email: strin
 async function fromGraph(providerToken: string): Promise<MicrosoftIdentity | null> {
   const res = await fetch(
     "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
-    { headers: { Authorization: `Bearer ${providerToken}` } },
+    { headers: { Authorization: `Bearer ${providerToken}` }, signal: AbortSignal.timeout(10000) },
   );
   if (!res.ok) return null;
   const me = (await res.json()) as { id?: string; displayName?: string; mail?: string; userPrincipalName?: string };
@@ -70,6 +70,11 @@ export const registrarAcesso = createServerFn({ method: "POST" })
     if (upErr) throw new Error("Não foi possível registrar o acesso.");
     await supabaseAdmin.from("historico_acessos").insert({ usuario_id: context.userId, acessado_em: now });
     const { sincronizarDepartamentos } = await import("./departamentos.server");
-    await sincronizarDepartamentos(true);
+    try {
+      await sincronizarDepartamentos();
+    } catch (e) {
+      console.error(e);
+      return { ok: true, setoresSincronizados: false };
+    }
     return { ok: true };
   });

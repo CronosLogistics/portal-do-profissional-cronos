@@ -24,7 +24,7 @@ beforeAll(async () => {
     INSERT INTO perfis(id,nome,sistema) VALUES('${legacy}','Antigo',false),('${sistema}','Administrador',true);
     INSERT INTO perfil_permissoes VALUES('${legacy}','conteudo.editar');
     INSERT INTO usuario_perfis VALUES('${admin}','${sistema}'),('${ana}','${legacy}');`);
-  for (const file of ["0024_departamentos_hierarquia_acesso.sql", "0025_departamentos_corrigir_variavel_perfil.sql", "0026_departamentos_escopo_email_e_avisos.sql", "0028_administracao_exclusiva_sistema.sql"]) await db.exec(readFileSync(new URL(`../../drizzle/migrations/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0024_departamentos_hierarquia_acesso.sql", "0025_departamentos_corrigir_variavel_perfil.sql", "0026_departamentos_escopo_email_e_avisos.sql", "0028_administracao_exclusiva_sistema.sql", "0073_desempenho_sincronizacao_rls.sql"]) await db.exec(readFileSync(new URL(`../../drizzle/migrations/${file}`, import.meta.url), "utf8"));
   await db.exec(`CREATE OR REPLACE FUNCTION public.tem_permissao(text) RETURNS boolean LANGUAGE sql AS $$ SELECT usuario_tem_permissao(auth.uid(),$1) $$; SELECT set_config('request.jwt.claim.role','service_role',false); SELECT reservar_departamentos();`);
   await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(snapshot)]);
 }, 30000);
@@ -49,6 +49,33 @@ it("sincronização é idempotente e retira acessos removidos da planilha", asyn
   const atualizado = { ...snapshot, departamentos: [{ ...snapshot.departamentos[0], perfis: [{ nivel: "coordenador", permissoes: [] }, { nivel: "supervisor", permissoes: [] }] }], hierarquia: [] };
   await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(atualizado)]);
   expect((await db.query<{ permitido: boolean }>("SELECT usuario_tem_permissao($1,'pendencias.liderados') as permitido", [ana])).rows[0]?.permitido).toBe(false);
+});
+it("sincronização sem mudanças não reescreve vínculos, setores nem permissões", async () => {
+  await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(snapshot)]);
+  const estado = async () => (await db.query<{ t: string; x: string }>(`
+    SELECT 'vinculo' t, xmin::text x FROM usuario_perfis UNION ALL SELECT 'setor', xmin::text FROM profissional_departamento
+    UNION ALL SELECT 'lider', xmin::text FROM departamento_liderados UNION ALL SELECT 'permissao', xmin::text FROM perfil_permissoes
+    UNION ALL SELECT 'perfil', xmin::text FROM perfis ORDER BY 1,2`)).rows;
+  const antes = await estado();
+  await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(snapshot)]);
+  expect(await estado()).toEqual(antes);
+  expect((await db.query("SELECT * FROM departamento_liderados")).rows).toHaveLength(1);
+  expect((await db.query("SELECT * FROM profissional_departamento")).rows).toHaveLength(2);
+});
+it("mudanças reais continuam aplicadas: troca de nível e saída da planilha", async () => {
+  const trocado = { ...snapshot, pessoas: [{ email: "ana@test", departamento: "30", vinculos: [{ departamento: "30", nivel: "supervisor" }] }], hierarquia: [] };
+  await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(trocado)]);
+  const niveis = await db.query<{ nivel: string }>("SELECT p.nivel_departamento nivel FROM usuario_perfis up JOIN perfis p ON p.id=up.perfil_id WHERE up.usuario_id=$1 AND p.departamento_sp_id IS NOT NULL", [ana]);
+  expect(niveis.rows.map(r => r.nivel)).toEqual(["supervisor"]);
+  expect((await db.query("SELECT * FROM profissional_departamento WHERE usuario_id=$1", [alexey])).rows).toHaveLength(0);
+  expect((await db.query("SELECT * FROM departamento_liderados")).rows).toHaveLength(0);
+  expect((await db.query("SELECT * FROM departamento_relacoes")).rows).toHaveLength(0);
+  await db.query("SELECT aplicar_departamentos($1::jsonb)", [JSON.stringify(snapshot)]);
+});
+it("políticas RLS avaliam o usuário atual uma vez por consulta", async () => {
+  const r = await db.query<{ q: string }>("SELECT coalesce(qual,'')||coalesce(with_check,'') q FROM pg_policies WHERE schemaname='public' AND (coalesce(qual,'')||coalesce(with_check,'')) LIKE '%auth.uid()%'");
+  expect(r.rows.length).toBeGreaterThan(0);
+  for (const { q } of r.rows) expect(q.replaceAll("SELECT auth.uid()", "")).not.toMatch(/auth\.uid\(\)/);
 });
 it("nem a sincronização concede administração aos departamentos", async () => {
   const ampliado = { ...snapshot, departamentos: [{ ...snapshot.departamentos[0], perfis: [{ nivel: "coordenador", permissoes: ["admin.usuarios", "admin.perfis", "formularios.gerenciar"] }, { nivel: "supervisor", permissoes: [] }] }] };

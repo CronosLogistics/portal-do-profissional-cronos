@@ -13,13 +13,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { EditorTexto } from "@/components/portal/EditorTexto";
 import { avisosKey, perfisRemetentes } from "@/lib/avisos-client";
 import { enviarImagemInsider, insiderKey, listarEdicoesInsider, publicarEdicao, type EdicaoInsider } from "@/lib/insider-client";
-import { exportarInsiderDocx } from "@/lib/insider-docx";
 import { prepararEdicaoInsider, salvarEdicaoInsider } from "@/lib/insider.functions";
 import { bannersInsider, dataEventoInput, mesBrasilia, nomeMes, type ConteudoInsider, type PessoaInsider } from "@/lib/insider.rules";
 import { InsiderJornal } from "./InsiderJornal";
 
 async function baixarDocx(e: Pick<EdicaoInsider, "titulo" | "mes_ano" | "conteudo">) {
   try {
+    const { exportarInsiderDocx } = await import("@/lib/insider-docx");
     await exportarInsiderDocx(e.titulo, e.mes_ano, e.conteudo);
     toast.success("Arquivo DOCX gerado.");
   } catch (err) {

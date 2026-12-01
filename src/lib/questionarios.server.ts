@@ -49,10 +49,12 @@ export async function registrarQuestionarioSharePoint(id: string, respostaId?: s
     if (updated.error) throw new Error("Não foi possível confirmar o registro da resposta.");
   }
   // Consolidate legacy per-question rows only after complete replacement rows are saved.
+  if (respostaId) return;
   const prefixes = [`Q:${id}:`, ...(respostas ?? []).map(r => `R:${id}:${r.id}:`)];
   let path: string | undefined = "/items?$expand=fields($select=Title)&$select=id,fields&$top=200";
   const legacy: string[] = [];
-  while (path) {
+  for (let paginas = 0; path; paginas++) {
+    if (paginas >= 200) throw new Error("A lista do SharePoint excedeu o limite de páginas da consolidação.");
     const page = await graph(path);
     for (const item of page.value ?? []) if (prefixes.some(prefix => item.fields?.Title?.startsWith(prefix))) legacy.push(item.id);
     const next = page["@odata.nextLink"];

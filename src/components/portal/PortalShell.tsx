@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCurrentUser, useSignOut } from "@/hooks/useAuth";
+import { useCurrentUser, useMeuDepartamento, useSignOut } from "@/hooks/useAuth";
 import { principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
 import { useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
@@ -127,6 +127,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenus, setOpenMenus] = useState({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, admin: false });
   const me = useCurrentUser();
+  const departamento = useMeuDepartamento(me.data?.id).data ?? null;
   const navigate = useNavigate();
   const signOut = useSignOut();
   const naoLidos = useNaoLidos().data ?? 0;
@@ -284,7 +285,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   <span className="portal-avatar overflow-hidden">{foto ? <img src={foto} alt="" className="size-full object-cover" /> : initials}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold">{name}</p>
-                    <p className="max-w-48 truncate text-xs text-muted-foreground" title={me.data?.departamento ?? me.data?.email}>{me.data?.departamento ?? me.data?.email}</p>
+                    <p className="max-w-48 truncate text-xs text-muted-foreground" title={departamento ?? me.data?.email}>{departamento ?? me.data?.email}</p>
                   </div>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>

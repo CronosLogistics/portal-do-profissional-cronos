@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useOffice } from "@/components/clube/OfficeContext";
-import { useCurrentUser } from "@/hooks/useAuth";
+import { useCurrentUser, useMeuDepartamento } from "@/hooks/useAuth";
 import {
   iniciaisDe,
   type PerfilBadge,
@@ -117,6 +117,7 @@ function BadgeCard({
 
 export function PerfilProfissional({ usuarioId }: { usuarioId?: string } = {}) {
   const me = useCurrentUser();
+  const meuSetor = useMeuDepartamento(me.data?.id).data ?? null;
   const { office } = useOffice();
   // Perfil de colega: somente leitura, dados oficiais vindos do servidor.
   const colega = !!usuarioId && !!me.data && usuarioId !== me.data.id;
@@ -132,7 +133,7 @@ export function PerfilProfissional({ usuarioId }: { usuarioId?: string } = {}) {
   const carregando = dados.isLoading || !me.data ? "Carregando…" : "Não informado";
   const nome = (colega ? dc?.nome ?? "" : (me.data?.fullName ?? "").replace(/\s*-\s*Cronos Logistics$/i, "").trim()) || (colega && dados.isLoading ? "Carregando…" : "Profissional");
   const email = colega ? dc?.email ?? "" : me.data?.email ?? "";
-  const area = d?.departamento || (colega ? null : me.data?.departamento) || carregando;
+  const area = d?.departamento || (colega ? null : meuSetor) || carregando;
   const unidade = d?.escritorio || (colega ? null : office?.name) || carregando;
   const cargo = d?.cargo || carregando;
   const desde = d?.admissao ? mesAno(d.admissao) : carregando;

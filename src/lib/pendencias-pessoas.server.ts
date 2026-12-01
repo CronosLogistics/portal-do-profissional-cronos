@@ -1,5 +1,6 @@
 import { LISTAS_PESSOAS, type TipoPendenciaPessoas, type PessoaSharePoint } from "./pendencias-pessoas.rules";
 import type { ItemAnaliseNC } from "./pendencias.rules";
+import { cacheCompartilhado } from "./cache-servidor";
 
 const SITE = "cronoslogisticscombr.sharepoint.com,dc6d3de3-d3ee-4d0d-b0ba-b86afc2f715c,6caaae7c-2a4d-4322-82a8-354fe45cfde2";
 const BASE = "https://connector-gateway.lovable.dev/azure_graph";
@@ -11,7 +12,7 @@ async function ler<T>(path: string): Promise<T[]> {
   let url: string | null = BASE + path;
   const itens: T[] = [];
   for (let pagina = 0; url && pagina < 50; pagina++) {
-    const r: Response = await fetch(url, { headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key } });
+    const r: Response = await fetch(url, { headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key }, signal: AbortSignal.timeout(20000) });
     if (!r.ok) {
       const body = await r.text();
       console.error(`SharePoint Gestão de Pessoas [${r.status}]: ${body}`);
@@ -29,7 +30,11 @@ async function ler<T>(path: string): Promise<T[]> {
   return itens;
 }
 
-export async function dadosPendenciasPessoas() {
+const CACHE_MS = 5 * 60 * 1000;
+export const dadosPendenciasPessoas = cacheCompartilhado(CACHE_MS, carregarPendenciasPessoas, (d) => Object.keys(d.erros).length === 0);
+export const dadosFeedbacksGestor = cacheCompartilhado(CACHE_MS, carregarFeedbacksGestor);
+
+async function carregarPendenciasPessoas() {
   const tipos = Object.keys(LISTAS_PESSOAS) as TipoPendenciaPessoas[];
   const users = await ler<{ id: string; fields: { EMail?: string; Title?: string } }>(`/v1.0/sites/${SITE}/lists/dcbf95ce-8b48-451e-b14f-eab5d8fa098f/items?$expand=fields($select=EMail,Title)&$top=999`);
   const usuarios = new Map<string, PessoaSharePoint>(users.map(u => [u.id, { email: u.fields.EMail ?? "", nome: (u.fields.Title ?? "").replace(/\s*-\s*Cronos Logistics$/i, "").trim() }]));
@@ -46,7 +51,7 @@ export async function dadosPendenciasPessoas() {
   return { listas, usuarios, erros };
 }
 
-export async function dadosFeedbacksGestor() {
+async function carregarFeedbacksGestor() {
   const [itens, profissionais, users] = await Promise.all([
     ler<ItemAnaliseNC>(`/v1.0/sites/${SITE}/lists/${LISTAS_PESSOAS.feedback.id}/items?$select=id&$expand=fields($select=Title,Profissional_IDLookupId,Coment_x00e1_rio,Classifica_x00e7__x00e3_o,DatadoFeedback,AutorLookupId,AuthorLookupId,Status,FinalizadoFeeback_x003f_)&$top=999`),
     ler<ItemAnaliseNC>(`/v1.0/sites/${SITE}/lists/0e37d734-d94f-4832-9802-d3c2e7daf395/items?$select=id&$expand=fields($select=Title,E_x002d_MAILCORPORATIVOLookupId)&$top=999`),

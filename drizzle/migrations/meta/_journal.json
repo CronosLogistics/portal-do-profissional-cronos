@@ -512,6 +512,13 @@
       "when": 1796127173024,
       "tag": "0072_insider_carrossel_edicao_mais_recente",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796136659788,
+      "tag": "0073_desempenho_sincronizacao_rls",
+      "breakpoints": true
     }
   ]
 }
