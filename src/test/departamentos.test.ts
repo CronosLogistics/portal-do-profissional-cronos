@@ -32,6 +32,10 @@ describe("setores e hierarquia do SharePoint", () => {
     expect(permissoesDepartamento({ Permiss_x00e3_odoCoordenador: ["Publicar avisos com confirmação de leitura"] }, "coordenador")).toEqual(["avisos.confirmacao"]);
     expect(permissoesDepartamento({ Permiss_x00e3_odoCoordenador: ["Publicar avisos com confirmação de leitura"] }, "liderado")).toEqual([]);
   });
+  it("tag de interação concede avisos.interacao somente no nível marcado", () => {
+    expect(permissoesDepartamento({ Permiss_x00f5_esdosLiderados: ["Permitir interação em avisos"] }, "liderado")).toEqual(["avisos.interacao"]);
+    expect(permissoesDepartamento({ Permiss_x00f5_esdosLiderados: ["Permitir interação em avisos"] }, "supervisor")).toEqual([]);
+  });
   it("usa departamento atual em vez do departamento de contratação", () => {
     const novo = { id: "31", fields: { ...departamento.fields, Title: "Departamento atual" } };
     const p = { ...profissional, fields: { ...profissional.fields, DEPARTAMENTOATUALLookupId: "31" } };
