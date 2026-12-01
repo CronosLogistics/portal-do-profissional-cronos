@@ -5,15 +5,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PERIODOS_AUSENCIA } from "@/lib/ausencia.rules";
 
 export function AusenciaSolicitacao() {
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState("");
+  const [periodo, setPeriodo] = useState("");
   const [observacao, setObservacao] = useState("");
 
   function fechar() {
     setAberto(false);
     setData("");
+    setPeriodo("");
     setObservacao("");
   }
 
@@ -31,12 +35,19 @@ export function AusenciaSolicitacao() {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Informar ausência</DialogTitle>
-          <DialogDescription>Comunicação para Rayane Betin e Gestão de Pessoas.</DialogDescription>
+          <DialogDescription>Comunicação para Rayane Betin, Gestão de Pessoas e seu coordenador ou supervisor.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="dia-ausencia">Data da ausência *</Label>
             <Input id="dia-ausencia" type="date" required value={data} onChange={(evento) => setData(evento.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="periodo-ausencia">Período *</Label>
+            <Select value={periodo} onValueChange={setPeriodo} required>
+              <SelectTrigger id="periodo-ausencia"><SelectValue placeholder="Selecione o período" /></SelectTrigger>
+              <SelectContent>{PERIODOS_AUSENCIA.map((opcao) => <SelectItem key={opcao} value={opcao}>{opcao}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="observacao-ausencia">Observação (opcional)</Label>
