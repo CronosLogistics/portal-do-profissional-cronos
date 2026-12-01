@@ -20,8 +20,9 @@ import { InsiderJornal } from "./InsiderJornal";
 async function baixarDocx(e: Pick<EdicaoInsider, "titulo" | "mes_ano" | "conteudo">) {
   try {
     const { exportarInsiderDocx } = await import("@/lib/insider-docx");
-    await exportarInsiderDocx(e.titulo, e.mes_ano, e.conteudo);
-    toast.success("Arquivo DOCX gerado.");
+    const falhas = await exportarInsiderDocx(e.titulo, e.mes_ano, e.conteudo);
+    if (falhas) toast.warning(`Arquivo DOCX gerado, mas ${falhas} ${falhas === 1 ? "foto não pôde ser incluída" : "fotos não puderam ser incluídas"}.`);
+    else toast.success("Arquivo DOCX gerado com as fotos.");
   } catch (err) {
     toast.error(err instanceof Error ? err.message : "Não foi possível exportar o Insider.");
   }
