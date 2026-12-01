@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarDays, CalendarPlus, Info, RefreshCw } from "lucide-react";
+import { queryOptions, useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { minhasFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
-import { dataTermino, emailSolicitacao, formatarDataBr, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
+import { minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
+import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -41,7 +43,7 @@ function Metrica({ valor, rotulo, destaque }: { valor: number; rotulo: string; d
   </div>;
 }
 
-function CartaoPeriodo({ p, liberaEm, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; onSolicitar: () => void }) {
+function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; periodoLiberaEm: string | null; onSolicitar: () => void }) {
   return <article className="rounded-lg border border-border bg-card p-5">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
       <div className="min-w-0">
@@ -55,8 +57,12 @@ function CartaoPeriodo({ p, liberaEm, onSolicitar }: { p: PeriodoFerias; liberaE
       <Metrica valor={p.diasGozados} rotulo="Dias gozados" />
       <Metrica valor={p.diasConcedidos} rotulo="Dias concedidos" />
     </div>
-    {liberaEm
-      ? <Button className="w-full" disabled title="Férias disponíveis após 1 ano de empresa (CLT)"><CalendarPlus aria-hidden="true" /> Disponível a partir de {formatarDataBr(liberaEm)}</Button>
+    {!liberaEm && periodoLiberaEm && <p className="mb-3 flex gap-2 text-xs text-muted-foreground">
+      <Info className="size-4 shrink-0 text-secondary" aria-hidden="true" />
+      <span>Período aquisitivo em andamento (conclui em {formatarDataBr(p.dataDireito)}). A solicitação é liberada após completar os 12 meses.</span>
+    </p>}
+    {liberaEm || periodoLiberaEm
+      ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Disponível a partir de {formatarDataBr(liberaEm ?? periodoLiberaEm)}</Button>
       : <Button className="w-full" onClick={onSolicitar}><CalendarPlus aria-hidden="true" /> Solicitar férias</Button>}
   </article>;
 }
@@ -69,17 +75,24 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
   const [obs, setObs] = useState("");
   const termino = inicio ? dataTermino(inicio, dias) : null;
   const permiteAbono = /clt/i.test(periodo.regime);
+  const motivosData = inicio ? motivosPedidoInvalido(periodo, { inicio, dias }, dados) : [];
+  const [motivosServidor, setMotivosServidor] = useState<string[]>([]);
+  const preparar = useServerFn(prepararSolicitacaoFerias);
+  const envio = useMutation({
+    mutationFn: preparar,
+    onSuccess: (r) => {
+      if (!r.ok) { setMotivosServidor(r.motivos); return; }
+      onClose();
+      window.location.href = r.mailto;
+    },
+    onError: () => setMotivosServidor(["Não foi possível validar a solicitação agora. Tente novamente."]),
+  });
+  const motivos = motivosData.length ? motivosData : motivosServidor;
 
   function continuar(e: React.FormEvent) {
     e.preventDefault();
-    if (!inicio || !dias) return;
-    const { mailto } = emailSolicitacao({
-      nome: dados.nome, departamento: dados.departamento, gestor: dados.gestor,
-      anoDireito: periodo.anoDireito, inicio, dias, saldo: periodo.diasRestantes,
-      abono: permiteAbono && abono, observacoes: obs,
-    });
-    onClose();
-    window.location.href = mailto;
+    if (!inicio || !dias || motivosData.length) return;
+    envio.mutate({ data: { periodoId: periodo.id, inicio, dias, abono: permiteAbono && abono, observacoes: obs } });
   }
 
   return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -96,16 +109,27 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="inicio-ferias">Data de Início *</Label>
-            <Input id="inicio-ferias" type="date" required value={inicio} onChange={(e) => setInicio(e.target.value)} />
+            <Input id="inicio-ferias" type="date" required value={inicio} aria-invalid={motivosData.length > 0} aria-describedby="regras-inicio" onChange={(e) => { setInicio(e.target.value); setMotivosServidor([]); }} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="dias-ferias">Quantidade de Dias *</Label>
-            <select id="dias-ferias" required value={dias} onChange={(e) => setDias(Number(e.target.value))}
+            <select id="dias-ferias" required value={dias} onChange={(e) => { setDias(Number(e.target.value)); setMotivosServidor([]); }}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {opcoes.map((d) => <option key={d} value={d}>{d} dias</option>)}
             </select>
           </div>
         </div>
+        {dados.aplicaRegras && <p id="regras-inicio" className="text-xs text-muted-foreground">
+          As férias não podem começar nos dois dias que antecedem um feriado ou o descanso semanal remunerado
+          ({inicio && inicio >= MUDANCA_DSR ? "sábado e domingo" : inicio ? "domingo" : `domingo até ${formatarDataBr("2026-12-15")}; sábado e domingo a partir de ${formatarDataBr(MUDANCA_DSR)}`}).
+        </p>}
+        {motivos.length > 0 && <div role="alert" className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-semibold text-destructive">Não é possível solicitar com esses dados</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">{motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+          </div>
+        </div>}
         <div className="space-y-1.5">
           <Label>Previsão de Retorno / Término</Label>
           <Input readOnly value={termino ? `Último dia de férias: ${formatarDataBr(termino)}` : ""} placeholder="Selecione a data de início" className="bg-muted text-muted-foreground" />
@@ -120,7 +144,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         </div>
         <DialogFooter className="gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!inicio || !dias}>Continuar para E-mail</Button>
+          <Button type="submit" disabled={!inicio || !dias || motivosData.length > 0 || envio.isPending}>{envio.isPending ? "Validando…" : "Continuar para E-mail"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>
@@ -161,7 +185,7 @@ function SolicitarFeriasPage() {
         </div>}
         {abertos.length === 0
           ? bloqueio ? null : <p role="status" className="text-sm text-muted-foreground">Nenhum período de férias disponível para solicitação no momento.</p>
-          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} onSolicitar={() => setSelecionado(p)} />)}</div>}
+          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
 
       <section aria-labelledby="historico">

@@ -1,4 +1,6 @@
 /** Regras puras do Controle de Saldos de férias (lista SharePoint "Férias Gozadas_"). */
+import { dataValida, motivosBloqueioInicio } from "./ferias-inicio.rules";
+
 export type ItemSaldo = { id: string; fields: Record<string, unknown> };
 
 export type PeriodoFerias = {
@@ -94,6 +96,43 @@ export function carenciaFerias(admissao: string | null, hoje: string, regime: st
   if (regimeAtual(regime) !== "CLT") return { bloqueado: false, admissao: null, liberaEm: null };
   const liberaEm = dataUmAnoEmpresa(admissao);
   return { bloqueado: !!liberaEm && hoje < liberaEm, admissao: liberaEm ? admissao : null, liberaEm };
+}
+
+export type MinhasFerias = {
+  nome: string; departamento: string | null; gestor: string | null;
+  periodos: PeriodoFerias[]; carencia: CarenciaFerias; erro: string | null;
+  /** Data de hoje em Brasília (AAAA-MM-DD), a mesma usada pelo servidor. */
+  hoje: string;
+  escritorio: string | null;
+  /** Regras de período concluído, feriados e DSR (só CLT). */
+  aplicaRegras: boolean;
+};
+
+/** As regras de período aquisitivo concluído, feriados e DSR valem para o regime atual CLT. */
+export const aplicaRegrasFerias = (regime: string) => regimeAtual(regime) === "CLT";
+
+/** Enquanto o período aquisitivo não termina, devolve a data em que a solicitação é liberada (dia seguinte ao fim do ciclo). */
+export function liberacaoPeriodo(p: Pick<PeriodoFerias, "periodo" | "dataDireito">, hoje: string): string | null {
+  const m = p.dataDireito ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.dataDireito) : null;
+  const libera = m
+    ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1)).toISOString().slice(0, 10)
+    : dataUmAnoEmpresa(p.periodo);
+  return libera && hoje < libera ? libera : null;
+}
+
+export type PedidoFerias = { inicio: string; dias: number };
+
+/** Validação completa do pedido (mesma regra na tela e no servidor antes de montar o e-mail). */
+export function motivosPedidoInvalido(periodo: PeriodoFerias, pedido: PedidoFerias, ctx: Pick<MinhasFerias, "hoje" | "escritorio" | "aplicaRegras" | "carencia">): string[] {
+  if (!periodo.podeSolicitar) return ["Este período não está disponível para solicitação."];
+  if (ctx.carencia.bloqueado) return [`Pela CLT, as férias só podem ser solicitadas após 12 meses de empresa (a partir de ${formatarDataBr(ctx.carencia.liberaEm)}).`];
+  const libera = ctx.aplicaRegras ? liberacaoPeriodo(periodo, ctx.hoje) : null;
+  if (libera) return [`O período aquisitivo ainda não foi concluído. A solicitação fica disponível a partir de ${formatarDataBr(libera)}.`];
+  const motivos: string[] = [];
+  if (!opcoesDias(periodo.diasRestantes).includes(pedido.dias)) motivos.push("Quantidade de dias indisponível para o saldo deste período.");
+  if (!dataValida(pedido.inicio)) motivos.push("Informe uma data de início válida.");
+  else if (ctx.aplicaRegras) motivos.push(...motivosBloqueioInicio(pedido.inicio, ctx.escritorio));
+  return motivos;
 }
 
 /** Quantidades oferecidas no modal, limitadas ao saldo e sempre incluindo o saldo integral. */
