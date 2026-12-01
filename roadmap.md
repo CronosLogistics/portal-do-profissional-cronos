@@ -1,4 +1,7 @@
 # Atualização visual do Portal do Profissional
+## Comunicação de ausência
+- [x] Incluir quadro ao lado das férias, data e observação opcional sem gravar dados no portal.
+- [ ] Conectar envio automático para rayane.betin@cronoslogistics.com.br e gestaodepessoas@cronoslogistics.com.br; bloqueado até configurar o domínio de envio de e-mail do projeto.
 ## Felizômetro
 - [x] Liberar relatório também para administradores de sistema ativos, preservando as três profissionais e bloqueando os demais; regra conferida no banco, 11 testes aprovados e relatório aberto com sessão real de administradora.
 - [x] Restringir relatório às contas ativas de Marcelli Montagnini, Bruna Hlatki e Gabrielle Rossato, sem exceção administrativa; regra aplicada no banco e 11 testes aprovados. Sessão autenticada de outra pessoa redirecionada ao início, sem link no menu; acesso positivo das três contas validado em teste isolado, não nas sessões pessoais.

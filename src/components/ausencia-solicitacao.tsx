@@ -1,0 +1,56 @@
+import { useState } from "react";
+import { CalendarPlus, Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+export function AusenciaSolicitacao() {
+  const [aberto, setAberto] = useState(false);
+  const [data, setData] = useState("");
+  const [observacao, setObservacao] = useState("");
+
+  function fechar() {
+    setAberto(false);
+    setData("");
+    setObservacao("");
+  }
+
+  return <>
+    <article className="rounded-lg border border-border bg-card p-5">
+      <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
+        <CalendarPlus className="size-6 shrink-0 text-secondary" aria-hidden="true" />
+        <h2 className="text-base font-bold text-foreground">Comunicação de ausência</h2>
+      </div>
+      <Button className="w-full" onClick={() => setAberto(true)}>
+        <Mail aria-hidden="true" /> Informar ausência
+      </Button>
+    </article>
+    <Dialog open={aberto} onOpenChange={(valor) => { if (!valor) fechar(); }}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Informar ausência</DialogTitle>
+          <DialogDescription>Comunicação para Rayane Betin e Gestão de Pessoas.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="dia-ausencia">Data da ausência *</Label>
+            <Input id="dia-ausencia" type="date" required value={data} onChange={(evento) => setData(evento.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="observacao-ausencia">Observação (opcional)</Label>
+            <Textarea id="observacao-ausencia" rows={3} value={observacao} onChange={(evento) => setObservacao(evento.target.value)} />
+          </div>
+          <p role="status" className="border-l-2 border-secondary pl-3 text-sm text-muted-foreground">
+            Envio de e-mail indisponível: aguardando configuração do domínio de envio do portal.
+          </p>
+        </div>
+        <DialogFooter className="gap-2 border-t border-border pt-4">
+          <Button variant="outline" onClick={fechar}>Cancelar</Button>
+          <Button disabled><Mail aria-hidden="true" /> Enviar comunicado</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
+}

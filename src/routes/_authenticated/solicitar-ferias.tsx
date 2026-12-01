@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
 
@@ -174,7 +175,8 @@ function SolicitarFeriasPage() {
     </header>
 
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
-      <section aria-labelledby="abertos" className="mb-10">
+      <div className="mb-10 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section aria-labelledby="abertos" className="min-w-0">
         <h2 id="abertos" className="mb-4 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Períodos em aberto</h2>
         {bloqueio && <div role="alert" className="mb-4 flex gap-3 rounded-lg border border-secondary/30 bg-secondary/5 p-4 text-sm text-foreground">
           <Info className="mt-0.5 size-5 shrink-0 text-secondary" aria-hidden="true" />
@@ -187,6 +189,9 @@ function SolicitarFeriasPage() {
           ? bloqueio ? null : <p role="status" className="text-sm text-muted-foreground">Nenhum período de férias disponível para solicitação no momento.</p>
           : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
+
+      <AusenciaSolicitacao />
+      </div>
 
       <section aria-labelledby="historico">
         <h2 id="historico" className="mb-4 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Histórico de férias</h2>
@@ -210,6 +215,7 @@ function SolicitarFeriasPage() {
           </Table></div>}
       </section>
     </>}
+    {q.data.erro && <div className="mb-10 mt-6 max-w-lg"><AusenciaSolicitacao /></div>}
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
 }
