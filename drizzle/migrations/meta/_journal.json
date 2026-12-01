@@ -505,6 +505,13 @@
       "when": 1796067092085,
       "tag": "0071_avisos_automaticos_html_rico",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796127173024,
+      "tag": "0072_insider_carrossel_edicao_mais_recente",
+      "breakpoints": true
     }
   ]
 }

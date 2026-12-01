@@ -27,6 +27,8 @@ beforeAll(async () => {
   await db.exec(readFileSync(new URL("../../drizzle/migrations/0017_insider_edicoes_mensais.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../drizzle/migrations/0018_insider_validacao_editorial.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../drizzle/migrations/0038_insider_banners_editaveis_apresentacao.sql", import.meta.url), "utf8"));
+  await db.exec(`CREATE FUNCTION public.rotulo_remetente_aviso(uuid,uuid) RETURNS text LANGUAGE sql AS $$ SELECT nome FROM public.perfis WHERE id=$1 $$;`);
+  await db.exec(readFileSync(new URL("../../drizzle/migrations/0072_insider_carrossel_edicao_mais_recente.sql", import.meta.url), "utf8"));
 }, 30000);
 beforeEach(async () => {
   await db.exec(`RESET ROLE; TRUNCATE insider_edicoes,insider_preparacoes,avisos; INSERT INTO insider_edicoes(id,mes_ano,titulo,conteudo) VALUES('${eid}','2026-11','Insider','{"abertura":"Original","eventos":[],"aniversariantes":[],"tempoCasa":[]}');`);
@@ -81,14 +83,23 @@ it.each(bannersInsider)("valida caminho do banner %s também no banco", async (k
   expect((await db.query<{conteudo:Record<string,string>}>("SELECT conteudo FROM insider_edicoes")).rows[0]?.conteudo[key]).toBe(`${eid}/${uid}.png`);
   await expect(db.query("SELECT salvar_edicao_insider($1,2,'Insider',$2::jsonb)", [eid, JSON.stringify({ ...conteudo, [key]: `${uid}/${uid}.png` })])).rejects.toThrow('Banner inválido');
 });
-it("mantém só a edição oficial antiga no carrossel sem alterar sua publicação", async () => {
+it("escolhe o Insider mais recente sem priorizar a apresentação antiga", async () => {
   await db.exec('RESET ROLE');
   const oficial = '9652005f-b517-4a3c-a382-9c259988fe95';
-  await db.query("INSERT INTO avisos(id,titulo,tipo,perfil_id,publicar_em) VALUES($1,'Oficial','insider',$2,'2026-10-29 20:34:58.809637+00'),($3,'Outra antiga','insider',$2,'2026-10-29 12:32:03+00')", [oficial, uid, eid]);
-  expect((await db.query('SELECT id,publicar_em FROM insider_vigente()')).rows).toEqual([{ id: oficial, publicar_em: new Date('2026-10-29T20:34:58.809Z') }]);
+  await db.query("INSERT INTO avisos(id,titulo,tipo,perfil_id,publicar_em) VALUES($1,'Apresentação','insider',$2,now()-interval '1 hour'),($3,'Dezembro','insider',$2,now())", [oficial, uid, eid]);
+  expect((await db.query('SELECT id FROM insider_vigente()')).rows).toEqual([{ id: eid }]);
+});
+it("remove do carrossel a edição antiga após três dias brasileiros", async () => {
+  await db.exec('RESET ROLE');
+  await db.query("INSERT INTO avisos(id,titulo,tipo,perfil_id,publicar_em) VALUES('9652005f-b517-4a3c-a382-9c259988fe95','Apresentação','insider',$1,((now() AT TIME ZONE 'America/Sao_Paulo')::date - 3) AT TIME ZONE 'America/Sao_Paulo')", [uid]);
+  expect((await db.query('SELECT id FROM insider_vigente()')).rows).toEqual([]);
+});
+it("preserva audiência e arquivamento na seleção do Insider", async () => {
+  await db.exec('RESET ROLE');
+  await db.query("INSERT INTO avisos(id,titulo,tipo,perfil_id,publicar_em) VALUES($1,'Dezembro','insider',$2,now())", [eid, uid]);
   await db.query("SELECT set_config('test.audience','false',false)");
   expect((await db.query('SELECT * FROM insider_vigente()')).rows).toEqual([]);
   await db.query("SELECT set_config('test.audience','true',false)");
-  await db.query('UPDATE avisos SET arquivado_em=now() WHERE id=$1', [oficial]);
+  await db.query('UPDATE avisos SET arquivado_em=now() WHERE id=$1', [eid]);
   expect((await db.query('SELECT * FROM insider_vigente()')).rows).toEqual([]);
 });
