@@ -21,4 +21,9 @@ describe("Comunicação de ausência", () => {
     expect(destinatariosAusencia("RAYANE.BETIN@cronoslogistics.com.br")).toHaveLength(2);
     expect(() => destinatariosAusencia("")).toThrow();
   });
+  it("sem gestor vinculado mantém apenas Gestão de Pessoas e Rayane", () => {
+    expect(destinatariosAusencia(null)).toEqual([
+      "gestaodepessoas@cronoslogistics.com.br", "rayane.betin@cronoslogistics.com.br",
+    ]);
+  });
 });

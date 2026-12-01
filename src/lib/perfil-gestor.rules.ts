@@ -6,7 +6,7 @@ type Pessoa = { id: string; full_name: string | null; is_active: boolean | null 
 type Relacao = { departamento_id: string; lider_id: string };
 
 /** Resolve o gestor do perfil consultado, nunca pelo nível de quem está consultando. */
-export function selecionarGestorPerfil(userId: string, relacoes: Relacao[], vinculos: Vinculo[], pessoas: Pessoa[]): string | null {
+export function selecionarPessoaGestora<T extends Pessoa>(userId: string, relacoes: Relacao[], vinculos: Vinculo[], pessoas: T[]): T | null {
   const nivel = (id: string, departamento: string) => vinculos.find(v =>
     v.usuario_id === id && v.perfis?.departamento_sp_id === departamento,
   )?.perfis?.nivel_departamento;
@@ -20,6 +20,10 @@ export function selecionarGestorPerfil(userId: string, relacoes: Relacao[], vinc
     const prioridade = ordem.indexOf(nivel(relacao.lider_id, relacao.departamento_id) ?? "");
     return prioridade < 0 ? [] : [{ pessoa, prioridade }];
   });
-  const nome = candidatos.sort((a, b) => a.prioridade - b.prioridade)[0]?.pessoa.full_name;
+  return candidatos.sort((a, b) => a.prioridade - b.prioridade)[0]?.pessoa ?? null;
+}
+
+export function selecionarGestorPerfil(userId: string, relacoes: Relacao[], vinculos: Vinculo[], pessoas: Pessoa[]): string | null {
+  const nome = selecionarPessoaGestora(userId, relacoes, vinculos, pessoas)?.full_name;
   return nome ? nome.replace(/\s*-\s*Cronos Logistics$/i, "").trim() : null;
 }

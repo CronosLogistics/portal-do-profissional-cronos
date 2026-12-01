@@ -18,11 +18,11 @@ export function mensagemAusencia(pedido: z.input<typeof ausenciaSchema>): string
 }
 
 /** The leadership email must be resolved server-side from verified corporate membership, never browser input. */
-export function destinatariosAusencia(emailLideranca: string): string[] {
-  const email = z.string().trim().email().parse(emailLideranca).toLowerCase();
+export function destinatariosAusencia(emailLideranca: string | null): string[] {
+  const email = emailLideranca === null ? null : z.string().trim().email().parse(emailLideranca).toLowerCase();
   return [...new Set([
     "gestaodepessoas@cronoslogistics.com.br",
     "rayane.betin@cronoslogistics.com.br",
-    email,
+    ...(email ? [email] : []),
   ])];
 }

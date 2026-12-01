@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { CalendarPlus, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,12 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PERIODOS_AUSENCIA } from "@/lib/ausencia.rules";
+import { consultarDestinatariosAusencia } from "@/lib/ausencia.functions";
 
 export function AusenciaSolicitacao() {
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState("");
   const [periodo, setPeriodo] = useState("");
   const [observacao, setObservacao] = useState("");
+  const consultar = useServerFn(consultarDestinatariosAusencia);
+  const destinatarios = useQuery({ queryKey: ["destinatarios-ausencia"], queryFn: () => consultar(), enabled: aberto, staleTime: 0 });
 
   function fechar() {
     setAberto(false);
@@ -52,6 +57,14 @@ export function AusenciaSolicitacao() {
           <div className="space-y-1.5">
             <Label htmlFor="observacao-ausencia">Observação (opcional)</Label>
             <Textarea id="observacao-ausencia" rows={3} value={observacao} onChange={(evento) => setObservacao(evento.target.value)} />
+          </div>
+          <div className="space-y-1 text-sm text-muted-foreground" aria-live="polite">
+            {destinatarios.isPending && <p>Consultando seu gestor…</p>}
+            {destinatarios.isError && <p role="alert">Não foi possível consultar os destinatários. Tente abrir novamente.</p>}
+            {destinatarios.data && <>
+              <p><strong>Gestor:</strong> {destinatarios.data.gestor ?? "Sem gestor vinculado; comunicado apenas para Gestão de Pessoas e Rayane."}</p>
+              <p className="break-words"><strong>Para:</strong> {destinatarios.data.destinatarios.join("; ")}</p>
+            </>}
           </div>
           <p role="status" className="border-l-2 border-secondary pl-3 text-sm text-muted-foreground">
             Envio de e-mail indisponível: aguardando configuração do domínio de envio do portal.
