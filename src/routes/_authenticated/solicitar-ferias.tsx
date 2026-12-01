@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
+import { useCurrentUser } from "@/hooks/useAuth";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
 
@@ -155,6 +156,8 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
+  // Comunicação de ausência temporariamente restrita a administradores até a liberação geral.
+  const mostrarAusencia = useCurrentUser().data?.roles.includes("admin") ?? false;
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
@@ -175,7 +178,7 @@ function SolicitarFeriasPage() {
     </header>
 
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
-      <div className="mb-10 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className={`mb-10 grid items-start gap-6 ${mostrarAusencia ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
       <section aria-labelledby="abertos" className="min-w-0">
         <h2 id="abertos" className="mb-4 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Períodos em aberto</h2>
         {bloqueio && <div role="alert" className="mb-4 flex gap-3 rounded-lg border border-secondary/30 bg-secondary/5 p-4 text-sm text-foreground">
@@ -190,7 +193,7 @@ function SolicitarFeriasPage() {
           : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
 
-      <AusenciaSolicitacao />
+      {mostrarAusencia && <AusenciaSolicitacao />}
       </div>
 
       <section aria-labelledby="historico">
@@ -215,7 +218,7 @@ function SolicitarFeriasPage() {
           </Table></div>}
       </section>
     </>}
-    {q.data.erro && <div className="mb-10 mt-6 max-w-lg"><AusenciaSolicitacao /></div>}
+    {q.data.erro && mostrarAusencia && <div className="mb-10 mt-6 max-w-lg"><AusenciaSolicitacao /></div>}
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
 }
