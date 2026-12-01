@@ -3,7 +3,7 @@
 - [x] Resolver o destinatário de liderança pelo mesmo gestor do perfil, incluindo o e-mail do cadastro por ID e mantendo apenas GP/Rayane quando não há vínculo; erros de consulta não são tratados como ausência de gestor.
 - [x] Adicionar meio período/dia inteiro e preparar mensagem no formato solicitado, mantendo observação opcional e destinatários fixos mais liderança verificada.
 - [x] Incluir quadro ao lado das férias, data e observação opcional sem gravar dados no portal.
-- [ ] Conectar envio automático para Rayane, Gestão de Pessoas e coordenador (ou supervisor) identificado pelo cadastro corporativo; bloqueado até configurar o domínio de envio de e-mail do projeto.
+- [x] Substituir envio automático por abertura de e-mail preenchido, igual às férias, para Rayane, Gestão de Pessoas e gestor do perfil, sem gravar o comunicado.
 ## Felizômetro
 - [x] Liberar relatório também para administradores de sistema ativos, preservando as três profissionais e bloqueando os demais; regra conferida no banco, 11 testes aprovados e relatório aberto com sessão real de administradora.
 - [x] Restringir relatório às contas ativas de Marcelli Montagnini, Bruna Hlatki e Gabrielle Rossato, sem exceção administrativa; regra aplicada no banco e 11 testes aprovados. Sessão autenticada de outra pessoa redirecionada ao início, sem link no menu; acesso positivo das três contas validado em teste isolado, não nas sessões pessoais.

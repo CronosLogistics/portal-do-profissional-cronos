@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { ausenciaSchema, destinatariosAusencia } from "@/lib/ausencia.rules";
+import { ausenciaSchema, destinatariosAusencia, emailAusencia } from "@/lib/ausencia.rules";
 
 describe("Comunicação de ausência", () => {
+  it("abre um rascunho de e-mail com GP, Rayane, gestor e os dados preenchidos", () => {
+    const link = emailAusencia({ data: "2026-12-10", periodo: "Meio período", observacao: "consulta médica & exames" }, "Maria", destinatariosAusencia("coordenador@cronoslogistics.com.br"));
+    const [endereco, parametros] = link.split("?");
+    expect(endereco).toBe("mailto:gestaodepessoas@cronoslogistics.com.br;rayane.betin@cronoslogistics.com.br;coordenador@cronoslogistics.com.br");
+    const query = new URLSearchParams(parametros);
+    expect(query.get("subject")).toBe("Comunicação de Ausência – Maria");
+    expect(query.get("body")).toBe("Oi Rayane, 10/12/2026 no período meio período irei me ausentar por consulta médica & exames.");
+  });
+  it("gera o e-mail de dia inteiro sem exigir observação", () => {
+    const link = emailAusencia({ data: "2026-12-10", periodo: "Dia inteiro" }, "Maria", destinatariosAusencia(null));
+    expect(new URLSearchParams(link.split("?")[1]).get("body")).toBe("Oi Rayane, 10/12/2026 no período dia inteiro irei me ausentar.");
+  });
   it("aceita somente meio período ou dia inteiro", () => {
     expect(ausenciaSchema.safeParse({ data: "2026-12-10", periodo: "Meio período" }).success).toBe(true);
     expect(ausenciaSchema.safeParse({ data: "2026-12-10", periodo: "Dia inteiro" }).success).toBe(true);

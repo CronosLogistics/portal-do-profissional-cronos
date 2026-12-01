@@ -17,6 +17,12 @@ export function mensagemAusencia(pedido: z.input<typeof ausenciaSchema>): string
   return `Oi Rayane, ${dia}/${mes}/${ano} no período ${periodo.toLocaleLowerCase("pt-BR")} irei me ausentar${observacao ? ` por ${observacao}` : ""}.`;
 }
 
+export function emailAusencia(pedido: z.input<typeof ausenciaSchema>, nome: string, destinatarios: readonly string[]): string {
+  const emails = z.array(z.string().email()).min(1).parse(destinatarios);
+  const assunto = `Comunicação de Ausência – ${nome.trim()}`;
+  return `mailto:${emails.join(";")}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagemAusencia(pedido))}`;
+}
+
 /** The leadership email must be resolved server-side from verified corporate membership, never browser input. */
 export function destinatariosAusencia(emailLideranca: string | null): string[] {
   const email = emailLideranca === null ? null : z.string().trim().email().parse(emailLideranca).toLowerCase();

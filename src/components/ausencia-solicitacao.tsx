@@ -8,16 +8,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PERIODOS_AUSENCIA } from "@/lib/ausencia.rules";
+import { ausenciaSchema, emailAusencia, PERIODOS_AUSENCIA } from "@/lib/ausencia.rules";
 import { consultarDestinatariosAusencia } from "@/lib/ausencia.functions";
+import { useCurrentUser } from "@/hooks/useAuth";
 
 export function AusenciaSolicitacao() {
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState("");
   const [periodo, setPeriodo] = useState("");
   const [observacao, setObservacao] = useState("");
+  const usuario = useCurrentUser();
   const consultar = useServerFn(consultarDestinatariosAusencia);
   const destinatarios = useQuery({ queryKey: ["destinatarios-ausencia"], queryFn: () => consultar(), enabled: aberto, staleTime: 0 });
+  const pedido = ausenciaSchema.safeParse({ data, periodo, observacao });
+  const podeContinuar = pedido.success && !!usuario.data && !!destinatarios.data && !destinatarios.isFetching && !destinatarios.isError;
+
+  function continuar(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (!pedido.success || !usuario.data || !destinatarios.data || !podeContinuar) return;
+    const mailto = emailAusencia(pedido.data, usuario.data.fullName || usuario.data.email, destinatarios.data.destinatarios);
+    fechar();
+    window.location.href = mailto;
+  }
 
   function fechar() {
     setAberto(false);
@@ -42,7 +54,7 @@ export function AusenciaSolicitacao() {
           <DialogTitle>Informar ausência</DialogTitle>
           <DialogDescription>Comunicação para Rayane Betin, Gestão de Pessoas e seu coordenador ou supervisor.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <form onSubmit={continuar} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="dia-ausencia">Data da ausência *</Label>
             <Input id="dia-ausencia" type="date" required value={data} onChange={(evento) => setData(evento.target.value)} />
@@ -66,14 +78,12 @@ export function AusenciaSolicitacao() {
               <p className="break-words"><strong>Para:</strong> {destinatarios.data.destinatarios.join("; ")}</p>
             </>}
           </div>
-          <p role="status" className="border-l-2 border-secondary pl-3 text-sm text-muted-foreground">
-            Envio de e-mail indisponível: aguardando configuração do domínio de envio do portal.
-          </p>
-        </div>
+          {usuario.isError && <p role="alert" className="text-sm text-destructive">Não foi possível consultar seus dados. Tente novamente.</p>}
         <DialogFooter className="gap-2 border-t border-border pt-4">
-          <Button variant="outline" onClick={fechar}>Cancelar</Button>
-          <Button disabled><Mail aria-hidden="true" /> Enviar comunicado</Button>
+          <Button type="button" variant="outline" onClick={fechar}>Cancelar</Button>
+          <Button type="submit" disabled={!podeContinuar}><Mail aria-hidden="true" /> Continuar para E-mail</Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   </>;
