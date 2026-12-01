@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motivosBloqueioInicio, pascoa } from "@/lib/ferias-inicio.rules";
+import { feriadosEm, motivosBloqueioInicio, pascoa } from "@/lib/ferias-inicio.rules";
 import { liberacaoPeriodo, motivosPedidoInvalido, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 
 const bloqueado = (data: string, escritorio = "ITAJAÍ") => motivosBloqueioInicio(data, escritorio).length > 0;
@@ -22,12 +22,11 @@ describe("Início das férias: feriados", () => {
     expect(bloqueado("2025-12-29")).toBe(false);
   });
 
-  it("considera feriados municipais só na localidade do profissional", () => {
-    // Corpus Christi 2026 (quinta, 04/06) é feriado municipal em São Paulo, não em Itajaí.
+  it("aplica Corpus Christi nacional em 04/06 conforme o calendário oficial de 2026", () => {
     expect(pascoa(2026)).toBe("2026-04-05");
     expect(bloqueado("2026-06-02", "SÃO PAULO")).toBe(true);
     expect(bloqueado("2026-06-03", "SÃO PAULO")).toBe(true);
-    expect(bloqueado("2026-06-02", "ITAJAÍ")).toBe(false);
+    expect(bloqueado("2026-06-02", "ITAJAÍ")).toBe(true);
   });
 
   it("considera feriados estaduais pela UF do escritório", () => {
@@ -37,11 +36,54 @@ describe("Início das férias: feriados", () => {
   });
 
   it("lista todos os motivos quando há mais de um impedimento", () => {
-    // Curitiba, 17/12/2026: sábado 19/12 é DSR e feriado estadual do Paraná; sexta 18/12 nada.
-    expect(motivosBloqueioInicio("2026-12-17", "CURITIBA")).toEqual([
-      "Antecede o descanso semanal remunerado de sábado (19/12/2026).",
-      "Antecede o feriado estadual de Emancipação Política do Paraná (19/12/2026).",
+    expect(motivosBloqueioInicio("2026-04-03", "CURITIBA")).toEqual([
+      "Antecede o descanso semanal remunerado de domingo (05/04/2026).",
+      "Antecede o feriado nacional de Páscoa (05/04/2026).",
     ]);
+  });
+});
+
+describe("Calendário oficial Cronos Brasil 2026", () => {
+  it.each([
+    ["2026-01-01", "Confraternização Universal"], ["2026-02-16", "Carnaval"], ["2026-02-17", "Carnaval"],
+    ["2026-04-03", "Sexta-feira Santa"], ["2026-04-05", "Páscoa"], ["2026-04-21", "Tiradentes"],
+    ["2026-05-01", "Dia do Trabalho"], ["2026-06-04", "Corpus Christi"], ["2026-09-07", "Independência do Brasil"],
+    ["2026-10-12", "Nossa Senhora Aparecida"], ["2026-11-02", "Finados"], ["2026-11-15", "Proclamação da República"],
+    ["2026-11-20", "Dia Nacional de Zumbi e da Consciência Negra"], ["2026-12-25", "Natal"],
+  ])("reconhece %s como feriado nacional", (data, nome) => {
+    expect(feriadosEm(data, null)).toEqual([{ data, nome, abrangencia: "nacional" }]);
+  });
+
+  it.each([
+    ["2026-01-25", "SÃO PAULO", "municipal"], ["2026-07-09", "SÃO PAULO", "estadual"],
+    ["2026-03-29", "CURITIBA", "municipal"], ["2026-09-08", "CURITIBA", "municipal"],
+    ["2026-03-29", "SALVADOR", "municipal"], ["2026-06-24", "SALVADOR", "municipal"],
+    ["2026-07-02", "SALVADOR", "estadual"], ["2026-12-08", "SALVADOR", "municipal"],
+    ["2026-06-15", "ITAJAÍ", "municipal"], ["2026-05-26", "CAXIAS DO SUL", "municipal"],
+    ["2026-06-20", "CAXIAS DO SUL", "municipal"], ["2026-09-20", "CAXIAS DO SUL", "estadual"],
+  ])("reconhece %s somente no escritório %s", (data, escritorio, abrangencia) => {
+    expect(feriadosEm(data, escritorio)).toHaveLength(1);
+    expect(feriadosEm(data, escritorio)[0]?.abrangencia).toBe(abrangencia);
+    expect(feriadosEm(data, null)).toEqual([]);
+  });
+
+  it.each(["2026-01-02", "2026-04-20", "2026-05-25", "2026-06-05", "2026-07-03", "2026-07-10", "2026-12-07"])("não trata home office em %s como feriado", (data) => {
+    for (const escritorio of ["ITAJAÍ", "SÃO PAULO", "SALVADOR", "CAXIAS DO SUL", "CURITIBA"]) {
+      expect(feriadosEm(data, escritorio)).toEqual([]);
+    }
+  });
+
+  it("não inclui feriados ausentes do calendário de 2026 nem replica Carnaval em outros anos", () => {
+    expect(feriadosEm("2026-12-19", "CURITIBA")).toEqual([]);
+    expect(feriadosEm("2026-10-07", null)).toEqual([]);
+    expect(feriadosEm("2027-02-16", null)).toEqual([]);
+  });
+
+  it("bloqueia os dois dias anteriores ao feriado de Salvador, mas não de outros escritórios", () => {
+    for (const inicio of ["2026-12-06", "2026-12-07"]) {
+      expect(bloqueado(inicio, "SALVADOR")).toBe(true);
+      expect(bloqueado(inicio, "ITAJAÍ")).toBe(false);
+    }
   });
 });
 

@@ -39,6 +39,41 @@ const LOCALIDADES: Record<string, { uf: string; municipais: Regra[] }> = {
   "fortaleza": { uf: "CE", municipais: [{ mes: 8, dia: 15, nome: "Nossa Senhora da Assunção" }] },
 };
 
+/** Calendário oficial da empresa: exclusivamente 2026; home office não é feriado. */
+const NACIONAIS_2026: Regra[] = [
+  ...NACIONAIS,
+  { mes: 2, dia: 16, nome: "Carnaval" },
+  { mes: 2, dia: 17, nome: "Carnaval" },
+  { mes: 4, dia: 5, nome: "Páscoa" },
+  { mes: 6, dia: 4, nome: "Corpus Christi" },
+];
+const LOCAIS_2026: Record<string, { abrangencia: Abrangencia; regras: Regra[] }[]> = {
+  "sao paulo": [
+    { abrangencia: "municipal", regras: [{ mes: 1, dia: 25, nome: "Aniversário de São Paulo" }] },
+    { abrangencia: "estadual", regras: [{ mes: 7, dia: 9, nome: "Revolução Constitucionalista" }] },
+  ],
+  "curitiba": [{ abrangencia: "municipal", regras: [
+    { mes: 3, dia: 29, nome: "Aniversário de Curitiba" },
+    { mes: 9, dia: 8, nome: "Nossa Senhora da Luz dos Pinhais" },
+  ] }],
+  "salvador": [
+    { abrangencia: "municipal", regras: [
+      { mes: 3, dia: 29, nome: "Aniversário de Salvador" },
+      { mes: 6, dia: 24, nome: "São João" },
+      { mes: 12, dia: 8, nome: "Nossa Senhora da Conceição da Praia" },
+    ] },
+    { abrangencia: "estadual", regras: [{ mes: 7, dia: 2, nome: "Independência da Bahia" }] },
+  ],
+  "itajai": [{ abrangencia: "municipal", regras: [{ mes: 6, dia: 15, nome: "Aniversário de Itajaí" }] }],
+  "caxias do sul": [
+    { abrangencia: "municipal", regras: [
+      { mes: 5, dia: 26, nome: "Nossa Senhora de Caravaggio" },
+      { mes: 6, dia: 20, nome: "Aniversário de Caxias do Sul" },
+    ] },
+    { abrangencia: "estadual", regras: [{ mes: 9, dia: 20, nome: "Dia do Gaúcho" }] },
+  ],
+};
+
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const parse = (s: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -70,8 +105,12 @@ const dataDaRegra = (r: Regra, ano: number) =>
 /** Feriados que valem para o escritório na data (nacionais sempre; estaduais e municipais pela localidade). */
 export function feriadosEm(data: string, escritorio: string | null): Feriado[] {
   const ano = Number(data.slice(0, 4));
-  const local = escritorio ? LOCALIDADES[normalizarEscritorio(escritorio)] : undefined;
-  const grupos: [Abrangencia, Regra[]][] = [
+  const chave = escritorio ? normalizarEscritorio(escritorio) : "";
+  const local = LOCALIDADES[chave];
+  const grupos: [Abrangencia, Regra[]][] = ano === 2026 ? [
+    ["nacional", NACIONAIS_2026],
+    ...(LOCAIS_2026[chave] ?? []).map(({ abrangencia, regras }): [Abrangencia, Regra[]] => [abrangencia, regras]),
+  ] : [
     ["nacional", NACIONAIS],
     ["estadual", local ? ESTADUAIS[local.uf] ?? [] : []],
     ["municipal", local?.municipais ?? []],
