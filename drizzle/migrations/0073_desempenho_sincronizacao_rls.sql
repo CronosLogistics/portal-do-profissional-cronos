@@ -71,8 +71,8 @@ GRANT EXECUTE ON FUNCTION public.aplicar_departamentos(jsonb) TO service_role;
 
 DO $$
 DECLARE pol record; novo_using text; novo_check text; cmd text;
-  uid constant text := '(?<!SELECT )auth\.uid\(\)';
-  fn constant text := '(?<!SELECT )((public\.)?(is_active_user|is_editor|is_admin|tem_permissao|usuario_tem_permissao)\((\( SELECT auth\.uid\(\) AS uid\)|''[^'']*''(::text)?|, )*\))';
+  uid constant text := '(?<!SELECT )\mauth\.uid\(\)';
+  fn constant text := '(?<!SELECT )(?<!\.)\m((public\.)?(is_active_user|is_editor|is_admin|tem_permissao|usuario_tem_permissao)\((\( SELECT auth\.uid\(\) AS uid\)|''[^'']*''(::text)?|, )*\))';
 BEGIN
 FOR pol IN SELECT schemaname,tablename,policyname,qual,with_check FROM pg_policies WHERE schemaname='public' LOOP
   novo_using := pol.qual; novo_check := pol.with_check;
@@ -86,6 +86,10 @@ FOR pol IN SELECT schemaname,tablename,policyname,qual,with_check FROM pg_polici
   cmd := format('ALTER POLICY %I ON %I.%I', pol.policyname, pol.schemaname, pol.tablename);
   IF novo_using IS NOT NULL THEN cmd := cmd || format(' USING (%s)', novo_using); END IF;
   IF novo_check IS NOT NULL THEN cmd := cmd || format(' WITH CHECK (%s)', novo_check); END IF;
-  EXECUTE cmd;
+  BEGIN
+    EXECUTE cmd;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'Politica %.% mantida sem alteracao: %', pol.tablename, pol.policyname, SQLERRM;
+  END;
 END LOOP;
 END $$;
