@@ -45,6 +45,11 @@ export function caminhosImagensInsider(conteudo: ConteudoInsider): string[] {
 }
 export type ProfissionalInsider = { id: string; fields: { Title?: string; field_1?: string; field_4?: string; DATADENASC_x002e_?: string; DEPARTAMENTOATUAL?: string; field_3?: string } };
 
+/** Une as listas Brasil e EUA; os IDs dos EUA ganham prefixo porque as duas listas numeram itens a partir de 1. */
+export function combinarProfissionaisInsider(brasil: ProfissionalInsider[], eua: ProfissionalInsider[]): ProfissionalInsider[] {
+  return [...brasil, ...eua.map(p => ({ ...p, id: `eua-${p.id}` }))];
+}
+
 export function mesBrasilia(agora = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).formatToParts(agora);
   return `${parts.find(p => p.type === "year")?.value}-${parts.find(p => p.type === "month")?.value}`;

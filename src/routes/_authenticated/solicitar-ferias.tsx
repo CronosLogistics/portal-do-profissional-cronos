@@ -13,6 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
+import { useCurrentUser } from "@/hooks/useAuth";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
 
@@ -154,6 +157,8 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
+  // Comunicação de ausência temporariamente restrita a administradores até a liberação geral.
+  const mostrarAusencia = useCurrentUser().data?.roles.includes("admin") ?? false;
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
@@ -164,8 +169,8 @@ function SolicitarFeriasPage() {
       <div className="flex min-w-0 items-center gap-5">
         <CalendarDays className="hidden size-16 shrink-0 text-primary sm:block" strokeWidth={1.6} aria-hidden="true" />
         <div className="min-w-0 border-l-2 border-primary pl-5">
-          <h1 className="font-bold text-foreground">Solicitação de Férias</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Acompanhe seus períodos aquisitivos e solicite o agendamento à Gestão de Pessoas.</p>
+          <h1 className="font-bold text-foreground">{mostrarAusencia ? "Férias e Ausências" : "Solicitação de Férias"}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{mostrarAusencia ? "Solicitações de férias e comunicação de ausências pontuais." : "Acompanhe seus períodos aquisitivos e solicite o agendamento à Gestão de Pessoas."}</p>
         </div>
       </div>
       <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching} onClick={() => void q.refetch()}>
@@ -173,8 +178,15 @@ function SolicitarFeriasPage() {
       </Button>
     </header>
 
+    <Tabs defaultValue="ferias">
+      {mostrarAusencia && <TabsList aria-label="Solicitações" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
+        <TabsTrigger value="ferias" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias</TabsTrigger>
+        <TabsTrigger value="ausencia" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Comunicação de Ausência</TabsTrigger>
+      </TabsList>}
+      <TabsContent value="ferias">
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
-      <section aria-labelledby="abertos" className="mb-10">
+      <div className="mb-10">
+      <section aria-labelledby="abertos" className="min-w-0">
         <h2 id="abertos" className="mb-4 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Períodos em aberto</h2>
         {bloqueio && <div role="alert" className="mb-4 flex gap-3 rounded-lg border border-secondary/30 bg-secondary/5 p-4 text-sm text-foreground">
           <Info className="mt-0.5 size-5 shrink-0 text-secondary" aria-hidden="true" />
@@ -187,6 +199,8 @@ function SolicitarFeriasPage() {
           ? bloqueio ? null : <p role="status" className="text-sm text-muted-foreground">Nenhum período de férias disponível para solicitação no momento.</p>
           : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
+
+      </div>
 
       <section aria-labelledby="historico">
         <h2 id="historico" className="mb-4 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Histórico de férias</h2>
@@ -210,6 +224,9 @@ function SolicitarFeriasPage() {
           </Table></div>}
       </section>
     </>}
+      </TabsContent>
+      {mostrarAusencia && <TabsContent value="ausencia"><AusenciaSolicitacao /></TabsContent>}
+    </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
 }

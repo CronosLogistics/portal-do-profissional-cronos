@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannersInsider, caminhosImagensInsider, conteudoInsiderSchema, dataEventoInput, formatarDataEvento, devePrepararHoje, montarConteudoInsider, primeiroDiaUtil, type ProfissionalInsider } from "@/lib/insider.rules";
+import { bannersInsider, caminhosImagensInsider, combinarProfissionaisInsider, conteudoInsiderSchema, dataEventoInput, formatarDataEvento, devePrepararHoje, montarConteudoInsider, primeiroDiaUtil, type ProfissionalInsider } from "@/lib/insider.rules";
 const pessoa = (id: string, status: string, nasc: string, adm: string): ProfissionalInsider => ({ id, fields: { Title: id, field_1: status, DATADENASC_x002e_: nasc, field_4: adm } });
 describe("Cronos Insider mensal", () => {
   it.each(bannersInsider)("permite salvar e carregar o banner %s de cada edição", (key) => {
@@ -42,5 +42,12 @@ describe("Cronos Insider mensal", () => {
     const c = montarConteudoInsider([pessoa("Ano", "ATIVO", "", "2026-01-31"), pessoa("Sem data", "ATIVO", "", "")], "2027-01");
     expect(c.tempoCasa).toMatchObject([{ nome: "Ano", anos: 1, dia: 31 }]);
     expect(c.aniversariantes).toEqual([]);
+  });
+  it("inclui profissionais dos EUA sem confundir com IDs do Brasil", () => {
+    const brasil = [{ id: "1", fields: { Title: "Brasileira", field_1: "ATIVO", DATADENASC_x002e_: "1990-12-04", field_4: "2020-05-01", field_3: "ITAJAÍ" } }];
+    const eua = [{ id: "1", fields: { Title: "Americana", field_1: "ATIVO", DATADENASC_x002e_: "1995-12-10", field_4: "2024-12-16", field_3: "MIAMI" } }, { id: "2", fields: { Title: "Saiu", field_1: "DESLIGADO", DATADENASC_x002e_: "1995-12-11", field_4: "2023-12-01" } }];
+    const c = montarConteudoInsider(combinarProfissionaisInsider(brasil, eua), "2026-12");
+    expect(c.aniversariantes.map(p => [p.id, p.nome, p.escritorio])).toEqual([["1", "Brasileira", "ITAJAÍ"], ["eua-1", "Americana", "MIAMI"]]);
+    expect(c.tempoCasa.map(p => [p.id, p.nome, p.anos])).toEqual([["eua-1", "Americana", 2]]);
   });
 });

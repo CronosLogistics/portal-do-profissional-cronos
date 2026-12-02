@@ -8,6 +8,7 @@ const MAPA: Record<string, string> = {
   "Permitir envio de confirmação de leitura": "avisos.confirmacao", "Publicar avisos com confirmação de leitura": "avisos.confirmacao",
   "Publicar avisos": "avisos.publicar", "Gerenciar avisos": "avisos.gerenciar", "Publicar o Cronos Insider": "avisos.insider",
   "Editar conteúdos": "conteudo.editar", "Gerenciar documentos": "documentos.gerenciar", "Gerenciar formulários": "formularios.gerenciar",
+  "Permitir interação em avisos": "avisos.interacao",
 };
 export const normalizarEmail = (email: string) => email.trim().toLowerCase();
 const valores = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];

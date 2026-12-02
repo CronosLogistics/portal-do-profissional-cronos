@@ -68,13 +68,13 @@ describe("Solicitação de férias", () => {
     expect(dataTermino("2026-12-20", 15)).toBe("2027-01-03");
   });
 
-  it("envia para Gestão de Pessoas com o assunto e os dados pedidos", () => {
+  it("envia para Gestão de Pessoas e Rayane com o assunto e os dados pedidos", () => {
     const e = emailSolicitacao({ nome: "Natan Borba Boos", departamento: "BI", gestor: "Fulano", anoDireito: "2026", inicio: "2026-01-05", dias: 10, saldo: 30 });
-    expect(e.para).toBe("gestaodepessoas@cronoslogistics.com.br");
+    expect(e.para).toBe("gestaodepessoas@cronoslogistics.com.br;rayane.betin@cronoslogistics.com.br");
     expect(e.assunto).toBe("Solicitação de Agendamento de Férias – Natan Borba Boos");
     expect(e.corpo).toContain("Data de término desejada: 14/01/2026");
     expect(e.corpo).toContain("Saldo disponível atual: 30");
-    expect(e.mailto.startsWith("mailto:gestaodepessoas@cronoslogistics.com.br?subject=")).toBe(true);
+    expect(e.mailto.startsWith("mailto:gestaodepessoas@cronoslogistics.com.br;rayane.betin@cronoslogistics.com.br?subject=")).toBe(true);
   });
 
   it.each(([[], ["funcionario"], ["funcionario", "rh"], ["funcionario", "admin"]] as Parameters<typeof principalNav>[0][]).map((roles) => ({ roles })))("libera Solicitação de Férias em Formulários para os perfis $roles", ({ roles }) => {

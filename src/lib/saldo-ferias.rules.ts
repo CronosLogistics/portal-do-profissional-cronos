@@ -21,6 +21,9 @@ export type PeriodoFerias = {
 };
 
 export const EMAIL_GESTAO_PESSOAS = "gestaodepessoas@cronoslogistics.com.br";
+export const EMAIL_RAYANE_FERIAS = "rayane.betin@cronoslogistics.com.br";
+/** Gestão de Pessoas e a Rayane recebem o mesmo rascunho de solicitação. */
+export const DESTINATARIOS_FERIAS = [EMAIL_GESTAO_PESSOAS, EMAIL_RAYANE_FERIAS] as const;
 
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 const numero = (v: unknown) => {
@@ -159,7 +162,7 @@ export type DadosEmailFerias = {
   abono?: boolean; observacoes?: string;
 };
 
-/** Monta o e-mail padrão de solicitação para Gestão de Pessoas. */
+/** Monta o e-mail padrão de solicitação para Gestão de Pessoas e Rayane. */
 export function emailSolicitacao(d: DadosEmailFerias): { para: string; assunto: string; corpo: string; mailto: string } {
   const termino = dataTermino(d.inicio, d.dias);
   const extras = [
@@ -200,6 +203,7 @@ export function emailSolicitacao(d: DadosEmailFerias): { para: string; assunto: 
     "Atenciosamente,",
     d.nome,
   ].join("\n");
-  const mailto = `mailto:${EMAIL_GESTAO_PESSOAS}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-  return { para: EMAIL_GESTAO_PESSOAS, assunto, corpo, mailto };
+  const para = DESTINATARIOS_FERIAS.join(";");
+  const mailto = `mailto:${para}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  return { para, assunto, corpo, mailto };
 }

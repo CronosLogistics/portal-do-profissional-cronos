@@ -31,7 +31,11 @@ export async function enviarImagemInsider(id: string, file: File) {
   return path;
 }
 export async function imagensInsider(conteudo: ConteudoInsider): Promise<Record<string, string>> {
-  const paths = caminhosImagensInsider(conteudo);
+  return urlsAssinadasInsider(caminhosImagensInsider(conteudo));
+}
+/** Links temporários (1 h) para imagens privadas do Insider; caminhos vazios são ignorados. */
+export async function urlsAssinadasInsider(caminhos: string[]): Promise<Record<string, string>> {
+  const paths = [...new Set(caminhos.filter(Boolean))];
   if (!paths.length) return {};
   const { data, error } = await supabase.storage.from("insider").createSignedUrls(paths, 3600);
   if (error) throw new Error(error.message);
