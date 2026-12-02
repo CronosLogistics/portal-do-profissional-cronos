@@ -39,7 +39,9 @@ export function AusenciaSolicitacao() {
   const usuario = useCurrentUser();
   const consultar = useServerFn(consultarDestinatariosAusencia);
   const destinatarios = useQuery({ queryKey: ["destinatarios-ausencia"], queryFn: () => consultar(), enabled: aberto, staleTime: 0 });
-  const pedido = ausenciaSchema.safeParse({ data, retorno, periodo, observacao });
+  const datasDiferentes = Boolean(data && retorno && data !== retorno);
+  const periodoEfetivo = datasDiferentes ? "Dia inteiro" : periodo;
+  const pedido = ausenciaSchema.safeParse({ data, retorno, periodo: periodoEfetivo, observacao });
   const podeContinuar = pedido.success && !!usuario.data && !!destinatarios.data && !destinatarios.isFetching && !destinatarios.isError;
 
   function continuar(evento: React.FormEvent) {
@@ -92,7 +94,7 @@ export function AusenciaSolicitacao() {
           {data && retorno && retorno < data && <p role="alert" className="text-sm text-destructive">A data de retorno não pode ser anterior ao início da ausência.</p>}
           <div className="space-y-1.5">
             <Label htmlFor="periodo-ausencia">Período *</Label>
-            <Select value={periodo} onValueChange={setPeriodo} required>
+            <Select value={periodoEfetivo} onValueChange={setPeriodo} disabled={datasDiferentes} required>
               <SelectTrigger id="periodo-ausencia"><SelectValue placeholder="Selecione o período" /></SelectTrigger>
               <SelectContent>{PERIODOS_AUSENCIA.map((opcao) => <SelectItem key={opcao} value={opcao}>{opcao}</SelectItem>)}</SelectContent>
             </Select>

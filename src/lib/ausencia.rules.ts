@@ -15,6 +15,9 @@ export const ausenciaSchema = z.object({
 }).refine(({ data, retorno }) => retorno >= data, {
   message: "A data de retorno não pode ser anterior ao início da ausência.",
   path: ["retorno"],
+}).refine(({ data, retorno, periodo }) => data === retorno || periodo === "Dia inteiro", {
+  message: "Ausências com início e retorno em datas diferentes devem ser de dia inteiro.",
+  path: ["periodo"],
 });
 
 export function mensagemAusencia(pedido: z.input<typeof ausenciaSchema>): string {

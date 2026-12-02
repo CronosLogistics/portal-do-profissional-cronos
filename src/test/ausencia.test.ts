@@ -30,6 +30,11 @@ describe("Comunicação de ausência", () => {
     const link = emailAusencia({ data: "2026-12-10", retorno: "2026-12-14", periodo: "Dia inteiro", observacao: "compensação" }, "Maria", destinatariosAusencia(null));
     expect(new URLSearchParams(link.split("?")[1]).get("body")).toBe("Oi Rayane, a partir de 10/12/2026, irei me ausentar durante o dia inteiro por compensação. Retorno em 14/12/2026.");
   });
+  it("permite apenas dia inteiro quando início e retorno são diferentes", () => {
+    expect(ausenciaSchema.safeParse({ data: "2026-12-10", retorno: "2026-12-14", periodo: "Meio período" }).success).toBe(false);
+    expect(ausenciaSchema.safeParse({ data: "2026-12-10", retorno: "2026-12-14", periodo: "Dia inteiro" }).success).toBe(true);
+    expect(ausenciaSchema.safeParse({ data: "2026-12-10", retorno: "2026-12-10", periodo: "Meio período" }).success).toBe(true);
+  });
   it("exige retorno real e não anterior ao início, aceitando retorno no mesmo dia", () => {
     expect(ausenciaSchema.safeParse({ data: "2026-12-10", retorno: "2026-12-09", periodo: "Dia inteiro" }).success).toBe(false);
     expect(ausenciaSchema.safeParse({ data: "2026-12-10", retorno: "", periodo: "Dia inteiro" }).success).toBe(false);
