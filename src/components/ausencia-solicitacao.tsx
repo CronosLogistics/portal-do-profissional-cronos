@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarPlus, Mail } from "lucide-react";
+import { CalendarIcon, CalendarPlus, Mail } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,15 +15,31 @@ import { ausenciaSchema, emailAusencia, PERIODOS_AUSENCIA } from "@/lib/ausencia
 import { consultarDestinatariosAusencia } from "@/lib/ausencia.functions";
 import { useCurrentUser } from "@/hooks/useAuth";
 
+function DataAusencia({ id, valor, onChange }: { id: string; valor: string; onChange: (valor: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const selecionada = valor ? parseISO(valor) : undefined;
+  return <Popover open={aberto} onOpenChange={setAberto}>
+    <PopoverTrigger asChild>
+      <Button id={id} type="button" variant="outline" aria-required="true" className={`w-full justify-start text-left font-normal ${valor ? "" : "text-muted-foreground"}`}>
+        <CalendarIcon aria-hidden="true" />{selecionada ? format(selecionada, "dd/MM/yyyy") : "Selecione a data"}
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="start" className="w-auto p-0 pointer-events-auto">
+      <Calendar mode="single" locale={ptBR} selected={selecionada} {...(selecionada ? { defaultMonth: selecionada } : {})} onSelect={(dia) => { onChange(dia ? format(dia, "yyyy-MM-dd") : ""); setAberto(false); }} autoFocus className="pointer-events-auto" />
+    </PopoverContent>
+  </Popover>;
+}
+
 export function AusenciaSolicitacao() {
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState("");
+  const [retorno, setRetorno] = useState("");
   const [periodo, setPeriodo] = useState("");
   const [observacao, setObservacao] = useState("");
   const usuario = useCurrentUser();
   const consultar = useServerFn(consultarDestinatariosAusencia);
   const destinatarios = useQuery({ queryKey: ["destinatarios-ausencia"], queryFn: () => consultar(), enabled: aberto, staleTime: 0 });
-  const pedido = ausenciaSchema.safeParse({ data, periodo, observacao });
+  const pedido = ausenciaSchema.safeParse({ data, retorno, periodo, observacao });
   const podeContinuar = pedido.success && !!usuario.data && !!destinatarios.data && !destinatarios.isFetching && !destinatarios.isError;
 
   function continuar(evento: React.FormEvent) {
@@ -34,6 +53,7 @@ export function AusenciaSolicitacao() {
   function fechar() {
     setAberto(false);
     setData("");
+    setRetorno("");
     setPeriodo("");
     setObservacao("");
   }
@@ -46,23 +66,30 @@ export function AusenciaSolicitacao() {
       </div>
       <div className="mb-6 space-y-3 text-sm leading-relaxed text-muted-foreground">
         <p>Comunique uma ausência pontual, de dia inteiro ou meio período, para Rayane Betin, Gestão de Pessoas e seu coordenador ou supervisor vinculado ao perfil.</p>
-        <p>Informe a data, o período e, se desejar, uma observação. O Outlook será aberto com o e-mail preenchido para você revisar e enviar. Nenhum registro será salvo no portal.</p>
+        <p>Informe as datas de início e retorno, o período e, se desejar, uma observação. O Outlook será aberto com o e-mail preenchido para você revisar e enviar. Nenhum registro será salvo no portal.</p>
       </div>
       <Button onClick={() => setAberto(true)}>
         <Mail aria-hidden="true" /> Informar ausência
       </Button>
     </section>
     <Dialog open={aberto} onOpenChange={(valor) => { if (!valor) fechar(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Informar ausência</DialogTitle>
           <DialogDescription>Comunicação para Rayane Betin, Gestão de Pessoas e seu coordenador ou supervisor.</DialogDescription>
         </DialogHeader>
         <form onSubmit={continuar} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="dia-ausencia">Data da ausência *</Label>
-            <Input id="dia-ausencia" type="date" required value={data} onChange={(evento) => setData(evento.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="dia-ausencia">Início da ausência *</Label>
+              <DataAusencia id="dia-ausencia" valor={data} onChange={setData} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="retorno-ausencia">Data de retorno *</Label>
+              <DataAusencia id="retorno-ausencia" valor={retorno} onChange={setRetorno} />
+            </div>
           </div>
+          {data && retorno && retorno < data && <p role="alert" className="text-sm text-destructive">A data de retorno não pode ser anterior ao início da ausência.</p>}
           <div className="space-y-1.5">
             <Label htmlFor="periodo-ausencia">Período *</Label>
             <Select value={periodo} onValueChange={setPeriodo} required>

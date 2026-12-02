@@ -2,20 +2,28 @@ import { z } from "zod";
 
 export const PERIODOS_AUSENCIA = ["Meio período", "Dia inteiro"] as const;
 
-export const ausenciaSchema = z.object({
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((valor) => {
+const dataAusenciaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((valor) => {
     const data = new Date(`${valor}T12:00:00Z`);
     return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === valor;
-  }, "Informe uma data válida."),
+  }, "Informe uma data válida.");
+
+export const ausenciaSchema = z.object({
+  data: dataAusenciaSchema,
+  retorno: dataAusenciaSchema,
   periodo: z.enum(PERIODOS_AUSENCIA),
   observacao: z.string().trim().default(""),
+}).refine(({ data, retorno }) => retorno >= data, {
+  message: "A data de retorno não pode ser anterior ao início da ausência.",
+  path: ["retorno"],
 });
 
 export function mensagemAusencia(pedido: z.input<typeof ausenciaSchema>): string {
-  const { data, periodo, observacao } = ausenciaSchema.parse(pedido);
+  const { data, retorno, periodo, observacao } = ausenciaSchema.parse(pedido);
   const [ano, mes, dia] = data.split("-");
+  const [anoRetorno, mesRetorno, diaRetorno] = retorno.split("-");
   const duracao = periodo === "Dia inteiro" ? "durante o dia inteiro" : "durante meio período";
-  return `Oi Rayane, no dia ${dia}/${mes}/${ano}, irei me ausentar ${duracao}${observacao ? ` por ${observacao}` : ""}.`;
+  const quando = data === retorno ? `no dia ${dia}/${mes}/${ano}` : `a partir de ${dia}/${mes}/${ano}`;
+  return `Oi Rayane, ${quando}, irei me ausentar ${duracao}${observacao ? ` por ${observacao}` : ""}. Retorno em ${diaRetorno}/${mesRetorno}/${anoRetorno}.`;
 }
 
 export function emailAusencia(pedido: z.input<typeof ausenciaSchema>, nome: string, destinatarios: readonly string[]): string {

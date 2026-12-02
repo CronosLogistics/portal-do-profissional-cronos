@@ -1,5 +1,6 @@
 # Atualização visual do Portal do Profissional
 ## Comunicação de ausência
+- [x] Acrescentar início e retorno para ausências de vários dias, validar a ordem das datas e incluir ambas no e-mail; nove testes aprovados e formulário autenticado conferido no computador/celular com abertura do e-mail, preservando acesso administrativo e ausência de registro.
 - [x] Resolver o destinatário de liderança pelo mesmo gestor do perfil, incluindo o e-mail do cadastro por ID e mantendo apenas GP/Rayane quando não há vínculo; erros de consulta não são tratados como ausência de gestor.
 - [x] Adicionar meio período/dia inteiro e preparar mensagem no formato solicitado, mantendo observação opcional e destinatários fixos mais liderança verificada.
 - [x] Incluir quadro ao lado das férias, data e observação opcional sem gravar dados no portal.
