@@ -10,10 +10,6 @@ export const consultarDestinatariosAusencia = createServerFn({ method: "GET" })
       .select("is_active").eq("id", context.userId).maybeSingle();
     if (error) throw error;
     if (!profissional?.is_active) throw new Error("Acesso não autorizado.");
-    // Temporariamente restrita a administradores até a liberação geral.
-    const { data: perms, error: permsError } = await context.supabase.rpc("minhas_permissoes");
-    if (permsError) throw permsError;
-    if (!((perms as string[] | null) ?? []).includes("admin.usuarios")) throw new Error("Acesso não autorizado.");
     const { contatoGestorDoUsuario } = await import("./gestor-perfil.server");
     const gestor = await contatoGestorDoUsuario(context.userId);
     if (gestor && !gestor.email) throw new Error("O gestor está sem e-mail no cadastro corporativo.");

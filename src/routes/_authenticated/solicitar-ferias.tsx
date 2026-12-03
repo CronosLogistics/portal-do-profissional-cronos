@@ -15,7 +15,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
-import { useCurrentUser } from "@/hooks/useAuth";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
 
@@ -157,8 +156,6 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
-  // Comunicação de ausência temporariamente restrita a administradores até a liberação geral.
-  const mostrarAusencia = useCurrentUser().data?.roles.includes("admin") ?? false;
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
@@ -169,8 +166,8 @@ function SolicitarFeriasPage() {
       <div className="flex min-w-0 items-center gap-5">
         <CalendarDays className="hidden size-16 shrink-0 text-primary sm:block" strokeWidth={1.6} aria-hidden="true" />
         <div className="min-w-0 border-l-2 border-primary pl-5">
-          <h1 className="font-bold text-foreground">{mostrarAusencia ? "Férias e Ausências" : "Solicitação de Férias"}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{mostrarAusencia ? "Solicitações de férias e comunicação de ausências pontuais." : "Acompanhe seus períodos aquisitivos e solicite o agendamento à Gestão de Pessoas."}</p>
+          <h1 className="font-bold text-foreground">Férias e Ausências</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Solicitações de férias e comunicação de ausências pontuais.</p>
         </div>
       </div>
       <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching} onClick={() => void q.refetch()}>
@@ -179,10 +176,10 @@ function SolicitarFeriasPage() {
     </header>
 
     <Tabs defaultValue="ferias">
-      {mostrarAusencia && <TabsList aria-label="Solicitações" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
+      <TabsList aria-label="Solicitações" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
         <TabsTrigger value="ferias" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias</TabsTrigger>
         <TabsTrigger value="ausencia" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Comunicação de Ausência</TabsTrigger>
-      </TabsList>}
+      </TabsList>
       <TabsContent value="ferias">
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
       <div className="mb-10">
@@ -225,7 +222,7 @@ function SolicitarFeriasPage() {
       </section>
     </>}
       </TabsContent>
-      {mostrarAusencia && <TabsContent value="ausencia"><AusenciaSolicitacao /></TabsContent>}
+      <TabsContent value="ausencia"><AusenciaSolicitacao /></TabsContent>
     </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
