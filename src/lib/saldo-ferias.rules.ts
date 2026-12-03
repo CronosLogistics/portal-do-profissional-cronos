@@ -123,6 +123,23 @@ export function liberacaoPeriodo(p: Pick<PeriodoFerias, "periodo" | "dataDireito
   return libera && hoje < libera ? libera : null;
 }
 
+export type PeriodoLiderado = Pick<PeriodoFerias, "id" | "anoDireito" | "diasRestantes" | "limiteGozo" | "situacao"> & {
+  /** Data em que o período passa a poder ser solicitado; null quando já está liberado. */
+  liberaEm: string | null;
+};
+export type SaldoLiderado = { id: string; nome: string; disponiveis: number; emAquisicao: number; periodos: PeriodoLiderado[] };
+export type FeriasLiderados = { temLiderados: boolean; liderados: SaldoLiderado[]; erro: string | null };
+
+/** Saldo que o gestor acompanha: só períodos em "Agendar Férias" com saldo; para CLT, período ainda não concluído conta como "em aquisição". */
+export function resumoSaldo(periodos: PeriodoFerias[], hoje: string, aplicaRegras: boolean): Pick<SaldoLiderado, "disponiveis" | "emAquisicao" | "periodos"> {
+  const lista = periodos.filter((p) => p.podeSolicitar).map((p): PeriodoLiderado => ({
+    id: p.id, anoDireito: p.anoDireito, diasRestantes: p.diasRestantes, limiteGozo: p.limiteGozo, situacao: p.situacao,
+    liberaEm: aplicaRegras ? liberacaoPeriodo(p, hoje) : null,
+  }));
+  const soma = (itens: PeriodoLiderado[]) => itens.reduce((total, p) => total + p.diasRestantes, 0);
+  return { disponiveis: soma(lista.filter((p) => !p.liberaEm)), emAquisicao: soma(lista.filter((p) => p.liberaEm)), periodos: lista };
+}
+
 export type PedidoFerias = { inicio: string; dias: number };
 
 /** Validação completa do pedido (mesma regra na tela e no servidor antes de montar o e-mail). */

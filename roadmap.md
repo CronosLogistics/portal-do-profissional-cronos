@@ -1,4 +1,6 @@
 # Atualização visual do Portal do Profissional
+## Férias dos liderados
+- [x] Criar aba para coordenador/supervisor (sem coordenador, o supervisor; Líder Direto fora) com os dias disponíveis e em aquisição de cada liderado pelo Controle de Saldos; 30 testes aprovados, saldos reais conferidos no servidor para gestores e não gestores e aba oculta conferida na tela de quem não lidera. Tabela não vista na tela com conta de gestor.
 ## Comunicação de ausência
 - [x] Liberar a aba e a consulta de destinatários para todos os profissionais ativos, preservando autenticação e envio pelo Outlook sem registro; 12 testes aprovados, incluindo acesso sem permissão administrativa e bloqueio de inativos, e formulário autenticado preenchido e conferido.
 - [x] Acrescentar início e retorno para ausências de vários dias, validar a ordem das datas e incluir ambas no e-mail; nove testes aprovados e formulário autenticado conferido no computador/celular com abertura do e-mail, preservando acesso administrativo e ausência de registro.

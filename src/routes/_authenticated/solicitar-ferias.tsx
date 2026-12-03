@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useSuspenseQuery } from "@tanstack/react-que
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { feriasLiderados, minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
 import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { Button } from "@/components/ui/button";
@@ -15,11 +15,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
+import { FeriasDosLiderados } from "@/components/ferias-liderados";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
+const lideradosQuery = queryOptions({ queryKey: ["ferias-liderados"], queryFn: () => feriasLiderados(), staleTime: 60_000 });
 
 export const Route = createFileRoute("/_authenticated/solicitar-ferias")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(feriasQuery),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(feriasQuery), context.queryClient.ensureQueryData(lideradosQuery)]),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando seus saldos de férias…</p>,
   head: () => ({ meta: [
     { title: "Solicitação de Férias | Portal do Profissional Cronos" },
@@ -155,6 +157,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
 
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
+  const equipe = useSuspenseQuery(lideradosQuery);
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
@@ -170,8 +173,8 @@ function SolicitarFeriasPage() {
           <p className="mt-2 text-sm text-muted-foreground">Solicitações de férias e comunicação de ausências pontuais.</p>
         </div>
       </div>
-      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching} onClick={() => void q.refetch()}>
-        <RefreshCw className={q.isFetching ? "animate-spin" : ""} />
+      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching || equipe.isFetching} onClick={() => { void q.refetch(); void equipe.refetch(); }}>
+        <RefreshCw className={q.isFetching || equipe.isFetching ? "animate-spin" : ""} />
       </Button>
     </header>
 
@@ -179,6 +182,7 @@ function SolicitarFeriasPage() {
       <TabsList aria-label="Solicitações" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
         <TabsTrigger value="ferias" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias</TabsTrigger>
         <TabsTrigger value="ausencia" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Comunicação de Ausência</TabsTrigger>
+        {equipe.data.temLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias dos Liderados</TabsTrigger>}
       </TabsList>
       <TabsContent value="ferias">
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
@@ -223,6 +227,7 @@ function SolicitarFeriasPage() {
     </>}
       </TabsContent>
       <TabsContent value="ausencia"><AusenciaSolicitacao /></TabsContent>
+      {equipe.data.temLiderados && <TabsContent value="liderados"><FeriasDosLiderados dados={equipe.data} /></TabsContent>}
     </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;

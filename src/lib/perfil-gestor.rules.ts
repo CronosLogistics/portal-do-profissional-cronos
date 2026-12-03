@@ -27,3 +27,19 @@ export function selecionarGestorPerfil(userId: string, relacoes: Relacao[], vinc
   const nome = selecionarPessoaGestora(userId, relacoes, vinculos, pessoas)?.full_name;
   return nome ? nome.replace(/\s*-\s*Cronos Logistics$/i, "").trim() : null;
 }
+type RelacaoLiderado = Relacao & { liderado_id: string };
+/** Níveis que acompanham as férias da equipe; o Líder Direto fica de fora. */
+export const NIVEIS_FERIAS_LIDERADOS = ["coordenador", "supervisor"] as const;
+
+/** Inverso de selecionarPessoaGestora: pessoas ativas cujo gestor do perfil é `gestorId`, quando ele ocupa um dos níveis no setor. */
+export function lideradosDoGestor<T extends Pessoa>(gestorId: string, relacoes: RelacaoLiderado[], vinculos: Vinculo[], pessoas: T[], niveis: readonly string[] = NIVEIS_FERIAS_LIDERADOS): T[] {
+  const nivelGestor = (departamento: string) => vinculos.find(v =>
+    v.usuario_id === gestorId && v.perfis?.departamento_sp_id === departamento,
+  )?.perfis?.nivel_departamento ?? "";
+  return pessoas.filter(p => {
+    if (p.id === gestorId || !p.is_active) return false;
+    const proprias = relacoes.filter(r => r.liderado_id === p.id);
+    if (!proprias.some(r => r.lider_id === gestorId && niveis.includes(nivelGestor(r.departamento_id)))) return false;
+    return selecionarPessoaGestora(p.id, proprias, vinculos, pessoas)?.id === gestorId;
+  });
+}

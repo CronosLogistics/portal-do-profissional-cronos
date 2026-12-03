@@ -48,3 +48,34 @@ describe("gestor do perfil pela hierarquia corporativa", () => {
       pessoas.map(p => ({ ...p, is_active: false })))).toBeNull();
   });
 });
+describe("férias dos liderados: quem o coordenador ou supervisor acompanha", () => {
+  const ativo = (id: string) => ({ id, full_name: id, is_active: true });
+  const todos = ["lider", "coordenador", "supervisor", "a", "b"].map(ativo);
+  const vinc = (id: string, nivel: string, dep = "1") => ({ usuario_id: id, perfis: { departamento_sp_id: dep, nivel_departamento: nivel } });
+  const rel = (lider: string, liderado: string, dep = "1") => ({ departamento_id: dep, lider_id: lider, liderado_id: liderado });
+  const ids = (lista: { id: string }[]) => lista.map(p => p.id).sort();
+
+  it("com coordenador, só ele vê a equipe e o supervisor; o supervisor não vê ninguém", async () => {
+    const { lideradosDoGestor } = await import("@/lib/perfil-gestor.rules");
+    const vinculos = [vinc("lider", "lider"), vinc("coordenador", "coordenador"), vinc("supervisor", "supervisor"), vinc("a", "liderado"), vinc("b", "liderado")];
+    const relacoes = ["coordenador", "supervisor", "a", "b"].map(x => rel("lider", x))
+      .concat(["supervisor", "a", "b"].map(x => rel("coordenador", x)), ["a", "b"].map(x => rel("supervisor", x)));
+    expect(ids(lideradosDoGestor("coordenador", relacoes, vinculos, todos))).toEqual(["a", "b", "supervisor"]);
+    expect(lideradosDoGestor("supervisor", relacoes, vinculos, todos)).toEqual([]);
+  });
+  it("sem coordenador, o supervisor vê a equipe", async () => {
+    const { lideradosDoGestor } = await import("@/lib/perfil-gestor.rules");
+    const vinculos = [vinc("lider", "lider"), vinc("supervisor", "supervisor"), vinc("a", "liderado"), vinc("b", "liderado")];
+    const relacoes = ["supervisor", "a", "b"].map(x => rel("lider", x)).concat(["a", "b"].map(x => rel("supervisor", x)));
+    expect(ids(lideradosDoGestor("supervisor", relacoes, vinculos, todos))).toEqual(["a", "b"]);
+  });
+  it("líder direto e integrante da equipe não veem ninguém; inativos ficam de fora", async () => {
+    const { lideradosDoGestor } = await import("@/lib/perfil-gestor.rules");
+    const vinculos = [vinc("lider", "lider"), vinc("supervisor", "supervisor"), vinc("a", "liderado"), vinc("b", "liderado")];
+    const relacoes = ["supervisor", "a", "b"].map(x => rel("lider", x)).concat(["a", "b"].map(x => rel("supervisor", x)));
+    expect(lideradosDoGestor("lider", relacoes, vinculos, todos)).toEqual([]);
+    expect(lideradosDoGestor("a", relacoes, vinculos, todos)).toEqual([]);
+    const comInativo = todos.map(p => p.id === "b" ? { ...p, is_active: false } : p);
+    expect(ids(lideradosDoGestor("supervisor", relacoes, vinculos, comInativo))).toEqual(["a"]);
+  });
+});

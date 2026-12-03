@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { MinhasFerias } from "./saldo-ferias.rules";
+import type { FeriasLiderados, MinhasFerias } from "./saldo-ferias.rules";
 
-export type { MinhasFerias };
+export type { FeriasLiderados, MinhasFerias };
 
 /** Saldos de férias do próprio profissional. */
 export const minhasFerias = createServerFn({ method: "GET" })
@@ -11,6 +11,16 @@ export const minhasFerias = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<MinhasFerias> => {
     const { dadosFeriasDoUsuario } = await import("./minhas-ferias.server");
     return dadosFeriasDoUsuario(context.supabase, context.userId);
+  });
+
+/** Saldos de férias dos liderados diretos de quem consulta (coordenador ou supervisor); o escopo é resolvido no servidor. */
+export const feriasLiderados = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<FeriasLiderados> => {
+    const { data: perfil, error } = await context.supabase.from("profiles").select("is_active").eq("id", context.userId).maybeSingle();
+    if (error || perfil?.is_active !== true) throw new Error("Profissional não disponível.");
+    const { feriasDosLiderados } = await import("./ferias-liderados.server");
+    return feriasDosLiderados(context.userId);
   });
 
 const pedidoSchema = z.object({

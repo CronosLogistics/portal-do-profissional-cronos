@@ -85,3 +85,25 @@ describe("Solicitação de férias", () => {
     expect(tem(roles)).toBe(true);
   });
 });
+
+describe("saldo de férias que o gestor acompanha", () => {
+  const linha = (id: string, restantes: string, status: string, direito: string) => ({
+    id, fields: { NomeLookupId: "7", Status: status, Dias_x0020_Restantes: restantes, Ano_x0020_Direito: "2.026", DatadeDireito: `${direito}T03:00:00Z`, Regime: "CLT" },
+  });
+  const itens = [linha("1", "10", "Agendar Férias", "2026-02-09"), linha("2", "30", "Agendar Férias", "2027-02-09"), linha("3", "5", "Finalizado", "2025-02-09")];
+
+  it("separa dias já liberados dos dias de período ainda em aquisição (CLT)", async () => {
+    const { resumoSaldo } = await import("@/lib/saldo-ferias.rules");
+    const r = resumoSaldo(periodosDoProfissional(itens, ["7"]), "2026-12-03", true);
+    expect(r.disponiveis).toBe(10);
+    expect(r.emAquisicao).toBe(30);
+    expect(r.periodos.map(p => p.id).sort()).toEqual(["1", "2"]);
+    expect(r.periodos.find(p => p.id === "2")?.liberaEm).toBe("2027-02-10");
+  });
+  it("fora da CLT todo o saldo em aberto conta como disponível", async () => {
+    const { resumoSaldo } = await import("@/lib/saldo-ferias.rules");
+    const r = resumoSaldo(periodosDoProfissional(itens, ["7"]), "2026-12-03", false);
+    expect(r.disponiveis).toBe(40);
+    expect(r.emAquisicao).toBe(0);
+  });
+});
