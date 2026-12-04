@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeUserInput } from "@/lib/users.rules";
-import { principalNav, visibleModules } from "@/lib/portal-modules";
+import { filtrarNav, principalNav, visibleModules } from "@/lib/portal-modules";
 
 describe("cadastro de usuários", () => {
   it("normaliza o e-mail para minúsculas, evitando contas duplicadas por caixa", () => {
@@ -71,5 +71,27 @@ describe("navegação do portal", () => {
       ],
     });
     expect(nav.some((entry) => entry.type === "link" && (entry.to === "/formularios" || entry.to === "/formularios-internos"))).toBe(false);
+  });
+
+  it("busca menus e submenus sem acento e sem alterar a lista original", () => {
+    const nav = principalNav(["funcionario"]);
+    const porDesconto = filtrarNav(nav, "descontos");
+    expect(porDesconto).toMatchObject([
+      { type: "group", id: "beneficios", children: [{ to: "/parceiros", label: "Parceiros" }] },
+    ]);
+    const porFerias = filtrarNav(nav, "Ferias");
+    const avisos = porFerias.find((entry) => entry.type === "group" && entry.id === "avisos");
+    expect(avisos?.type === "group" && avisos.children.some((child) => child.to === "/ferias")).toBe(true);
+    const porFormulario = filtrarNav(nav, "formul");
+    const formularios = porFormulario.find((entry) => entry.type === "group" && entry.id === "formularios");
+    expect(formularios?.type === "group" && formularios.children.length).toBeGreaterThan(1);
+    expect(filtrarNav(nav, "   ").map((entry) => entry.label)).toEqual(nav.map((entry) => entry.label));
+    expect(filtrarNav(nav, "xyz")).toEqual([]);
+    expect(nav.find((entry) => entry.type === "group" && entry.id === "beneficios")).toMatchObject({
+      children: [
+        { to: "/beneficios", label: "Benefícios" },
+        { to: "/parceiros", label: "Parceiros" },
+      ],
+    });
   });
 });

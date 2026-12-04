@@ -1,7 +1,7 @@
 import { useMinhaFoto } from "@/hooks/use-minha-foto";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Award, BarChart3, CalendarDays, ChevronDown, ListChecks, MessageSquareHeart, Building2, ClipboardList, FolderOpen, PartyPopper, ChevronLeft, ChevronRight, Gift, GraduationCap, Home, LogOut, Megaphone, Menu, MonitorUp, Settings, Tag, UserRound, X } from "lucide-react";
+import { Children, useState } from "react";
+import { Award, BarChart3, CalendarDays, ChevronDown, ListChecks, MessageSquareHeart, Building2, ClipboardList, FolderOpen, PartyPopper, ChevronLeft, ChevronRight, Gift, GraduationCap, Home, LogOut, Megaphone, Menu, MonitorUp, Search, Settings, Tag, UserRound, X } from "lucide-react";
 import { TourBoasVindas } from "@/components/portal/TourBoasVindas";
 import { AvisosBell } from "@/components/avisos/AvisosBell";
 import { BuscaColegas } from "@/components/portal/BuscaColegas";
@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCurrentUser, useMeuDepartamento, useSignOut } from "@/hooks/useAuth";
-import { principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
+import { filtrarNav, principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
 import { useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import { acessoInventario } from "@/lib/inventario.functions";
@@ -72,6 +72,7 @@ function SidebarBranch({
   open,
   onOpenChange,
   iconOnly,
+  buscaAtiva,
   onNavigate,
   badge,
   children,
@@ -84,6 +85,7 @@ function SidebarBranch({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   iconOnly: boolean;
+  buscaAtiva?: boolean;
   onNavigate: () => void;
   badge?: number;
   children: ReactNode;
@@ -94,8 +96,28 @@ function SidebarBranch({
         <Link to={parentTo} title={label} onClick={onNavigate}>
           <Icon />
           <ContadorNav valor={badge ?? 0} />
-        </Link>
-      </Button>
+      </Link>
+    </Button>
+  );
+  }
+  if (buscaAtiva) {
+    return (
+      <div className="portal-nav-group is-open">
+        <Button asChild variant="ghost" className={`portal-nav-item ${sectionActive ? "is-active" : ""}`}>
+          <Link to={parentTo} title={label} onClick={onNavigate}>
+            <Icon />
+            <span className="sidebar-label">{label}</span>
+            <ContadorNav valor={badge ?? 0} />
+          </Link>
+        </Button>
+        {Children.count(children) > 0 && (
+          <div className="portal-submenu">
+            <div className="portal-submenu-inner">
+              <div className="portal-submenu-content">{children}</div>
+            </div>
+          </div>
+        )}
+      </div>
     );
   }
   const rowActive = parentActive;
@@ -121,11 +143,46 @@ function SidebarBranch({
   );
 }
 
+function BuscaMenu({ valor, onChange, onConfirmar }: { valor: string; onChange: (valor: string) => void; onConfirmar: () => void }) {
+  return (
+    <div className="portal-menu-busca" role="search">
+      <Search aria-hidden="true" />
+      <input
+        type="text"
+        value={valor}
+        placeholder="Buscar"
+        aria-label="Buscar no menu"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            onChange("");
+            event.currentTarget.blur();
+          }
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onConfirmar();
+          }
+        }}
+      />
+      {valor && (
+        <button type="button" className="portal-menu-busca-limpar" onClick={() => onChange("")} aria-label="Limpar busca">
+          <X />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function PortalShell({ children }: { children: ReactNode }) {
   const foto = useMinhaFoto();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenus, setOpenMenus] = useState({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, admin: false });
+  const [buscaMenu, setBuscaMenu] = useState("");
   const me = useCurrentUser();
   const departamento = useMeuDepartamento(me.data?.id).data ?? null;
   const navigate = useNavigate();
@@ -147,7 +204,41 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const entries = principalNav(roles, ocultar);
   const relatorios = entries.find(entry => entry.type === "group" && entry.id === "relatorios");
   const iconOnly = collapsed && !mobileOpen;
-  const closeMobile = () => setMobileOpen(false);
+  const termoBusca = iconOnly ? "" : buscaMenu;
+  const buscando = termoBusca.trim().length > 0;
+  const menuPrincipal = filtrarNav(entries.filter((entry) => entry.type !== "group" || entry.id !== "relatorios"), termoBusca);
+  const relatoriosGrupo = relatorios?.type === "group" ? relatorios : undefined;
+  const relatoriosVisivel = relatoriosGrupo ? filtrarNav([relatoriosGrupo], termoBusca)[0] : undefined;
+  const adminBase = me.data?.isAdmin
+    ? [{
+        type: "group" as const,
+        label: "Administração",
+        children: [
+          ...(me.data.can("admin.usuarios") ? [{ to: "/admin/usuarios" as const, label: "Usuários e acessos" }] : []),
+          ...(me.data.can("admin.perfis") ? [{ to: "/admin/perfis" as const, label: "Perfis" }] : []),
+        ],
+      }]
+    : [];
+  const adminVisivel = filtrarNav(adminBase, termoBusca)[0];
+  const semResultado = buscando && menuPrincipal.length === 0 && !relatoriosVisivel && !adminVisivel;
+  const closeMobile = () => {
+    setMobileOpen(false);
+    setBuscaMenu("");
+  };
+  const confirmarBusca = () => {
+    if (!buscando) return;
+    const principal = menuPrincipal[0];
+    const alvo =
+      principal?.type === "link" ? principal.to
+      : principal?.type === "group" ? principal.children[0]?.to
+      : relatoriosVisivel?.children[0]?.to
+        ?? adminVisivel?.children[0]?.to
+        ?? (adminVisivel ? "/admin" as const : undefined);
+    if (!alvo) return;
+    void navigate({ to: alvo });
+    setBuscaMenu("");
+    setMobileOpen(false);
+  };
   const activeModule = modules.find((mod) => matchesPath(pathname, mod.to));
   const title =
     pathname === "/perfil" || pathname.startsWith("/perfil/")
@@ -164,14 +255,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
     <div className={`portal-shell ${collapsed ? "is-collapsed" : ""}`}>
       {mobileOpen && <div className="portal-scrim" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
       <aside className={`portal-sidebar ${mobileOpen ? "is-open" : ""}`} aria-label="Navegação principal">
-        <Link to="/" className="portal-brand" aria-label="Portal do Profissional Cronos">
+        <Link to="/" className="portal-brand" aria-label="Portal do Profissional Cronos" onClick={closeMobile}>
           <img src={logo.url} alt="Cronos Logistics" className="portal-logo" />
           <span className="sidebar-label">Portal do<br /><strong>Profissional</strong></span>
         </Link>
         <Button className="sidebar-mobile-close" variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="Fechar menu"><X /></Button>
-        <div className="portal-nav-heading sidebar-label">PRINCIPAL</div>
+        <BuscaMenu valor={buscaMenu} onChange={setBuscaMenu} onConfirmar={confirmarBusca} />
+        {semResultado ? <p className="portal-menu-vazio" role="status">Nenhum menu encontrado</p> : <>
+        {menuPrincipal.length > 0 && <div className="portal-nav-heading sidebar-label">PRINCIPAL</div>}
         <nav className="portal-nav">
-          {entries.filter(entry => entry.type !== "group" || entry.id !== "relatorios").map((entry) => {
+          {menuPrincipal.map((entry) => {
             if (entry.type === "link") {
               const Icon = entry.to === "/" ? Home : moduleIcons[entry.to];
               const active = entry.to === "/" ? pathname === "/" : matchesPath(pathname, entry.to);
@@ -201,8 +294,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 open={openMenus[entry.id]}
                 onOpenChange={(open) => setOpenMenus((state) => ({ ...state, [entry.id]: open }))}
                 iconOnly={iconOnly}
+                buscaAtiva={buscando}
                 onNavigate={closeMobile}
-                badge={entry.id === "formularios" && (iconOnly || !openMenus.formularios) ? pesquisasPendentes : 0}
+                badge={entry.id === "formularios" && !buscando && (iconOnly || !openMenus.formularios) ? pesquisasPendentes : 0}
               >
                 {entry.children.map((child) => (
                   <Link
@@ -221,12 +315,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        {(me.data?.isAdmin || relatorios) && <div className="portal-admin-nav">
+        {(relatoriosVisivel || adminVisivel) && <div className="portal-admin-nav">
           <div className="portal-nav-heading sidebar-label">GESTÃO</div>
-          {relatorios?.type === "group" && relatorios.children[0] && <SidebarBranch label="Relatórios" icon={BarChart3} parentTo={relatorios.children[0].to} sectionActive={relatorios.children.some(child => matchesPath(pathname, child.to))} parentActive={false} open={openMenus.relatorios} onOpenChange={open => setOpenMenus(state => ({ ...state, relatorios: open }))} iconOnly={iconOnly} onNavigate={closeMobile}>
-            {relatorios.children.map(child => <Link key={child.to} to={child.to} className={`portal-subnav ${matchesPath(pathname, child.to) ? "is-active" : ""}`} aria-current={matchesPath(pathname, child.to) ? "page" : undefined} onClick={closeMobile}>{child.label}</Link>)}
+          {relatoriosVisivel?.children[0] && <SidebarBranch label="Relatórios" icon={BarChart3} parentTo={relatoriosVisivel.children[0].to} sectionActive={relatoriosVisivel.children.some(child => matchesPath(pathname, child.to))} parentActive={false} open={openMenus.relatorios} onOpenChange={open => setOpenMenus(state => ({ ...state, relatorios: open }))} iconOnly={iconOnly} buscaAtiva={buscando} onNavigate={closeMobile}>
+            {relatoriosVisivel.children.map(child => <Link key={child.to} to={child.to} className={`portal-subnav ${matchesPath(pathname, child.to) ? "is-active" : ""}`} aria-current={matchesPath(pathname, child.to) ? "page" : undefined} onClick={closeMobile}>{child.label}</Link>)}
           </SidebarBranch>}
-          {me.data?.isAdmin && (
+          {adminVisivel && (
             <SidebarBranch
               label="Administração"
               icon={Settings}
@@ -242,9 +336,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 }
               }}
               iconOnly={iconOnly}
+              buscaAtiva={buscando}
               onNavigate={closeMobile}
             >
-              {me.data.can("admin.usuarios") && <Link
+              {adminVisivel.children.some((child) => child.to === "/admin/usuarios") && <Link
                 to="/admin/usuarios"
                 className={`portal-subnav ${matchesPath(pathname, "/admin/usuarios") ? "is-active" : ""}`}
                 aria-current={matchesPath(pathname, "/admin/usuarios") ? "page" : undefined}
@@ -252,7 +347,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               >
                 Usuários e acessos
               </Link>}
-              {me.data.can("admin.perfis") && <Link
+              {adminVisivel.children.some((child) => child.to === "/admin/perfis") && <Link
                 to="/admin/perfis"
                 className={`portal-subnav ${matchesPath(pathname, "/admin/perfis") ? "is-active" : ""}`}
                 aria-current={matchesPath(pathname, "/admin/perfis") ? "page" : undefined}
@@ -263,6 +358,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </SidebarBranch>
           )}
         </div>}
+        </>}
         <div className="portal-sidebar-bottom">
           <Button variant="ghost" className="portal-collapse" onClick={() => setCollapsed(v => !v)} title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"}>{collapsed ? <ChevronRight /> : <ChevronLeft />}<span className="sidebar-label">Recolher menu</span></Button>
         </div>

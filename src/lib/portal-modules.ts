@@ -38,7 +38,7 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/treinamentos", label: "Treinamentos" },
   { to: "/formularios-internos", label: "Pesquisas", group: "formularios" },
   { to: "/formularios", label: "Central de Formulários Internos", group: "formularios" },
-  { to: "/solicitar-ferias", label: "Solicitação de férias e ausências", group: "formularios" },
+  { to: "/solicitar-ferias", label: "Solicitação de Férias e Ausências", group: "formularios" },
   { to: "/acessos-e-sistemas", label: "Acessos e Sistemas", group: "documentos" },
   { to: "/documentos", label: "Documentos Cronos", menuLabel: "Documentos", group: "documentos" },
   { to: "/organograma", label: "DR-02-02: Organograma", group: "documentos" },
@@ -55,11 +55,18 @@ export type PrincipalNavLink = {
   label: string;
 };
 
+export type PrincipalNavChild = {
+  to: PortalModule["to"];
+  label: string;
+  /** Nome do menu e nome completo da página, para a busca da barra lateral. */
+  busca: string;
+};
+
 export type PrincipalNavGroup = {
   type: "group";
   id: PortalNavGroup;
   label: string;
-  children: { to: PortalModule["to"]; label: string }[];
+  children: PrincipalNavChild[];
 };
 
 export type PrincipalNavEntry = PrincipalNavLink | PrincipalNavGroup;
@@ -76,7 +83,12 @@ export function principalNav(roles: PortalRole[], ocultar: PortalModule["to"][] 
       entries.push({ type: "link", to: mod.to, label: mod.label });
       continue;
     }
-    const child = { to: mod.to, label: mod.menuLabel ?? mod.label };
+    const nomes = [mod.label, mod.menuLabel].filter((parte): parte is string => Boolean(parte));
+    const child = {
+      to: mod.to,
+      label: mod.menuLabel ?? mod.label,
+      busca: [...new Set(nomes)].join(" "),
+    };
     const group = entries.find(
       (entry): entry is PrincipalNavGroup => entry.type === "group" && entry.id === mod.group,
     );
@@ -91,4 +103,34 @@ export function principalNav(roles: PortalRole[], ocultar: PortalModule["to"][] 
     }
   }
   return entries;
+}
+
+type EntradaBuscaMenu = {
+  type: "link" | "group";
+  label: string;
+  children?: readonly { label: string; busca?: string }[];
+};
+
+function normalizarBuscaMenu(texto: string) {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
+
+/** Filtra menus e submenus pelo texto digitado, ignorando acentos. Grupo encontrado pelo nome mantém os submenus. */
+export function filtrarNav<T extends EntradaBuscaMenu>(entries: readonly T[], termo: string): T[] {
+  const q = normalizarBuscaMenu(termo);
+  if (!q) return [...entries];
+  const saida: T[] = [];
+  for (const entry of entries) {
+    if (entry.type === "link") {
+      if (normalizarBuscaMenu(entry.label).includes(q)) saida.push(entry);
+      continue;
+    }
+    if (normalizarBuscaMenu(entry.label).includes(q)) {
+      saida.push(entry);
+      continue;
+    }
+    const children = (entry.children ?? []).filter((child) => normalizarBuscaMenu(child.busca ?? child.label).includes(q));
+    if (children.length) saida.push({ ...entry, children } as T);
+  }
+  return saida;
 }
