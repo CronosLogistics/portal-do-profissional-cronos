@@ -5,10 +5,10 @@
  */
 export type PortalRole = "admin" | "rh" | "funcionario";
 
-export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios";
+export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios" | "treinamentos";
 
 export type PortalModule = {
-  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/relatorios-acessos" | "/relatorios-humor";
+  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/relatorios-acessos" | "/relatorios-humor";
   label: string;
   /** Texto do item quando o módulo aparece como submenu. */
   menuLabel?: string;
@@ -25,6 +25,7 @@ export const PORTAL_NAV_GROUPS: Record<PortalNavGroup, { label: string }> = {
   formularios: { label: "Formulários" },
   documentos: { label: "Documentos Cronos" },
   relatorios: { label: "Relatórios" },
+  treinamentos: { label: "Treinamentos" },
 };
 
 export const PORTAL_MODULES: PortalModule[] = [
@@ -35,7 +36,11 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/beneficios", label: "Benefícios", group: "beneficios" },
   { to: "/parceiros", label: "Parceiros e descontos", menuLabel: "Parceiros", group: "beneficios" },
   { to: "/recompensas", label: "Programas de Recompensas" },
-  { to: "/treinamentos", label: "Treinamentos" },
+  // Seções do módulo Treinamentos (a visibilidade por perfil vem de treinamentos-navegacao.ts via `ocultar`).
+  { to: "/treinamentos/meus", label: "Meus treinamentos", group: "treinamentos" },
+  { to: "/treinamentos/gerenciar", label: "Gerenciar treinamentos", group: "treinamentos" },
+  { to: "/treinamentos/gestao", label: "Gestão de Pessoas", group: "treinamentos" },
+  { to: "/treinamentos/como-funciona", label: "Como funciona", group: "treinamentos" },
   { to: "/formularios-internos", label: "Pesquisas", group: "formularios" },
   { to: "/formularios", label: "Central de Formulários Internos", group: "formularios" },
   { to: "/solicitar-ferias", label: "Solicitação de Férias e Ausências", group: "formularios" },

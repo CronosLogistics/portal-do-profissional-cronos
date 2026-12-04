@@ -1,0 +1,176 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { avisoDeAgendamentoDevolvido, avisoDeDecisaoCadastro, avisosDeAgendamentoAprovado, avisosDeFinalizacao } from "./treinamentos-avisos.rules";
+import {
+  aprovarAgendamento,
+  decidirCadastro,
+  devolverAgendamento,
+  finalizarTurma,
+  lembrarResponsavel,
+  MAX_MOTIVO_GP,
+  montarPainelGestao,
+  type PainelGestao,
+} from "./treinamentos-gestao.rules";
+import { montarRelatorioPresenca, type RelatorioPresenca } from "./treinamentos-relatorios.rules";
+import {
+  agoraUtc,
+  dadosTreinamentos,
+  diretorioProfissionais,
+  gravarAgendamento,
+  gravarAvisos,
+  gravarDecisaoCadastro,
+  gravarFinalizacao,
+  gravarLembrete,
+  proximoId,
+} from "./treinamentos-fonte";
+import { escopoRelatorios, menusTreinamento } from "./treinamentos.rules";
+
+type Contexto = Parameters<typeof import("./treinamentos-contexto.server").carregarContextoTreinamentos>[0];
+
+/** Identidade e perfil calculados no servidor; só entra quem tem o menu "Gestão de Pessoas". */
+async function contextoDaGestao(context: Contexto) {
+  const { carregarContextoTreinamentos } = await import("./treinamentos-contexto.server");
+  const ctx = await carregarContextoTreinamentos(context);
+  if (!menusTreinamento(ctx.perfil).gestaoPessoas) throw new Error("Você não tem acesso à Gestão de Pessoas.");
+  return ctx;
+}
+
+const idSchema = z.string().trim().min(1).max(80);
+const motivoSchema = z.string().max(MAX_MOTIVO_GP + 200);
+
+export type ResultadoAcaoGestao = { mensagem: string };
+
+// ---------------------------------------------------------------------------
+// T10 · Painel
+// ---------------------------------------------------------------------------
+
+export const painelGestao = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PainelGestao> => {
+    await contextoDaGestao(context);
+    return montarPainelGestao(await dadosTreinamentos(), await diretorioProfissionais(), agoraUtc());
+  });
+
+export const decidirCadastroGp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ treinamentoId: idSchema, decisao: z.enum(["aprovar", "reprovar"]), motivo: motivoSchema.optional() }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
+    const ctx = await contextoDaGestao(context);
+    const resultado = decidirCadastro(
+      await dadosTreinamentos(),
+      ctx.perfil,
+      data.treinamentoId,
+      data.decisao === "aprovar" ? { tipo: "aprovar" } : { tipo: "reprovar", motivo: data.motivo ?? "" },
+    );
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    await gravarDecisaoCadastro(resultado.treinamento);
+    await gravarAvisos([avisoDeDecisaoCadastro({ treinamento: resultado.treinamento, agoraUtc: agoraUtc(), novoId: proximoId })]);
+    return { mensagem: data.decisao === "aprovar" ? "Cadastro aprovado. O responsável já pode agendar turmas." : "Cadastro reprovado. O responsável vê o motivo." };
+  });
+
+export const aprovarAgendamentoGp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ agendamentoId: idSchema }).parse(input))
+  .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
+    const ctx = await contextoDaGestao(context);
+    const agora = agoraUtc();
+    const dados = await dadosTreinamentos();
+    const resultado = aprovarAgendamento(dados, ctx.perfil, await diretorioProfissionais(), data.agendamentoId, agora, proximoId);
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    await gravarAgendamento(resultado.agendamento, resultado.geradas);
+    const treinamento = dados.treinamentos.find((t) => t.id === resultado.agendamento.treinamentoId);
+    if (treinamento && resultado.geradas) {
+      await gravarAvisos(
+        avisosDeAgendamentoAprovado({
+          agendamento: resultado.agendamento,
+          treinamento,
+          turmas: resultado.geradas.turmas,
+          presencas: resultado.geradas.presencas,
+          agoraUtc: agora,
+          novoId: proximoId,
+        }),
+      );
+    }
+    return { mensagem: "Agendamento aprovado. As turmas foram criadas." };
+  });
+
+export const devolverAgendamentoGp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ agendamentoId: idSchema, motivo: motivoSchema }).parse(input))
+  .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
+    const ctx = await contextoDaGestao(context);
+    const dados = await dadosTreinamentos();
+    const resultado = devolverAgendamento(dados, ctx.perfil, data.agendamentoId, data.motivo);
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    await gravarAgendamento(resultado.agendamento);
+    const treinamento = dados.treinamentos.find((t) => t.id === resultado.agendamento.treinamentoId);
+    if (treinamento) await gravarAvisos([avisoDeAgendamentoDevolvido({ agendamento: resultado.agendamento, treinamento, agoraUtc: agoraUtc(), novoId: proximoId })]);
+    return { mensagem: "Agendamento devolvido ao responsável com o motivo." };
+  });
+
+export const finalizarTreinamentoGp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ turmaId: idSchema, direto: z.boolean().optional() }).parse(input))
+  .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
+    const ctx = await contextoDaGestao(context);
+    const agora = agoraUtc();
+    const dados = await dadosTreinamentos();
+    const resultado = finalizarTurma(dados, ctx.perfil, await diretorioProfissionais(), { email: ctx.email, nome: ctx.nome }, data.turmaId, agora, data.direto === true);
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    await gravarFinalizacao(resultado);
+    const agendamento = dados.agendamentos.find((a) => a.id === resultado.turma.agendamentoId);
+    const treinamento = agendamento && dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
+    if (treinamento) await gravarAvisos(avisosDeFinalizacao({ turma: resultado.turma, treinamento, presencas: resultado.presencas, agoraUtc: agora, novoId: proximoId }));
+    return { mensagem: "Treinamento finalizado. Pontos lançados e avaliação enviada." };
+  });
+
+export const lembrarResponsavelGp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ turmaId: idSchema }).parse(input))
+  .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
+    const ctx = await contextoDaGestao(context);
+    const resultado = lembrarResponsavel(
+      await dadosTreinamentos(),
+      ctx.perfil,
+      await diretorioProfissionais(),
+      { email: ctx.email, nome: ctx.nome },
+      data.turmaId,
+      agoraUtc(),
+      proximoId,
+    );
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    await gravarLembrete(resultado.turma, resultado.aviso);
+    return { mensagem: "Lembrete enviado ao responsável." };
+  });
+
+// ---------------------------------------------------------------------------
+// T11 · Relatório de presença
+// ---------------------------------------------------------------------------
+
+const filtrosSchema = z.object({
+  periodo: z.string().max(20).optional(),
+  departamento: z.string().max(200).optional(),
+  treinamentoId: z.string().max(80).optional(),
+  classificacao: z.string().max(200).optional(),
+});
+
+/** GP e admin veem todos os treinamentos; quem é só responsável vê os seus. Os filtros nunca ampliam o escopo. */
+export const relatorioPresenca = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => filtrosSchema.parse(input ?? {}))
+  .handler(async ({ data, context }): Promise<RelatorioPresenca> => {
+    const { carregarContextoTreinamentos } = await import("./treinamentos-contexto.server");
+    const ctx = await carregarContextoTreinamentos(context);
+    const escopo = escopoRelatorios(ctx.perfil);
+    if (!escopo) throw new Error("Você não tem acesso aos relatórios de treinamentos.");
+    const filtros = {
+      ...(data.periodo ? { periodo: data.periodo } : {}),
+      ...(data.departamento ? { departamento: data.departamento } : {}),
+      ...(data.treinamentoId ? { treinamentoId: data.treinamentoId } : {}),
+      ...(data.classificacao ? { classificacao: data.classificacao } : {}),
+    };
+    return montarRelatorioPresenca(await dadosTreinamentos(), escopo, ctx.email, filtros, agoraUtc());
+  });

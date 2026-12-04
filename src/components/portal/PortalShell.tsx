@@ -10,6 +10,9 @@ import { acessoFelizometro } from "@/lib/felizometro-client";
 import { useAvisosAoVivo, useNaoLidos } from "@/hooks/useAvisos";
 import { useAlertaPendenciasLogin, useTotalPendencias } from "@/hooks/usePendencias";
 import { useQuestionariosPendentes } from "@/hooks/useQuestionarios";
+import { usePendenciasTreinamento } from "@/hooks/useTreinamentosColaborador";
+import { usePerfilTreinamento } from "@/hooks/useTreinamentosPerfil";
+import { rotaDeMenuTreinamentos, secoesOcultas, tituloTreinamentos } from "@/lib/treinamentos-navegacao";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +43,10 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/beneficios": Gift,
   "/parceiros": Tag,
   "/recompensas": Award,
-  "/treinamentos": GraduationCap,
+  "/treinamentos/meus": GraduationCap,
+  "/treinamentos/gerenciar": GraduationCap,
+  "/treinamentos/gestao": GraduationCap,
+  "/treinamentos/como-funciona": GraduationCap,
   "/formularios": ClipboardList,
   "/formularios-internos": ClipboardList,
   "/documentos": FolderOpen,
@@ -55,7 +61,7 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/relatorios-humor": MessageSquareHeart,
 };
 
-const groupIcons: Record<PortalNavGroup, LucideIcon> = { beneficios: Gift, feedbacks: MessageSquareHeart, avisos: Megaphone, formularios: ClipboardList, documentos: FolderOpen, relatorios: BarChart3 };
+const groupIcons: Record<PortalNavGroup, LucideIcon> = { beneficios: Gift, feedbacks: MessageSquareHeart, avisos: Megaphone, formularios: ClipboardList, documentos: FolderOpen, relatorios: BarChart3, treinamentos: GraduationCap };
 
 type NavTarget = "/" | PortalModule["to"] | "/admin" | "/admin/usuarios";
 
@@ -181,7 +187,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const foto = useMinhaFoto();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [openMenus, setOpenMenus] = useState({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, admin: false });
+  const [openMenus, setOpenMenus] = useState({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, treinamentos: false, admin: false });
   const [buscaMenu, setBuscaMenu] = useState("");
   const me = useCurrentUser();
   const departamento = useMeuDepartamento(me.data?.id).data ?? null;
@@ -193,13 +199,18 @@ export function PortalShell({ children }: { children: ReactNode }) {
   useAlertaPendenciasLogin(me.data?.id, totalPendencias, pendenciasProntas);
   useAvisosAoVivo(me.data?.id, naoLidos);
   const { office } = useOffice();
-  const { pathname } = useLocation();
+  const { pathname: pathnameReal } = useLocation();
+  // As telas de ação (confirmar presença, vídeo aula, avaliação) ficam sob "Meus treinamentos" no menu.
+  const pathname = rotaDeMenuTreinamentos(pathnameReal);
+  const perfilTreinamento = usePerfilTreinamento(me.data?.id).data;
+  const pendenciasTreinamento = usePendenciasTreinamento(me.data?.id);
   const roles = me.data?.roles ?? [];
   const inventario = useQuery({ queryKey: ["inventario-acesso", me.data?.id], queryFn: () => acessoInventario(), enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const humor = useQuery({ queryKey: ["felizometro-acesso", me.data?.id], queryFn: acessoFelizometro, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const ocultar: PortalModule["to"][] = inventario.data?.permitido ? [] : ["/inventario-brindes"];
   if (!me.data?.can("acessos.relatorios")) ocultar.push("/relatorios-acessos");
   if (!humor.data) ocultar.push("/relatorios-humor");
+  ocultar.push(...secoesOcultas(perfilTreinamento));
   const modules = visibleModules(roles, ocultar);
   const entries = principalNav(roles, ocultar);
   const relatorios = entries.find(entry => entry.type === "group" && entry.id === "relatorios");
@@ -241,13 +252,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
   };
   const activeModule = modules.find((mod) => matchesPath(pathname, mod.to));
   const title =
-    pathname === "/perfil" || pathname.startsWith("/perfil/")
+    tituloTreinamentos(pathnameReal)
+    ?? (pathname === "/perfil" || pathname.startsWith("/perfil/")
       ? "Meu perfil"
       : pathname === "/admin/usuarios" || pathname.startsWith("/admin/usuarios/")
         ? "Usuários e acessos"
         : pathname.startsWith("/admin")
           ? "Administração"
-          : (activeModule?.label ?? "Início");
+          : (activeModule?.label ?? "Início"));
 
   const name = me.data?.fullName || "Profissional";
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map(n => n[0]).join("");
@@ -296,7 +308,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 iconOnly={iconOnly}
                 buscaAtiva={buscando}
                 onNavigate={closeMobile}
-                badge={entry.id === "formularios" && !buscando && (iconOnly || !openMenus.formularios) ? pesquisasPendentes : 0}
+                badge={
+                  !buscando && (iconOnly || !openMenus[entry.id])
+                    ? entry.id === "formularios" ? pesquisasPendentes : entry.id === "treinamentos" ? pendenciasTreinamento : 0
+                    : 0
+                }
               >
                 {entry.children.map((child) => (
                   <Link
@@ -309,6 +325,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     <span className="min-w-0">{child.label}</span>
                     {child.to === "/avisos" && <ContadorNav valor={naoLidos} />}
                     {child.to === "/formularios-internos" && <ContadorNav valor={pesquisasPendentes} />}
+                    {child.to === "/treinamentos/meus" && <ContadorNav valor={pendenciasTreinamento} />}
                   </Link>
                 ))}
               </SidebarBranch>

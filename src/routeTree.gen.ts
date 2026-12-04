@@ -46,6 +46,11 @@ import { Route as AuthenticatedParceiroSlugRouteImport } from './routes/_authent
 import { Route as AuthenticatedPerfilIdRouteImport } from './routes/_authenticated/perfil_.$id'
 import { Route as AuthenticatedRecompensasIndexRouteImport } from './routes/_authenticated/recompensas.index'
 import { Route as AuthenticatedRecompensasSlugRouteImport } from './routes/_authenticated/recompensas.$slug'
+import { Route as AuthenticatedTreinamentosIndexRouteImport } from './routes/_authenticated/treinamentos.index'
+import { Route as AuthenticatedTreinamentosComoFuncionaRouteImport } from './routes/_authenticated/treinamentos.como-funciona'
+import { Route as AuthenticatedTreinamentosGerenciarRouteImport } from './routes/_authenticated/treinamentos.gerenciar'
+import { Route as AuthenticatedTreinamentosGestaoRouteImport } from './routes/_authenticated/treinamentos.gestao'
+import { Route as AuthenticatedTreinamentosMeusRouteImport } from './routes/_authenticated/treinamentos.meus'
 import { Route as ApiPublicAvisoDesligamentoRouteImport } from './routes/api/public/aviso-desligamento'
 import { Route as ApiPublicAvisoFeriasRouteImport } from './routes/api/public/aviso-ferias'
 import { Route as ApiPublicCompiladoElogiosRouteImport } from './routes/api/public/compilado-elogios'
@@ -54,10 +59,27 @@ import { Route as AuthenticatedAdminBeneficioIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminCadastrosIndexRouteImport } from './routes/_authenticated/admin.cadastros.index'
 import { Route as AuthenticatedAdminParceiroIdRouteImport } from './routes/_authenticated/admin.parceiro.$id'
 import { Route as AuthenticatedAdminRecompensaIdRouteImport } from './routes/_authenticated/admin.recompensa.$id'
+import { Route as AuthenticatedTreinamentosAvaliacaoTurmaIdRouteImport } from './routes/_authenticated/treinamentos.avaliacao.$turmaId'
+import { Route as AuthenticatedTreinamentosGerenciarIndexRouteImport } from './routes/_authenticated/treinamentos.gerenciar.index'
+import { Route as AuthenticatedTreinamentosGerenciarAgendarRouteImport } from './routes/_authenticated/treinamentos.gerenciar.agendar'
+import { Route as AuthenticatedTreinamentosGerenciarCadastrarRouteImport } from './routes/_authenticated/treinamentos.gerenciar.cadastrar'
+import { Route as AuthenticatedTreinamentosGerenciarCatalogoRouteImport } from './routes/_authenticated/treinamentos.gerenciar.catalogo'
+import { Route as AuthenticatedTreinamentosGerenciarRelatoriosRouteImport } from './routes/_authenticated/treinamentos.gerenciar.relatorios'
+import { Route as AuthenticatedTreinamentosGestaoIndexRouteImport } from './routes/_authenticated/treinamentos.gestao.index'
+import { Route as AuthenticatedTreinamentosGestaoRelatoriosRouteImport } from './routes/_authenticated/treinamentos.gestao.relatorios'
+import { Route as AuthenticatedTreinamentosMeusIndexRouteImport } from './routes/_authenticated/treinamentos.meus.index'
+import { Route as AuthenticatedTreinamentosMeusAvisosRouteImport } from './routes/_authenticated/treinamentos.meus.avisos'
+import { Route as AuthenticatedTreinamentosMeusCatalogoRouteImport } from './routes/_authenticated/treinamentos.meus.catalogo'
+import { Route as AuthenticatedTreinamentosMeusHistoricoRouteImport } from './routes/_authenticated/treinamentos.meus.historico'
+import { Route as AuthenticatedTreinamentosPresencaTurmaIdRouteImport } from './routes/_authenticated/treinamentos.presenca.$turmaId'
+import { Route as AuthenticatedTreinamentosVideoTurmaIdRouteImport } from './routes/_authenticated/treinamentos.video.$turmaId'
 import { Route as ApiPublicAvisoImagemArquivoRouteImport } from './routes/api/public/aviso-imagem.$arquivo'
 import { Route as ApiPublicJobsEntraSyncRouteImport } from './routes/api/public/jobs/entra-sync'
 import { Route as ApiPublicJobsInsiderRouteImport } from './routes/api/public/jobs/insider'
 import { Route as AuthenticatedAdminCadastrosCategoriaIdRouteImport } from './routes/_authenticated/admin.cadastros.categoria.$id'
+import { Route as AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRouteImport } from './routes/_authenticated/treinamentos.gerenciar.agendamento.$agendamentoId'
+import { Route as AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRouteImport } from './routes/_authenticated/treinamentos.gerenciar.cadastro.$treinamentoId'
+import { Route as AuthenticatedTreinamentosGerenciarListaTurmaIdRouteImport } from './routes/_authenticated/treinamentos.gerenciar.lista.$turmaId'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -265,6 +287,36 @@ const AuthenticatedRecompensasSlugRoute =
     path: '/recompensas/$slug',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTreinamentosIndexRoute =
+  AuthenticatedTreinamentosIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosComoFuncionaRoute =
+  AuthenticatedTreinamentosComoFuncionaRouteImport.update({
+    id: '/como-funciona',
+    path: '/como-funciona',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarRoute =
+  AuthenticatedTreinamentosGerenciarRouteImport.update({
+    id: '/gerenciar',
+    path: '/gerenciar',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosGestaoRoute =
+  AuthenticatedTreinamentosGestaoRouteImport.update({
+    id: '/gestao',
+    path: '/gestao',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosMeusRoute =
+  AuthenticatedTreinamentosMeusRouteImport.update({
+    id: '/meus',
+    path: '/meus',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
 const ApiPublicAvisoDesligamentoRoute =
   ApiPublicAvisoDesligamentoRouteImport.update({
     id: '/api/public/aviso-desligamento',
@@ -311,6 +363,90 @@ const AuthenticatedAdminRecompensaIdRoute =
     path: '/recompensa/$id',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedTreinamentosAvaliacaoTurmaIdRoute =
+  AuthenticatedTreinamentosAvaliacaoTurmaIdRouteImport.update({
+    id: '/avaliacao/$turmaId',
+    path: '/avaliacao/$turmaId',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarIndexRoute =
+  AuthenticatedTreinamentosGerenciarIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarAgendarRoute =
+  AuthenticatedTreinamentosGerenciarAgendarRouteImport.update({
+    id: '/agendar',
+    path: '/agendar',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarCadastrarRoute =
+  AuthenticatedTreinamentosGerenciarCadastrarRouteImport.update({
+    id: '/cadastrar',
+    path: '/cadastrar',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarCatalogoRoute =
+  AuthenticatedTreinamentosGerenciarCatalogoRouteImport.update({
+    id: '/catalogo',
+    path: '/catalogo',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarRelatoriosRoute =
+  AuthenticatedTreinamentosGerenciarRelatoriosRouteImport.update({
+    id: '/relatorios',
+    path: '/relatorios',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGestaoIndexRoute =
+  AuthenticatedTreinamentosGestaoIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedTreinamentosGestaoRoute,
+  } as any)
+const AuthenticatedTreinamentosGestaoRelatoriosRoute =
+  AuthenticatedTreinamentosGestaoRelatoriosRouteImport.update({
+    id: '/relatorios',
+    path: '/relatorios',
+    getParentRoute: () => AuthenticatedTreinamentosGestaoRoute,
+  } as any)
+const AuthenticatedTreinamentosMeusIndexRoute =
+  AuthenticatedTreinamentosMeusIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedTreinamentosMeusRoute,
+  } as any)
+const AuthenticatedTreinamentosMeusAvisosRoute =
+  AuthenticatedTreinamentosMeusAvisosRouteImport.update({
+    id: '/avisos',
+    path: '/avisos',
+    getParentRoute: () => AuthenticatedTreinamentosMeusRoute,
+  } as any)
+const AuthenticatedTreinamentosMeusCatalogoRoute =
+  AuthenticatedTreinamentosMeusCatalogoRouteImport.update({
+    id: '/catalogo',
+    path: '/catalogo',
+    getParentRoute: () => AuthenticatedTreinamentosMeusRoute,
+  } as any)
+const AuthenticatedTreinamentosMeusHistoricoRoute =
+  AuthenticatedTreinamentosMeusHistoricoRouteImport.update({
+    id: '/historico',
+    path: '/historico',
+    getParentRoute: () => AuthenticatedTreinamentosMeusRoute,
+  } as any)
+const AuthenticatedTreinamentosPresencaTurmaIdRoute =
+  AuthenticatedTreinamentosPresencaTurmaIdRouteImport.update({
+    id: '/presenca/$turmaId',
+    path: '/presenca/$turmaId',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
+const AuthenticatedTreinamentosVideoTurmaIdRoute =
+  AuthenticatedTreinamentosVideoTurmaIdRouteImport.update({
+    id: '/video/$turmaId',
+    path: '/video/$turmaId',
+    getParentRoute: () => AuthenticatedTreinamentosRoute,
+  } as any)
 const ApiPublicAvisoImagemArquivoRoute =
   ApiPublicAvisoImagemArquivoRouteImport.update({
     id: '/api/public/aviso-imagem/$arquivo',
@@ -332,6 +468,24 @@ const AuthenticatedAdminCadastrosCategoriaIdRoute =
     id: '/cadastros/categoria/$id',
     path: '/cadastros/categoria/$id',
     getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute =
+  AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRouteImport.update({
+    id: '/agendamento/$agendamentoId',
+    path: '/agendamento/$agendamentoId',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute =
+  AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRouteImport.update({
+    id: '/cadastro/$treinamentoId',
+    path: '/cadastro/$treinamentoId',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
+  } as any)
+const AuthenticatedTreinamentosGerenciarListaTurmaIdRoute =
+  AuthenticatedTreinamentosGerenciarListaTurmaIdRouteImport.update({
+    id: '/lista/$turmaId',
+    path: '/lista/$turmaId',
+    getParentRoute: () => AuthenticatedTreinamentosGerenciarRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -356,7 +510,7 @@ export interface FileRoutesByFullPath {
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
-  '/treinamentos': typeof AuthenticatedTreinamentosRoute
+  '/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
   '/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
   '/admin/historico': typeof AuthenticatedAdminHistoricoRoute
   '/admin/pagina-inicial': typeof AuthenticatedAdminPaginaInicialRoute
@@ -368,6 +522,10 @@ export interface FileRoutesByFullPath {
   '/parceiro/$slug': typeof AuthenticatedParceiroSlugRoute
   '/perfil/$id': typeof AuthenticatedPerfilIdRoute
   '/recompensas/$slug': typeof AuthenticatedRecompensasSlugRoute
+  '/treinamentos/como-funciona': typeof AuthenticatedTreinamentosComoFuncionaRoute
+  '/treinamentos/gerenciar': typeof AuthenticatedTreinamentosGerenciarRouteWithChildren
+  '/treinamentos/gestao': typeof AuthenticatedTreinamentosGestaoRouteWithChildren
+  '/treinamentos/meus': typeof AuthenticatedTreinamentosMeusRouteWithChildren
   '/api/public/aviso-desligamento': typeof ApiPublicAvisoDesligamentoRoute
   '/api/public/aviso-ferias': typeof ApiPublicAvisoFeriasRoute
   '/api/public/compilado-elogios': typeof ApiPublicCompiladoElogiosRoute
@@ -375,14 +533,32 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/beneficios/': typeof AuthenticatedBeneficiosIndexRoute
   '/recompensas/': typeof AuthenticatedRecompensasIndexRoute
+  '/treinamentos/': typeof AuthenticatedTreinamentosIndexRoute
   '/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/treinamentos/avaliacao/$turmaId': typeof AuthenticatedTreinamentosAvaliacaoTurmaIdRoute
+  '/treinamentos/gerenciar/agendar': typeof AuthenticatedTreinamentosGerenciarAgendarRoute
+  '/treinamentos/gerenciar/cadastrar': typeof AuthenticatedTreinamentosGerenciarCadastrarRoute
+  '/treinamentos/gerenciar/catalogo': typeof AuthenticatedTreinamentosGerenciarCatalogoRoute
+  '/treinamentos/gerenciar/relatorios': typeof AuthenticatedTreinamentosGerenciarRelatoriosRoute
+  '/treinamentos/gestao/relatorios': typeof AuthenticatedTreinamentosGestaoRelatoriosRoute
+  '/treinamentos/meus/avisos': typeof AuthenticatedTreinamentosMeusAvisosRoute
+  '/treinamentos/meus/catalogo': typeof AuthenticatedTreinamentosMeusCatalogoRoute
+  '/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
+  '/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
+  '/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/admin/cadastros/': typeof AuthenticatedAdminCadastrosIndexRoute
+  '/treinamentos/gerenciar/': typeof AuthenticatedTreinamentosGerenciarIndexRoute
+  '/treinamentos/gestao/': typeof AuthenticatedTreinamentosGestaoIndexRoute
+  '/treinamentos/meus/': typeof AuthenticatedTreinamentosMeusIndexRoute
   '/admin/cadastros/categoria/$id': typeof AuthenticatedAdminCadastrosCategoriaIdRoute
+  '/treinamentos/gerenciar/agendamento/$agendamentoId': typeof AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute
+  '/treinamentos/gerenciar/cadastro/$treinamentoId': typeof AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute
+  '/treinamentos/gerenciar/lista/$turmaId': typeof AuthenticatedTreinamentosGerenciarListaTurmaIdRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -404,7 +580,6 @@ export interface FileRoutesByTo {
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
-  '/treinamentos': typeof AuthenticatedTreinamentosRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
   '/admin/historico': typeof AuthenticatedAdminHistoricoRoute
@@ -417,6 +592,7 @@ export interface FileRoutesByTo {
   '/parceiro/$slug': typeof AuthenticatedParceiroSlugRoute
   '/perfil/$id': typeof AuthenticatedPerfilIdRoute
   '/recompensas/$slug': typeof AuthenticatedRecompensasSlugRoute
+  '/treinamentos/como-funciona': typeof AuthenticatedTreinamentosComoFuncionaRoute
   '/api/public/aviso-desligamento': typeof ApiPublicAvisoDesligamentoRoute
   '/api/public/aviso-ferias': typeof ApiPublicAvisoFeriasRoute
   '/api/public/compilado-elogios': typeof ApiPublicCompiladoElogiosRoute
@@ -424,14 +600,32 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/beneficios': typeof AuthenticatedBeneficiosIndexRoute
   '/recompensas': typeof AuthenticatedRecompensasIndexRoute
+  '/treinamentos': typeof AuthenticatedTreinamentosIndexRoute
   '/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/treinamentos/avaliacao/$turmaId': typeof AuthenticatedTreinamentosAvaliacaoTurmaIdRoute
+  '/treinamentos/gerenciar/agendar': typeof AuthenticatedTreinamentosGerenciarAgendarRoute
+  '/treinamentos/gerenciar/cadastrar': typeof AuthenticatedTreinamentosGerenciarCadastrarRoute
+  '/treinamentos/gerenciar/catalogo': typeof AuthenticatedTreinamentosGerenciarCatalogoRoute
+  '/treinamentos/gerenciar/relatorios': typeof AuthenticatedTreinamentosGerenciarRelatoriosRoute
+  '/treinamentos/gestao/relatorios': typeof AuthenticatedTreinamentosGestaoRelatoriosRoute
+  '/treinamentos/meus/avisos': typeof AuthenticatedTreinamentosMeusAvisosRoute
+  '/treinamentos/meus/catalogo': typeof AuthenticatedTreinamentosMeusCatalogoRoute
+  '/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
+  '/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
+  '/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/admin/cadastros': typeof AuthenticatedAdminCadastrosIndexRoute
+  '/treinamentos/gerenciar': typeof AuthenticatedTreinamentosGerenciarIndexRoute
+  '/treinamentos/gestao': typeof AuthenticatedTreinamentosGestaoIndexRoute
+  '/treinamentos/meus': typeof AuthenticatedTreinamentosMeusIndexRoute
   '/admin/cadastros/categoria/$id': typeof AuthenticatedAdminCadastrosCategoriaIdRoute
+  '/treinamentos/gerenciar/agendamento/$agendamentoId': typeof AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute
+  '/treinamentos/gerenciar/cadastro/$treinamentoId': typeof AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute
+  '/treinamentos/gerenciar/lista/$turmaId': typeof AuthenticatedTreinamentosGerenciarListaTurmaIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -456,7 +650,7 @@ export interface FileRoutesById {
   '/_authenticated/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/_authenticated/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/_authenticated/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
-  '/_authenticated/treinamentos': typeof AuthenticatedTreinamentosRoute
+  '/_authenticated/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
   '/_authenticated/admin/historico': typeof AuthenticatedAdminHistoricoRoute
@@ -469,6 +663,10 @@ export interface FileRoutesById {
   '/_authenticated/parceiro/$slug': typeof AuthenticatedParceiroSlugRoute
   '/_authenticated/perfil_/$id': typeof AuthenticatedPerfilIdRoute
   '/_authenticated/recompensas/$slug': typeof AuthenticatedRecompensasSlugRoute
+  '/_authenticated/treinamentos/como-funciona': typeof AuthenticatedTreinamentosComoFuncionaRoute
+  '/_authenticated/treinamentos/gerenciar': typeof AuthenticatedTreinamentosGerenciarRouteWithChildren
+  '/_authenticated/treinamentos/gestao': typeof AuthenticatedTreinamentosGestaoRouteWithChildren
+  '/_authenticated/treinamentos/meus': typeof AuthenticatedTreinamentosMeusRouteWithChildren
   '/api/public/aviso-desligamento': typeof ApiPublicAvisoDesligamentoRoute
   '/api/public/aviso-ferias': typeof ApiPublicAvisoFeriasRoute
   '/api/public/compilado-elogios': typeof ApiPublicCompiladoElogiosRoute
@@ -476,14 +674,32 @@ export interface FileRoutesById {
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/beneficios/': typeof AuthenticatedBeneficiosIndexRoute
   '/_authenticated/recompensas/': typeof AuthenticatedRecompensasIndexRoute
+  '/_authenticated/treinamentos/': typeof AuthenticatedTreinamentosIndexRoute
   '/_authenticated/admin/beneficio/$id': typeof AuthenticatedAdminBeneficioIdRoute
   '/_authenticated/admin/parceiro/$id': typeof AuthenticatedAdminParceiroIdRoute
   '/_authenticated/admin/recompensa/$id': typeof AuthenticatedAdminRecompensaIdRoute
+  '/_authenticated/treinamentos/avaliacao/$turmaId': typeof AuthenticatedTreinamentosAvaliacaoTurmaIdRoute
+  '/_authenticated/treinamentos/gerenciar/agendar': typeof AuthenticatedTreinamentosGerenciarAgendarRoute
+  '/_authenticated/treinamentos/gerenciar/cadastrar': typeof AuthenticatedTreinamentosGerenciarCadastrarRoute
+  '/_authenticated/treinamentos/gerenciar/catalogo': typeof AuthenticatedTreinamentosGerenciarCatalogoRoute
+  '/_authenticated/treinamentos/gerenciar/relatorios': typeof AuthenticatedTreinamentosGerenciarRelatoriosRoute
+  '/_authenticated/treinamentos/gestao/relatorios': typeof AuthenticatedTreinamentosGestaoRelatoriosRoute
+  '/_authenticated/treinamentos/meus/avisos': typeof AuthenticatedTreinamentosMeusAvisosRoute
+  '/_authenticated/treinamentos/meus/catalogo': typeof AuthenticatedTreinamentosMeusCatalogoRoute
+  '/_authenticated/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
+  '/_authenticated/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
+  '/_authenticated/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
   '/_authenticated/admin/cadastros/': typeof AuthenticatedAdminCadastrosIndexRoute
+  '/_authenticated/treinamentos/gerenciar/': typeof AuthenticatedTreinamentosGerenciarIndexRoute
+  '/_authenticated/treinamentos/gestao/': typeof AuthenticatedTreinamentosGestaoIndexRoute
+  '/_authenticated/treinamentos/meus/': typeof AuthenticatedTreinamentosMeusIndexRoute
   '/_authenticated/admin/cadastros/categoria/$id': typeof AuthenticatedAdminCadastrosCategoriaIdRoute
+  '/_authenticated/treinamentos/gerenciar/agendamento/$agendamentoId': typeof AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute
+  '/_authenticated/treinamentos/gerenciar/cadastro/$treinamentoId': typeof AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute
+  '/_authenticated/treinamentos/gerenciar/lista/$turmaId': typeof AuthenticatedTreinamentosGerenciarListaTurmaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -521,6 +737,10 @@ export interface FileRouteTypes {
     | '/parceiro/$slug'
     | '/perfil/$id'
     | '/recompensas/$slug'
+    | '/treinamentos/como-funciona'
+    | '/treinamentos/gerenciar'
+    | '/treinamentos/gestao'
+    | '/treinamentos/meus'
     | '/api/public/aviso-desligamento'
     | '/api/public/aviso-ferias'
     | '/api/public/compilado-elogios'
@@ -528,14 +748,32 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/beneficios/'
     | '/recompensas/'
+    | '/treinamentos/'
     | '/admin/beneficio/$id'
     | '/admin/parceiro/$id'
     | '/admin/recompensa/$id'
+    | '/treinamentos/avaliacao/$turmaId'
+    | '/treinamentos/gerenciar/agendar'
+    | '/treinamentos/gerenciar/cadastrar'
+    | '/treinamentos/gerenciar/catalogo'
+    | '/treinamentos/gerenciar/relatorios'
+    | '/treinamentos/gestao/relatorios'
+    | '/treinamentos/meus/avisos'
+    | '/treinamentos/meus/catalogo'
+    | '/treinamentos/meus/historico'
+    | '/treinamentos/presenca/$turmaId'
+    | '/treinamentos/video/$turmaId'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/admin/cadastros/'
+    | '/treinamentos/gerenciar/'
+    | '/treinamentos/gestao/'
+    | '/treinamentos/meus/'
     | '/admin/cadastros/categoria/$id'
+    | '/treinamentos/gerenciar/agendamento/$agendamentoId'
+    | '/treinamentos/gerenciar/cadastro/$treinamentoId'
+    | '/treinamentos/gerenciar/lista/$turmaId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -557,7 +795,6 @@ export interface FileRouteTypes {
     | '/relatorios-acessos'
     | '/relatorios-humor'
     | '/solicitar-ferias'
-    | '/treinamentos'
     | '/'
     | '/admin/beneficios'
     | '/admin/historico'
@@ -570,6 +807,7 @@ export interface FileRouteTypes {
     | '/parceiro/$slug'
     | '/perfil/$id'
     | '/recompensas/$slug'
+    | '/treinamentos/como-funciona'
     | '/api/public/aviso-desligamento'
     | '/api/public/aviso-ferias'
     | '/api/public/compilado-elogios'
@@ -577,14 +815,32 @@ export interface FileRouteTypes {
     | '/admin'
     | '/beneficios'
     | '/recompensas'
+    | '/treinamentos'
     | '/admin/beneficio/$id'
     | '/admin/parceiro/$id'
     | '/admin/recompensa/$id'
+    | '/treinamentos/avaliacao/$turmaId'
+    | '/treinamentos/gerenciar/agendar'
+    | '/treinamentos/gerenciar/cadastrar'
+    | '/treinamentos/gerenciar/catalogo'
+    | '/treinamentos/gerenciar/relatorios'
+    | '/treinamentos/gestao/relatorios'
+    | '/treinamentos/meus/avisos'
+    | '/treinamentos/meus/catalogo'
+    | '/treinamentos/meus/historico'
+    | '/treinamentos/presenca/$turmaId'
+    | '/treinamentos/video/$turmaId'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/admin/cadastros'
+    | '/treinamentos/gerenciar'
+    | '/treinamentos/gestao'
+    | '/treinamentos/meus'
     | '/admin/cadastros/categoria/$id'
+    | '/treinamentos/gerenciar/agendamento/$agendamentoId'
+    | '/treinamentos/gerenciar/cadastro/$treinamentoId'
+    | '/treinamentos/gerenciar/lista/$turmaId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -621,6 +877,10 @@ export interface FileRouteTypes {
     | '/_authenticated/parceiro/$slug'
     | '/_authenticated/perfil_/$id'
     | '/_authenticated/recompensas/$slug'
+    | '/_authenticated/treinamentos/como-funciona'
+    | '/_authenticated/treinamentos/gerenciar'
+    | '/_authenticated/treinamentos/gestao'
+    | '/_authenticated/treinamentos/meus'
     | '/api/public/aviso-desligamento'
     | '/api/public/aviso-ferias'
     | '/api/public/compilado-elogios'
@@ -628,14 +888,32 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/'
     | '/_authenticated/beneficios/'
     | '/_authenticated/recompensas/'
+    | '/_authenticated/treinamentos/'
     | '/_authenticated/admin/beneficio/$id'
     | '/_authenticated/admin/parceiro/$id'
     | '/_authenticated/admin/recompensa/$id'
+    | '/_authenticated/treinamentos/avaliacao/$turmaId'
+    | '/_authenticated/treinamentos/gerenciar/agendar'
+    | '/_authenticated/treinamentos/gerenciar/cadastrar'
+    | '/_authenticated/treinamentos/gerenciar/catalogo'
+    | '/_authenticated/treinamentos/gerenciar/relatorios'
+    | '/_authenticated/treinamentos/gestao/relatorios'
+    | '/_authenticated/treinamentos/meus/avisos'
+    | '/_authenticated/treinamentos/meus/catalogo'
+    | '/_authenticated/treinamentos/meus/historico'
+    | '/_authenticated/treinamentos/presenca/$turmaId'
+    | '/_authenticated/treinamentos/video/$turmaId'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
     | '/_authenticated/admin/cadastros/'
+    | '/_authenticated/treinamentos/gerenciar/'
+    | '/_authenticated/treinamentos/gestao/'
+    | '/_authenticated/treinamentos/meus/'
     | '/_authenticated/admin/cadastros/categoria/$id'
+    | '/_authenticated/treinamentos/gerenciar/agendamento/$agendamentoId'
+    | '/_authenticated/treinamentos/gerenciar/cadastro/$treinamentoId'
+    | '/_authenticated/treinamentos/gerenciar/lista/$turmaId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -912,6 +1190,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRecompensasSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/treinamentos/': {
+      id: '/_authenticated/treinamentos/'
+      path: '/'
+      fullPath: '/treinamentos/'
+      preLoaderRoute: typeof AuthenticatedTreinamentosIndexRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/como-funciona': {
+      id: '/_authenticated/treinamentos/como-funciona'
+      path: '/como-funciona'
+      fullPath: '/treinamentos/como-funciona'
+      preLoaderRoute: typeof AuthenticatedTreinamentosComoFuncionaRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/gerenciar': {
+      id: '/_authenticated/treinamentos/gerenciar'
+      path: '/gerenciar'
+      fullPath: '/treinamentos/gerenciar'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/gestao': {
+      id: '/_authenticated/treinamentos/gestao'
+      path: '/gestao'
+      fullPath: '/treinamentos/gestao'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGestaoRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/meus': {
+      id: '/_authenticated/treinamentos/meus'
+      path: '/meus'
+      fullPath: '/treinamentos/meus'
+      preLoaderRoute: typeof AuthenticatedTreinamentosMeusRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
     '/api/public/aviso-desligamento': {
       id: '/api/public/aviso-desligamento'
       path: '/api/public/aviso-desligamento'
@@ -968,6 +1281,104 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRecompensaIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/treinamentos/avaliacao/$turmaId': {
+      id: '/_authenticated/treinamentos/avaliacao/$turmaId'
+      path: '/avaliacao/$turmaId'
+      fullPath: '/treinamentos/avaliacao/$turmaId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosAvaliacaoTurmaIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/': {
+      id: '/_authenticated/treinamentos/gerenciar/'
+      path: '/'
+      fullPath: '/treinamentos/gerenciar/'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarIndexRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/agendar': {
+      id: '/_authenticated/treinamentos/gerenciar/agendar'
+      path: '/agendar'
+      fullPath: '/treinamentos/gerenciar/agendar'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarAgendarRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/cadastrar': {
+      id: '/_authenticated/treinamentos/gerenciar/cadastrar'
+      path: '/cadastrar'
+      fullPath: '/treinamentos/gerenciar/cadastrar'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarCadastrarRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/catalogo': {
+      id: '/_authenticated/treinamentos/gerenciar/catalogo'
+      path: '/catalogo'
+      fullPath: '/treinamentos/gerenciar/catalogo'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarCatalogoRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/relatorios': {
+      id: '/_authenticated/treinamentos/gerenciar/relatorios'
+      path: '/relatorios'
+      fullPath: '/treinamentos/gerenciar/relatorios'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarRelatoriosRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gestao/': {
+      id: '/_authenticated/treinamentos/gestao/'
+      path: '/'
+      fullPath: '/treinamentos/gestao/'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGestaoIndexRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGestaoRoute
+    }
+    '/_authenticated/treinamentos/gestao/relatorios': {
+      id: '/_authenticated/treinamentos/gestao/relatorios'
+      path: '/relatorios'
+      fullPath: '/treinamentos/gestao/relatorios'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGestaoRelatoriosRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGestaoRoute
+    }
+    '/_authenticated/treinamentos/meus/': {
+      id: '/_authenticated/treinamentos/meus/'
+      path: '/'
+      fullPath: '/treinamentos/meus/'
+      preLoaderRoute: typeof AuthenticatedTreinamentosMeusIndexRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosMeusRoute
+    }
+    '/_authenticated/treinamentos/meus/avisos': {
+      id: '/_authenticated/treinamentos/meus/avisos'
+      path: '/avisos'
+      fullPath: '/treinamentos/meus/avisos'
+      preLoaderRoute: typeof AuthenticatedTreinamentosMeusAvisosRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosMeusRoute
+    }
+    '/_authenticated/treinamentos/meus/catalogo': {
+      id: '/_authenticated/treinamentos/meus/catalogo'
+      path: '/catalogo'
+      fullPath: '/treinamentos/meus/catalogo'
+      preLoaderRoute: typeof AuthenticatedTreinamentosMeusCatalogoRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosMeusRoute
+    }
+    '/_authenticated/treinamentos/meus/historico': {
+      id: '/_authenticated/treinamentos/meus/historico'
+      path: '/historico'
+      fullPath: '/treinamentos/meus/historico'
+      preLoaderRoute: typeof AuthenticatedTreinamentosMeusHistoricoRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosMeusRoute
+    }
+    '/_authenticated/treinamentos/presenca/$turmaId': {
+      id: '/_authenticated/treinamentos/presenca/$turmaId'
+      path: '/presenca/$turmaId'
+      fullPath: '/treinamentos/presenca/$turmaId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosPresencaTurmaIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
+    '/_authenticated/treinamentos/video/$turmaId': {
+      id: '/_authenticated/treinamentos/video/$turmaId'
+      path: '/video/$turmaId'
+      fullPath: '/treinamentos/video/$turmaId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosVideoTurmaIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosRoute
+    }
     '/api/public/aviso-imagem/$arquivo': {
       id: '/api/public/aviso-imagem/$arquivo'
       path: '/api/public/aviso-imagem/$arquivo'
@@ -995,6 +1406,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/cadastros/categoria/$id'
       preLoaderRoute: typeof AuthenticatedAdminCadastrosCategoriaIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/agendamento/$agendamentoId': {
+      id: '/_authenticated/treinamentos/gerenciar/agendamento/$agendamentoId'
+      path: '/agendamento/$agendamentoId'
+      fullPath: '/treinamentos/gerenciar/agendamento/$agendamentoId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/cadastro/$treinamentoId': {
+      id: '/_authenticated/treinamentos/gerenciar/cadastro/$treinamentoId'
+      path: '/cadastro/$treinamentoId'
+      fullPath: '/treinamentos/gerenciar/cadastro/$treinamentoId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
+    }
+    '/_authenticated/treinamentos/gerenciar/lista/$turmaId': {
+      id: '/_authenticated/treinamentos/gerenciar/lista/$turmaId'
+      path: '/lista/$turmaId'
+      fullPath: '/treinamentos/gerenciar/lista/$turmaId'
+      preLoaderRoute: typeof AuthenticatedTreinamentosGerenciarListaTurmaIdRouteImport
+      parentRoute: typeof AuthenticatedTreinamentosGerenciarRoute
     }
   }
 }
@@ -1033,6 +1465,119 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
 const AuthenticatedAdminRouteWithChildren =
   AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
 
+interface AuthenticatedTreinamentosGerenciarRouteChildren {
+  AuthenticatedTreinamentosGerenciarAgendarRoute: typeof AuthenticatedTreinamentosGerenciarAgendarRoute
+  AuthenticatedTreinamentosGerenciarCadastrarRoute: typeof AuthenticatedTreinamentosGerenciarCadastrarRoute
+  AuthenticatedTreinamentosGerenciarCatalogoRoute: typeof AuthenticatedTreinamentosGerenciarCatalogoRoute
+  AuthenticatedTreinamentosGerenciarRelatoriosRoute: typeof AuthenticatedTreinamentosGerenciarRelatoriosRoute
+  AuthenticatedTreinamentosGerenciarIndexRoute: typeof AuthenticatedTreinamentosGerenciarIndexRoute
+  AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute: typeof AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute
+  AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute: typeof AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute
+  AuthenticatedTreinamentosGerenciarListaTurmaIdRoute: typeof AuthenticatedTreinamentosGerenciarListaTurmaIdRoute
+}
+
+const AuthenticatedTreinamentosGerenciarRouteChildren: AuthenticatedTreinamentosGerenciarRouteChildren =
+  {
+    AuthenticatedTreinamentosGerenciarAgendarRoute:
+      AuthenticatedTreinamentosGerenciarAgendarRoute,
+    AuthenticatedTreinamentosGerenciarCadastrarRoute:
+      AuthenticatedTreinamentosGerenciarCadastrarRoute,
+    AuthenticatedTreinamentosGerenciarCatalogoRoute:
+      AuthenticatedTreinamentosGerenciarCatalogoRoute,
+    AuthenticatedTreinamentosGerenciarRelatoriosRoute:
+      AuthenticatedTreinamentosGerenciarRelatoriosRoute,
+    AuthenticatedTreinamentosGerenciarIndexRoute:
+      AuthenticatedTreinamentosGerenciarIndexRoute,
+    AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute:
+      AuthenticatedTreinamentosGerenciarAgendamentoAgendamentoIdRoute,
+    AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute:
+      AuthenticatedTreinamentosGerenciarCadastroTreinamentoIdRoute,
+    AuthenticatedTreinamentosGerenciarListaTurmaIdRoute:
+      AuthenticatedTreinamentosGerenciarListaTurmaIdRoute,
+  }
+
+const AuthenticatedTreinamentosGerenciarRouteWithChildren =
+  AuthenticatedTreinamentosGerenciarRoute._addFileChildren(
+    AuthenticatedTreinamentosGerenciarRouteChildren,
+  )
+
+interface AuthenticatedTreinamentosGestaoRouteChildren {
+  AuthenticatedTreinamentosGestaoRelatoriosRoute: typeof AuthenticatedTreinamentosGestaoRelatoriosRoute
+  AuthenticatedTreinamentosGestaoIndexRoute: typeof AuthenticatedTreinamentosGestaoIndexRoute
+}
+
+const AuthenticatedTreinamentosGestaoRouteChildren: AuthenticatedTreinamentosGestaoRouteChildren =
+  {
+    AuthenticatedTreinamentosGestaoRelatoriosRoute:
+      AuthenticatedTreinamentosGestaoRelatoriosRoute,
+    AuthenticatedTreinamentosGestaoIndexRoute:
+      AuthenticatedTreinamentosGestaoIndexRoute,
+  }
+
+const AuthenticatedTreinamentosGestaoRouteWithChildren =
+  AuthenticatedTreinamentosGestaoRoute._addFileChildren(
+    AuthenticatedTreinamentosGestaoRouteChildren,
+  )
+
+interface AuthenticatedTreinamentosMeusRouteChildren {
+  AuthenticatedTreinamentosMeusAvisosRoute: typeof AuthenticatedTreinamentosMeusAvisosRoute
+  AuthenticatedTreinamentosMeusCatalogoRoute: typeof AuthenticatedTreinamentosMeusCatalogoRoute
+  AuthenticatedTreinamentosMeusHistoricoRoute: typeof AuthenticatedTreinamentosMeusHistoricoRoute
+  AuthenticatedTreinamentosMeusIndexRoute: typeof AuthenticatedTreinamentosMeusIndexRoute
+}
+
+const AuthenticatedTreinamentosMeusRouteChildren: AuthenticatedTreinamentosMeusRouteChildren =
+  {
+    AuthenticatedTreinamentosMeusAvisosRoute:
+      AuthenticatedTreinamentosMeusAvisosRoute,
+    AuthenticatedTreinamentosMeusCatalogoRoute:
+      AuthenticatedTreinamentosMeusCatalogoRoute,
+    AuthenticatedTreinamentosMeusHistoricoRoute:
+      AuthenticatedTreinamentosMeusHistoricoRoute,
+    AuthenticatedTreinamentosMeusIndexRoute:
+      AuthenticatedTreinamentosMeusIndexRoute,
+  }
+
+const AuthenticatedTreinamentosMeusRouteWithChildren =
+  AuthenticatedTreinamentosMeusRoute._addFileChildren(
+    AuthenticatedTreinamentosMeusRouteChildren,
+  )
+
+interface AuthenticatedTreinamentosRouteChildren {
+  AuthenticatedTreinamentosComoFuncionaRoute: typeof AuthenticatedTreinamentosComoFuncionaRoute
+  AuthenticatedTreinamentosGerenciarRoute: typeof AuthenticatedTreinamentosGerenciarRouteWithChildren
+  AuthenticatedTreinamentosGestaoRoute: typeof AuthenticatedTreinamentosGestaoRouteWithChildren
+  AuthenticatedTreinamentosMeusRoute: typeof AuthenticatedTreinamentosMeusRouteWithChildren
+  AuthenticatedTreinamentosIndexRoute: typeof AuthenticatedTreinamentosIndexRoute
+  AuthenticatedTreinamentosAvaliacaoTurmaIdRoute: typeof AuthenticatedTreinamentosAvaliacaoTurmaIdRoute
+  AuthenticatedTreinamentosPresencaTurmaIdRoute: typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
+  AuthenticatedTreinamentosVideoTurmaIdRoute: typeof AuthenticatedTreinamentosVideoTurmaIdRoute
+}
+
+const AuthenticatedTreinamentosRouteChildren: AuthenticatedTreinamentosRouteChildren =
+  {
+    AuthenticatedTreinamentosComoFuncionaRoute:
+      AuthenticatedTreinamentosComoFuncionaRoute,
+    AuthenticatedTreinamentosGerenciarRoute:
+      AuthenticatedTreinamentosGerenciarRouteWithChildren,
+    AuthenticatedTreinamentosGestaoRoute:
+      AuthenticatedTreinamentosGestaoRouteWithChildren,
+    AuthenticatedTreinamentosMeusRoute:
+      AuthenticatedTreinamentosMeusRouteWithChildren,
+    AuthenticatedTreinamentosIndexRoute: AuthenticatedTreinamentosIndexRoute,
+    AuthenticatedTreinamentosAvaliacaoTurmaIdRoute:
+      AuthenticatedTreinamentosAvaliacaoTurmaIdRoute,
+    AuthenticatedTreinamentosPresencaTurmaIdRoute:
+      AuthenticatedTreinamentosPresencaTurmaIdRoute,
+    AuthenticatedTreinamentosVideoTurmaIdRoute:
+      AuthenticatedTreinamentosVideoTurmaIdRoute,
+  }
+
+const AuthenticatedTreinamentosRouteWithChildren =
+  AuthenticatedTreinamentosRoute._addFileChildren(
+    AuthenticatedTreinamentosRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcessosESistemasRoute: typeof AuthenticatedAcessosESistemasRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
@@ -1052,7 +1597,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRelatoriosAcessosRoute: typeof AuthenticatedRelatoriosAcessosRoute
   AuthenticatedRelatoriosHumorRoute: typeof AuthenticatedRelatoriosHumorRoute
   AuthenticatedSolicitarFeriasRoute: typeof AuthenticatedSolicitarFeriasRoute
-  AuthenticatedTreinamentosRoute: typeof AuthenticatedTreinamentosRoute
+  AuthenticatedTreinamentosRoute: typeof AuthenticatedTreinamentosRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedBeneficiosSlugRoute: typeof AuthenticatedBeneficiosSlugRoute
   AuthenticatedCategoriasSlugRoute: typeof AuthenticatedCategoriasSlugRoute
@@ -1082,7 +1627,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRelatoriosAcessosRoute: AuthenticatedRelatoriosAcessosRoute,
   AuthenticatedRelatoriosHumorRoute: AuthenticatedRelatoriosHumorRoute,
   AuthenticatedSolicitarFeriasRoute: AuthenticatedSolicitarFeriasRoute,
-  AuthenticatedTreinamentosRoute: AuthenticatedTreinamentosRoute,
+  AuthenticatedTreinamentosRoute: AuthenticatedTreinamentosRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedBeneficiosSlugRoute: AuthenticatedBeneficiosSlugRoute,
   AuthenticatedCategoriasSlugRoute: AuthenticatedCategoriasSlugRoute,
