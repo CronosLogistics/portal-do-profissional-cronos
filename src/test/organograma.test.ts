@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liderImediato, ultimaAtualizacaoOrganograma } from "@/lib/organograma.rules";
+import { liderImediato, lideresPorDepartamento, nomeProprio, ultimaAtualizacaoOrganograma } from "@/lib/organograma.rules";
 
 describe("última atualização registrada do organograma", () => {
   it("seleciona a edição ou sincronização mais recente independentemente da ordem", () => {
@@ -149,5 +149,24 @@ describe("estrutura oficial do organograma", () => {
   });
   it("integrantes comuns de uma área agrupada não passam a gestores", () => {
     expect(grupoGestaoOrganograma({ nome: "Analista Operacional", area: "Operação", nivel: "Analista/consultor" })).toBeNull();
+  });
+  it("quem não tem conta Microsoft herda os líderes dos colegas do mesmo departamento", () => {
+    const lideresDe = lideresPorDepartamento([
+      { departamento: "ADMINISTRATIVO", lideres: ["gabrielle"] },
+      { departamento: "Administrativo ", lideres: ["gabrielle", "supervisora"] },
+      { departamento: "MARKETING", lideres: ["outra"] },
+      { departamento: null, lideres: ["ninguem"] },
+    ]);
+    expect(lideresDe("Administrativo").sort()).toEqual(["gabrielle", "supervisora"]);
+    expect(lideresDe("Financeiro")).toEqual([]);
+    expect(lideresDe(null)).toEqual([]);
+    expect(liderImediato({ area: "Administrativo", nivel: "Auxiliar" }, [
+      { id: "gabrielle", area: "Administrativo", nivel: "Coordenação" },
+      { id: "supervisora", area: "Administrativo", nivel: "Supervisão" },
+    ])).toBe("supervisora");
+  });
+  it("formata o nome do SharePoint como os demais cartões", () => {
+    expect(nomeProprio("LAURA DA CONCEIÇÃO NASCIMENTO")).toBe("Laura da Conceição Nascimento");
+    expect(nomeProprio(" ROSENY DA FONSECA  SILVA RAMOS ")).toBe("Roseny da Fonseca Silva Ramos");
   });
 });

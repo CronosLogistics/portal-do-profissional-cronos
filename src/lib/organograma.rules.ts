@@ -168,6 +168,30 @@ export function areasVisuaisOrganograma(pessoa: { nome: string; area: Area; nive
  * escolhe o de nível mais próximo acima do liderado (supervisor antes de coordenador, antes de gerência/diretoria).
  * Líderes de nível igual ou inferior são ignorados para evitar ciclos.
  */
+/** O SharePoint guarda nomes em maiúsculas; no cartão seguem o padrão dos demais (partículas em minúsculas). */
+export function nomeProprio(nome: string): string {
+  return nome.trim().toLocaleLowerCase("pt-BR").split(/\s+/).map((p, i) => (i > 0 && /^(da|de|do|das|dos|e)$/.test(p) ? p : p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1))).join(" ");
+}
+
+/** Prefixo dos cartões vindos só do SharePoint (sem conta Microsoft); nunca coincide com um ID de usuário. */
+export const PREFIXO_SEM_CONTA = "sp-";
+
+/**
+ * Quem não tem conta Microsoft não possui vínculos de liderança sincronizados: herda os líderes
+ * dos colegas do mesmo departamento do SharePoint, e `liderImediato` escolhe o mais próximo.
+ */
+export function lideresPorDepartamento(pessoas: { departamento: string | null; lideres: string[] }[]): (departamento: string | null) => string[] {
+  const m = new Map<string, Set<string>>();
+  for (const p of pessoas) {
+    const k = norm(p.departamento);
+    if (!k) continue;
+    const s = m.get(k) ?? new Set<string>();
+    p.lideres.forEach((l) => s.add(l));
+    m.set(k, s);
+  }
+  return (departamento) => [...(m.get(norm(departamento)) ?? [])];
+}
+
 export function liderImediato(
   pessoa: { nivel: Nivel; area: Area },
   lideres: { id: string; nivel: Nivel; area: Area }[],

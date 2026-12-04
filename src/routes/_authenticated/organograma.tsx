@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/organograma")({
 type Ajuste = { area: Area; oculto: boolean };
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
-function Foto({ id, nome, size = 40 }: { id: string; nome: string; size?: number }) {
+function Foto({ id, nome, size = 40 }: { id: string | null; nome: string; size?: number }) {
   const foto = useFotoProfissional(id);
   return foto ? (
     <img src={foto} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
@@ -167,17 +167,17 @@ function OrganogramaPage() {
         className={cn("flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-card p-2 text-left shadow-sm transition hover:border-primary",
           selecionado === p.id && "border-primary ring-2 ring-primary/30", destaque && "ring-2 ring-accent", termo && !destaque && "opacity-40")}
       >
-        <Foto id={p.id} nome={p.nome} />
+        <Foto id={p.semConta ? null : p.id} nome={p.nome} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground">{p.nome}</p>
           <p className="truncate text-xs text-muted-foreground">{p.cargo ?? "Sem cargo"}</p>
-          {editando && (
+          {editando && !p.semConta && (
             <select value={areaOriginal} onChange={(e) => mudar(p, { area: e.target.value as Area })} onClick={(e) => e.stopPropagation()} className="mt-1 w-full rounded border bg-background px-1 py-0.5 text-xs" aria-label={`Área de ${p.nome}`}>
               {AREAS.map((a) => <option key={a}>{a}</option>)}
             </select>
           )}
         </div>
-        {editando && (
+        {editando && !p.semConta && (
           <button type="button" onClick={(e) => { e.stopPropagation(); mudar(p, { oculto: true }); }} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary" aria-label={`Remover ${p.nome}`}><EyeOff className="h-4 w-4" /></button>
         )}
       </div>
@@ -331,7 +331,7 @@ function OrganogramaPage() {
             <div>
               <button type="button" onClick={() => setSelecionado(null)} className="mb-3 text-xs text-accent hover:underline">← Detalhes gerais</button>
               <div className="flex flex-col items-center text-center">
-                <Foto id={sel.id} nome={sel.nome} size={80} />
+                <Foto id={sel.semConta ? null : sel.id} nome={sel.nome} size={80} />
                 <p className="mt-2 font-bold text-foreground">{sel.nome}</p>
                 <p className="text-sm text-muted-foreground">{sel.cargo ?? "Sem cargo"}</p>
               </div>
@@ -340,7 +340,7 @@ function OrganogramaPage() {
                 <div><dt className="text-xs text-muted-foreground">Departamento</dt><dd>{sel.departamento ?? "-"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Nível</dt><dd>{sel.nivel}</dd></div>
               </dl>
-              <Button asChild className="mt-4 w-full" variant="outline"><Link to="/perfil/$id" params={{ id: sel.id }}>Ver perfil</Link></Button>
+              {sel.semConta ? <p className="mt-4 text-xs text-muted-foreground">Profissional sem conta no portal: aparece conforme o cadastro do SharePoint.</p> : <Button asChild className="mt-4 w-full" variant="outline"><Link to="/perfil/$id" params={{ id: sel.id }}>Ver perfil</Link></Button>}
             </div>
           ) : (
             <div>

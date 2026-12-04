@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { AREAS, areaFinal, nivelDoCargo, ultimaAtualizacaoOrganograma, type Area, type Nivel } from "./organograma.rules";
+import { AREAS, PREFIXO_SEM_CONTA, areaFinal, lideresPorDepartamento, nivelDoCargo, nomeProprio, ultimaAtualizacaoOrganograma, type Area, type Nivel } from "./organograma.rules";
 import { normalizarEmail } from "./departamentos.rules";
 
-export type PessoaOrganograma = { id: string; nome: string; cargo: string | null; departamento: string | null; area: Area; nivel: Nivel; oculto: boolean; lideres: string[] };
+export type PessoaOrganograma = { id: string; nome: string; cargo: string | null; departamento: string | null; area: Area; nivel: Nivel; oculto: boolean; lideres: string[]; semConta: boolean };
 
 export const carregarOrganograma = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -19,10 +19,12 @@ export const carregarOrganograma = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: perfis } = await supabaseAdmin.from("profiles").select("id,full_name,email").eq("is_active", true).limit(2000);
     let cad = new Map<string, { cargo: string | null; departamento: string | null }>();
+    let semEmail: { id: string; nome: string; cargo: string | null; departamento: string | null }[] = [];
     let erro: string | null = null;
     try {
-      const { cadastrosAtivos } = await import("./perfil.server");
+      const { cadastrosAtivos, ativosSemEmailCorporativo } = await import("./perfil.server");
       cad = await cadastrosAtivos();
+      semEmail = await ativosSemEmailCorporativo();
     } catch (e) {
       console.error("Organograma SharePoint", e);
       erro = "Não foi possível ler os cargos do SharePoint agora.";
@@ -31,14 +33,20 @@ export const carregarOrganograma = createServerFn({ method: "GET" })
     const lid = new Map<string, Set<string>>();
     for (const r of rel ?? []) { if (!lid.has(r.liderado_id)) lid.set(r.liderado_id, new Set()); lid.get(r.liderado_id)!.add(r.lider_id); }
     const aj = new Map((ajustes ?? []).map((a) => [a.usuario_id, a]));
-    const pessoas = (perfis ?? [])
+    const comConta: PessoaOrganograma[] = (perfis ?? [])
       .map((p) => ({ p, c: cad.get(normalizarEmail(p.email ?? "")) }))
       .filter(({ c }) => erro !== null || c)
       .map(({ p, c }) => {
         const a = aj.get(p.id);
         const cargo = c?.cargo ?? null, departamento = c?.departamento ?? null;
-        return { id: p.id, nome: p.full_name || p.email, cargo, departamento, area: areaFinal(a?.area, departamento, cargo), nivel: nivelDoCargo(cargo), oculto: a?.oculto ?? false, lideres: [...(lid.get(p.id) ?? [])] };
+        return { id: p.id, nome: p.full_name || p.email, cargo, departamento, area: areaFinal(a?.area, departamento, cargo), nivel: nivelDoCargo(cargo), oculto: a?.oculto ?? false, lideres: [...(lid.get(p.id) ?? [])], semConta: false };
       });
+    // Ativos do SharePoint sem conta Microsoft: só leitura (sem perfil, foto ou ajuste salvo).
+    const lideresDe = lideresPorDepartamento(comConta);
+    const pessoas = [...comConta, ...semEmail.map((s) => ({
+      id: `${PREFIXO_SEM_CONTA}${s.id}`, nome: nomeProprio(s.nome), cargo: s.cargo, departamento: s.departamento,
+      area: areaFinal(undefined, s.departamento, s.cargo), nivel: nivelDoCargo(s.cargo), oculto: false, lideres: lideresDe(s.departamento), semConta: true,
+    }))];
     const atualizadoEm = ultimaAtualizacaoOrganograma([
       departamentos?.[0]?.atualizado_em,
       ...(ajustes ?? []).map((a) => a.atualizado_em),
