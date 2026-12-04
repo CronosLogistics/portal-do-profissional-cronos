@@ -37,7 +37,7 @@ export const visaoMeusTreinamentos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<VisaoMeusTreinamentos> => {
     const email = await emailDoColaborador(context);
-    return montarVisaoMeusTreinamentos(await dadosTreinamentos(), email, agoraUtc());
+    return montarVisaoMeusTreinamentos(await dadosTreinamentos(), email, await agoraUtc());
   });
 
 export const historicoTreinamentos = createServerFn({ method: "GET" })
@@ -45,7 +45,7 @@ export const historicoTreinamentos = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ ano: z.number().int().min(2000).max(2100).optional(), semestre: z.union([z.literal(1), z.literal(2)]).optional() }).parse(input ?? {}))
   .handler(async ({ data, context }): Promise<VisaoHistorico> => {
     const email = await emailDoColaborador(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const alvo = data.ano !== undefined && data.semestre !== undefined ? { ano: data.ano, semestre: data.semestre } : undefined;
     return montarHistorico(await dadosTreinamentos(), email, agora, alvo);
   });
@@ -55,7 +55,7 @@ export const catalogoParaColaborador = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<CartaoCatalogo[]> => {
     await emailDoColaborador(context);
-    return montarCatalogo(await dadosTreinamentos(), agoraUtc());
+    return montarCatalogo(await dadosTreinamentos(), await agoraUtc());
   });
 
 export const detalhePresenca = createServerFn({ method: "GET" })
@@ -63,7 +63,7 @@ export const detalhePresenca = createServerFn({ method: "GET" })
   .inputValidator((input) => turmaSchema.parse(input))
   .handler(async ({ data, context }): Promise<DetalhePresenca | null> => {
     const email = await emailDoColaborador(context);
-    return montarDetalhePresenca(await dadosTreinamentos(), email, data.turmaId, agoraUtc());
+    return montarDetalhePresenca(await dadosTreinamentos(), email, data.turmaId, await agoraUtc());
   });
 
 /** Sim/Não do participante (T2) ou "assisti o vídeo inteiro" (T3). Prazo e status da lista são conferidos no servidor. */
@@ -72,7 +72,7 @@ export const responderPresenca = createServerFn({ method: "POST" })
   .inputValidator((input) => turmaSchema.extend({ resposta: z.enum(["Sim", "Nao"]) }).parse(input))
   .handler(async ({ data, context }): Promise<DetalhePresenca> => {
     const email = await emailDoColaborador(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const resultado = aplicarRespostaPresenca(dados, email, data.turmaId, data.resposta, agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
@@ -110,7 +110,7 @@ export const enviarAvaliacao = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<DetalheAvaliacao> => {
     const email = await emailDoColaborador(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const detalhe = montarDetalheAvaliacao(dados, email, data.turmaId);
     if (!detalhe) throw new Error("Treinamento não encontrado para você.");
@@ -149,7 +149,7 @@ export const centralAvisosTreinamento = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<CentralAvisos> => {
     const email = await emailDoColaborador(context);
-    return montarCentralAvisos(await avisosTreinamento(), email, agoraUtc());
+    return montarCentralAvisos(await avisosTreinamento(email), email, await agoraUtc());
   });
 
 export const marcarAvisosTreinamentoLidos = createServerFn({ method: "POST" })
@@ -157,7 +157,7 @@ export const marcarAvisosTreinamentoLidos = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ ids: z.union([z.literal("todos"), z.array(z.string().min(1).max(80)).min(1).max(200)]) }).parse(input))
   .handler(async ({ data, context }): Promise<CentralAvisos> => {
     const email = await emailDoColaborador(context);
-    const agora = agoraUtc();
-    await atualizarAvisos(marcarAvisosComoLidos(await avisosTreinamento(), email, data.ids, agora));
-    return montarCentralAvisos(await avisosTreinamento(), email, agora);
+    const agora = await agoraUtc();
+    await atualizarAvisos(marcarAvisosComoLidos(await avisosTreinamento(email), email, data.ids, agora));
+    return montarCentralAvisos(await avisosTreinamento(email), email, agora);
   });

@@ -1,8 +1,8 @@
 /**
- * Enquanto as listas do SharePoint não estiverem ligadas a este módulo, as telas de colaborador usam o cenário
- * de demonstração de `treinamentos-fonte.ts`. Troque para `false` quando a fonte real entrar.
+ * As telas de Treinamentos leem as listas do SharePoint. Troque para `true` só para sinalizar um ambiente que
+ * esteja usando o cenário de demonstração de `treinamentos-fonte-mock.ts`.
  */
-export const TREINAMENTOS_EM_DEMONSTRACAO = true;
+export const TREINAMENTOS_EM_DEMONSTRACAO = false;
 
 export function AvisoDemonstracao() {
   if (!TREINAMENTOS_EM_DEMONSTRACAO) return null;

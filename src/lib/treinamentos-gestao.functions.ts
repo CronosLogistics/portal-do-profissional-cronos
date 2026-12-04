@@ -19,11 +19,12 @@ import {
   diretorioProfissionais,
   gravarAgendamento,
   gravarAvisos,
-  gravarDecisaoCadastro,
+  gravarTreinamento,
   gravarFinalizacao,
   gravarLembrete,
   proximoId,
 } from "./treinamentos-fonte";
+import { comIdsDefinitivos } from "./treinamentos-sharepoint.rules";
 import { escopoRelatorios, menusTreinamento } from "./treinamentos.rules";
 
 type Contexto = Parameters<typeof import("./treinamentos-contexto.server").carregarContextoTreinamentos>[0];
@@ -49,7 +50,7 @@ export const painelGestao = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<PainelGestao> => {
     await contextoDaGestao(context);
-    return montarPainelGestao(await dadosTreinamentos(), await diretorioProfissionais(), agoraUtc());
+    return montarPainelGestao(await dadosTreinamentos(), await diretorioProfissionais(), await agoraUtc());
   });
 
 export const decidirCadastroGp = createServerFn({ method: "POST" })
@@ -66,8 +67,8 @@ export const decidirCadastroGp = createServerFn({ method: "POST" })
       data.decisao === "aprovar" ? { tipo: "aprovar" } : { tipo: "reprovar", motivo: data.motivo ?? "" },
     );
     if ("erro" in resultado) throw new Error(resultado.erro);
-    await gravarDecisaoCadastro(resultado.treinamento);
-    await gravarAvisos([avisoDeDecisaoCadastro({ treinamento: resultado.treinamento, agoraUtc: agoraUtc(), novoId: proximoId })]);
+    await gravarTreinamento(resultado.treinamento);
+    await gravarAvisos([avisoDeDecisaoCadastro({ treinamento: resultado.treinamento, agoraUtc: await agoraUtc(), novoId: proximoId })]);
     return { mensagem: data.decisao === "aprovar" ? "Cadastro aprovado. O responsável já pode agendar turmas." : "Cadastro reprovado. O responsável vê o motivo." };
   });
 
@@ -76,19 +77,20 @@ export const aprovarAgendamentoGp = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ agendamentoId: idSchema }).parse(input))
   .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
     const ctx = await contextoDaGestao(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const resultado = aprovarAgendamento(dados, ctx.perfil, await diretorioProfissionais(), data.agendamentoId, agora, proximoId);
     if ("erro" in resultado) throw new Error(resultado.erro);
-    await gravarAgendamento(resultado.agendamento, resultado.geradas);
+    const geradas = resultado.geradas ? comIdsDefinitivos(resultado.geradas) : undefined;
+    await gravarAgendamento(resultado.agendamento, geradas);
     const treinamento = dados.treinamentos.find((t) => t.id === resultado.agendamento.treinamentoId);
-    if (treinamento && resultado.geradas) {
+    if (treinamento && geradas) {
       await gravarAvisos(
         avisosDeAgendamentoAprovado({
           agendamento: resultado.agendamento,
           treinamento,
-          turmas: resultado.geradas.turmas,
-          presencas: resultado.geradas.presencas,
+          turmas: geradas.turmas,
+          presencas: geradas.presencas,
           agoraUtc: agora,
           novoId: proximoId,
         }),
@@ -107,7 +109,7 @@ export const devolverAgendamentoGp = createServerFn({ method: "POST" })
     if ("erro" in resultado) throw new Error(resultado.erro);
     await gravarAgendamento(resultado.agendamento);
     const treinamento = dados.treinamentos.find((t) => t.id === resultado.agendamento.treinamentoId);
-    if (treinamento) await gravarAvisos([avisoDeAgendamentoDevolvido({ agendamento: resultado.agendamento, treinamento, agoraUtc: agoraUtc(), novoId: proximoId })]);
+    if (treinamento) await gravarAvisos([avisoDeAgendamentoDevolvido({ agendamento: resultado.agendamento, treinamento, agoraUtc: await agoraUtc(), novoId: proximoId })]);
     return { mensagem: "Agendamento devolvido ao responsável com o motivo." };
   });
 
@@ -116,7 +118,7 @@ export const finalizarTreinamentoGp = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ turmaId: idSchema, direto: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
     const ctx = await contextoDaGestao(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const resultado = finalizarTurma(dados, ctx.perfil, await diretorioProfissionais(), { email: ctx.email, nome: ctx.nome }, data.turmaId, agora, data.direto === true);
     if ("erro" in resultado) throw new Error(resultado.erro);
@@ -124,7 +126,7 @@ export const finalizarTreinamentoGp = createServerFn({ method: "POST" })
     const agendamento = dados.agendamentos.find((a) => a.id === resultado.turma.agendamentoId);
     const treinamento = agendamento && dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
     if (treinamento) await gravarAvisos(avisosDeFinalizacao({ turma: resultado.turma, treinamento, presencas: resultado.presencas, agoraUtc: agora, novoId: proximoId }));
-    return { mensagem: "Treinamento finalizado. Pontos lançados e avaliação enviada." };
+    return { mensagem: "Treinamento finalizado. A avaliação foi liberada e os pontos entram pela rotina de pontuação." };
   });
 
 export const lembrarResponsavelGp = createServerFn({ method: "POST" })
@@ -138,7 +140,7 @@ export const lembrarResponsavelGp = createServerFn({ method: "POST" })
       await diretorioProfissionais(),
       { email: ctx.email, nome: ctx.nome },
       data.turmaId,
-      agoraUtc(),
+      await agoraUtc(),
       proximoId,
     );
     if ("erro" in resultado) throw new Error(resultado.erro);
@@ -172,5 +174,5 @@ export const relatorioPresenca = createServerFn({ method: "GET" })
       ...(data.treinamentoId ? { treinamentoId: data.treinamentoId } : {}),
       ...(data.classificacao ? { classificacao: data.classificacao } : {}),
     };
-    return montarRelatorioPresenca(await dadosTreinamentos(), escopo, ctx.email, filtros, agoraUtc());
+    return montarRelatorioPresenca(await dadosTreinamentos(), escopo, ctx.email, filtros, await agoraUtc());
   });

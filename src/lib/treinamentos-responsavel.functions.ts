@@ -17,6 +17,7 @@ import {
   type PessoaOpcao,
 } from "./treinamentos-cadastro.rules";
 import { rotuloDuracao } from "./treinamentos-formato";
+import { comIdsDefinitivos } from "./treinamentos-sharepoint.rules";
 import {
   aplicarConfirmacaoParticipantes,
   aplicarEnvioParaGp,
@@ -58,7 +59,7 @@ export const visaoResponsavel = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<VisaoResponsavel> => {
     const { email } = await contextoDoResponsavel(context);
-    return montarVisaoResponsavel(await dadosTreinamentos(), email, agoraUtc());
+    return montarVisaoResponsavel(await dadosTreinamentos(), email, await agoraUtc());
   });
 
 // ---------------------------------------------------------------------------
@@ -90,12 +91,11 @@ export const cadastrarTreinamento = createServerFn({ method: "POST" })
       id: proximoId("trn"),
       responsavelEmail: ctx.email,
       setor: ctx.departamento,
-      agoraUtc: agoraUtc(),
+      agoraUtc: await agoraUtc(),
       diretorio: await diretorioProfissionais(),
     });
     if ("erros" in resultado) return { ok: false, erros: resultado.erros };
-    await gravarTreinamento(resultado.treinamento);
-    return { ok: true, id: resultado.treinamento.id };
+    return { ok: true, id: await gravarTreinamento(resultado.treinamento) };
   });
 
 export type DetalheCadastro = {
@@ -191,7 +191,7 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
         formato: agendamento.formato,
         status: agendamento.statusAprovacao,
         motivo: agendamento.motivoReprovacaoOuCancelamento ?? null,
-        editavel: avaliarEdicaoAgendamento(ctx.perfil, ctx.email, agendamento, agoraUtc()),
+        editavel: avaliarEdicaoAgendamento(ctx.perfil, ctx.email, agendamento, await agoraUtc()),
         formulario: formularioDoAgendamento(agendamento, diretorio),
       },
     };
@@ -220,7 +220,7 @@ export const salvarAgendamento = createServerFn({ method: "POST" })
   .inputValidator((input) => agendamentoSchema.parse(input))
   .handler(async ({ data, context }): Promise<ResultadoGravacao> => {
     const ctx = await contextoDoResponsavel(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const diretorio = await diretorioProfissionais();
 
@@ -249,21 +249,19 @@ export const salvarAgendamento = createServerFn({ method: "POST" })
 
     const { agendamento } = resultado;
     if (agendamento.statusAprovacao === "Aprovado") {
-      await gravarAgendamento(
+      return { ok: true, id: await gravarAgendamento(
         agendamento,
-        gerarTurmasEPresencas({
+        comIdsDefinitivos(gerarTurmasEPresencas({
           agendamento,
           turmasExistentes: dados.turmas,
           presencasExistentes: dados.presencas,
           diretorio,
           agoraUtc: agora,
           novoId: proximoId,
-        }),
-      );
-    } else {
-      await gravarAgendamento(agendamento);
+        })),
+      ) };
     }
-    return { ok: true, id: agendamento.id };
+    return { ok: true, id: await gravarAgendamento(agendamento) };
   });
 
 /** Busca para o seletor de participantes: Profissionais Brasil, só quem acessa o portal. */
@@ -286,7 +284,7 @@ export const detalheLista = createServerFn({ method: "GET" })
   .inputValidator((input) => turmaIdSchema.parse(input))
   .handler(async ({ data, context }): Promise<DetalheLista | null> => {
     const ctx = await contextoDoResponsavel(context);
-    return montarListaTurma(await dadosTreinamentos(), ctx.perfil, ctx.email, data.turmaId, agoraUtc());
+    return montarListaTurma(await dadosTreinamentos(), ctx.perfil, ctx.email, data.turmaId, await agoraUtc());
   });
 
 export const confirmarParticipantes = createServerFn({ method: "POST" })
@@ -294,7 +292,7 @@ export const confirmarParticipantes = createServerFn({ method: "POST" })
   .inputValidator((input) => turmaIdSchema.extend({ marcados: z.array(idSchema).max(500) }).parse(input))
   .handler(async ({ data, context }): Promise<DetalheLista> => {
     const ctx = await contextoDoResponsavel(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
     const resultado = aplicarConfirmacaoParticipantes(dados, ctx.perfil, ctx.email, data.turmaId, data.marcados, agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
@@ -312,7 +310,7 @@ export const enviarListaParaGp = createServerFn({ method: "POST" })
   .inputValidator((input) => turmaIdSchema.extend({ observacao: z.string().max(2000).optional() }).parse(input))
   .handler(async ({ data, context }): Promise<DetalheLista> => {
     const ctx = await contextoDoResponsavel(context);
-    const agora = agoraUtc();
+    const agora = await agoraUtc();
     const resultado = aplicarEnvioParaGp(await dadosTreinamentos(), ctx.perfil, ctx.email, data.turmaId, data.observacao ?? "", agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
     await gravarLista(resultado.turma, resultado.presencas);

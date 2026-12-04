@@ -36,7 +36,7 @@ export async function carregarContextoTreinamentos(context: ContextoServidor): P
 
   const proprio = normalizarEmail(perfilDb.email);
   const email = emailEfetivo(proprio);
-  const persona = perfilDaPersona();
+  const persona = await perfilDaPersona();
   const perfil = montarPerfilTreinamento({
     email,
     lider: persona ? persona.lider : escopo.emails.some((outro) => outro !== proprio),

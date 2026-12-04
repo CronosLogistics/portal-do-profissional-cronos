@@ -1713,6 +1713,87 @@ export type Database = {
         }
         Relationships: []
       }
+      treinamentos_avisos: {
+        Row: {
+          criado_em: string
+          destinatario_email: string
+          enviar_email: boolean
+          id: string
+          lido_em: string | null
+          link_portal: string
+          texto: string
+          tipo: string
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          destinatario_email: string
+          enviar_email?: boolean
+          id?: string
+          lido_em?: string | null
+          link_portal?: string
+          texto?: string
+          tipo: string
+          titulo: string
+        }
+        Update: {
+          criado_em?: string
+          destinatario_email?: string
+          enviar_email?: boolean
+          id?: string
+          lido_em?: string | null
+          link_portal?: string
+          texto?: string
+          tipo?: string
+          titulo?: string
+        }
+        Relationships: []
+      }
+      treinamentos_complementos: {
+        Row: {
+          atualizado_em: string
+          dados: NonNullable<Json>
+          item_id: string
+          lista: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          dados?: NonNullable<Json>
+          item_id: string
+          lista: string
+        }
+        Update: {
+          atualizado_em?: string
+          dados?: NonNullable<Json>
+          item_id?: string
+          lista?: string
+        }
+        Relationships: []
+      }
+      treinamentos_turmas: {
+        Row: {
+          agendamento_id: string
+          atualizado_em: string
+          codigo: string
+          dados: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id: string
+          atualizado_em?: string
+          codigo: string
+          dados: NonNullable<Json>
+        }
+        Update: {
+          agendamento_id?: string
+          atualizado_em?: string
+          codigo?: string
+          dados?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string

@@ -526,6 +526,13 @@
       "when": 1796143808093,
       "tag": "0074_desempenho_sincronizacao_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796414414079,
+      "tag": "0075_treinamentos_turmas_avisos",
+      "breakpoints": true
     }
   ]
 }

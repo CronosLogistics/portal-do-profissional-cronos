@@ -1,4 +1,10 @@
 # Atualização visual do Portal do Profissional
+## Treinamentos no portal (conexão com o SharePoint)
+- [x] Ler catálogo, agendamentos, presenças, avaliações, pontuação e profissionais das listas reais; turmas e avisos no banco do portal. 250 testes aprovados; telas de colaborador e de responsável conferidas com sessão real, painel da Gestão de Pessoas e relatórios conferidos só pelas regras com os dados reais.
+- [x] Gravar respostas de presença, marcação do responsável, envio e finalização pela GP, avaliação, confirmação de vídeo aula, cadastro e agendamento, enviando só os campos alterados. Formato dos campos coberto por testes; nenhuma gravação real foi feita nas listas para não disparar os fluxos.
+- [ ] Primeiro teste real de gravação com um treinamento de teste combinado com a Gestão de Pessoas (dispara reunião e e-mails dos fluxos). Aguarda a usuária.
+- [ ] Adaptar os fluxos do Power Automate (seção 9.1): alerta de 1 h, fim do prazo, e-mail dos avisos, RQ-02-16 e chamada do fluxo Atualizar. Depende do time do Power Automate e do endereço do fluxo.
+
 ## Férias dos liderados
 - [x] Mostrar em aquisição o acumulado de 2,5 dias por mês (até 30) e listar à parte as férias já programadas, sem descontar duas vezes; 24 testes aprovados com os valores da relação da folha e cálculo conferido com os dados reais do SharePoint. Tabela não vista na tela com conta de gestor administrador.
 - [x] Criar aba para coordenador/supervisor (sem coordenador, o supervisor; Líder Direto fora) com os dias disponíveis e em aquisição de cada liderado pelo Controle de Saldos; 30 testes aprovados, saldos reais conferidos no servidor para gestores e não gestores e aba oculta conferida na tela de quem não lidera. Tabela não vista na tela com conta de gestor.
