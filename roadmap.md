@@ -1,5 +1,6 @@
 # Atualização visual do Portal do Profissional
 ## Férias dos liderados
+- [x] Mostrar em aquisição o acumulado de 2,5 dias por mês (até 30) e listar à parte as férias já programadas, sem descontar duas vezes; 24 testes aprovados com os valores da relação da folha e cálculo conferido com os dados reais do SharePoint. Tabela não vista na tela com conta de gestor administrador.
 - [x] Criar aba para coordenador/supervisor (sem coordenador, o supervisor; Líder Direto fora) com os dias disponíveis e em aquisição de cada liderado pelo Controle de Saldos; 30 testes aprovados, saldos reais conferidos no servidor para gestores e não gestores e aba oculta conferida na tela de quem não lidera. Tabela não vista na tela com conta de gestor.
 ## Comunicação de ausência
 - [x] Liberar a aba e a consulta de destinatários para todos os profissionais ativos, preservando autenticação e envio pelo Outlook sem registro; 12 testes aprovados, incluindo acesso sem permissão administrativa e bloqueio de inativos, e formulário autenticado preenchido e conferido.

@@ -3,6 +3,7 @@ import { feriasDosAtivos, type FeriasColaborador, type ItemFerias } from "./feri
 const SITE = "cronoslogisticscombr.sharepoint.com,dc6d3de3-d3ee-4d0d-b0ba-b86afc2f715c,6caaae7c-2a4d-4322-82a8-354fe45cfde2";
 const BASE = "https://connector-gateway.lovable.dev/azure_graph";
 let cache: { expira: number; itens: FeriasColaborador[] } | null = null;
+let cacheAgendamentos: { expira: number; itens: ItemFerias[] } | null = null;
 
 async function ler<T>(path: string): Promise<T[]> {
   const key = process.env["AZURE_GRAPH_API_KEY"];
@@ -39,4 +40,12 @@ export async function consultarFerias() {
   const resultado = feriasDosAtivos(itens, usuarios);
   cache = { expira: Date.now() + 60_000, itens: resultado };
   return resultado;
+}
+
+/** Agendamentos da Programação de Férias (só profissional, início, dias e venda), para o saldo da equipe do gestor. */
+export async function agendamentosFerias(): Promise<ItemFerias[]> {
+  if (cacheAgendamentos && cacheAgendamentos.expira > Date.now()) return cacheAgendamentos.itens;
+  const itens = await ler<ItemFerias>(`/v1.0/sites/${SITE}/lists/862481b1-77c6-4f93-9274-1e1e5848edea/items?$select=id&$expand=fields($select=NomeLookupId,Inicio,Dias,Vendida)&$top=999`);
+  cacheAgendamentos = { expira: Date.now() + 5 * 60_000, itens };
+  return itens;
 }

@@ -35,16 +35,16 @@ export async function feriasDosLiderados(userId: string): Promise<FeriasLiderado
   }
   if (!equipe.length) return SEM_EQUIPE;
   try {
-    const [{ idsProfissionalDoEmail, cadastroDoEmail }, { itensSaldoFerias }, { periodosDoProfissional, regimeDoProfissional, aplicaRegrasFerias, resumoSaldo }] = await Promise.all([
-      import("./perfil.server"), import("./saldo-ferias.server"), import("./saldo-ferias.rules"),
+    const [{ idsProfissionalDoEmail, cadastroDoEmail }, { itensSaldoFerias }, { agendamentosFerias }, { periodosDoProfissional, regimeDoProfissional, aplicaRegrasFerias, resumoSaldo, feriasProgramadas }] = await Promise.all([
+      import("./perfil.server"), import("./saldo-ferias.server"), import("./ferias.server"), import("./saldo-ferias.rules"),
     ]);
-    const itens = await itensSaldoFerias();
+    const [itens, agendamentos] = await Promise.all([itensSaldoFerias(), agendamentosFerias()]);
     const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
     const liderados = await Promise.all(equipe.map(async (p): Promise<SaldoLiderado> => {
-      if (!p.email) return { id: p.id, nome: p.nome, disponiveis: 0, emAquisicao: 0, periodos: [] };
+      if (!p.email) return { id: p.id, nome: p.nome, disponiveis: 0, emAquisicao: 0, programados: [], periodos: [] };
       const [ids, cadastro] = await Promise.all([idsProfissionalDoEmail(p.email), cadastroDoEmail(p.email).catch(() => null)]);
       const periodos = periodosDoProfissional(itens, ids);
-      return { id: p.id, nome: p.nome, ...resumoSaldo(periodos, hoje, aplicaRegrasFerias(regimeDoProfissional(cadastro?.regime, periodos))) };
+      return { id: p.id, nome: p.nome, programados: feriasProgramadas(agendamentos, ids, hoje), ...resumoSaldo(periodos, hoje, aplicaRegrasFerias(regimeDoProfissional(cadastro?.regime, periodos))) };
     }));
     return { temLiderados: true, liderados: liderados.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), erro: null };
   } catch (e) {

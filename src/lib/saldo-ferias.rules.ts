@@ -123,21 +123,61 @@ export function liberacaoPeriodo(p: Pick<PeriodoFerias, "periodo" | "dataDireito
   return libera && hoje < libera ? libera : null;
 }
 
-export type PeriodoLiderado = Pick<PeriodoFerias, "id" | "anoDireito" | "diasRestantes" | "limiteGozo" | "situacao"> & {
+export type PeriodoLiderado = Pick<PeriodoFerias, "id" | "anoDireito" | "diasRestantes" | "diasConcedidos" | "limiteGozo" | "situacao"> & {
   /** Data em que o período passa a poder ser solicitado; null quando já está liberado. */
   liberaEm: string | null;
 };
-export type SaldoLiderado = { id: string; nome: string; disponiveis: number; emAquisicao: number; periodos: PeriodoLiderado[] };
+export type FeriasProgramadas = { inicio: string; dias: number };
+export type SaldoLiderado = { id: string; nome: string; disponiveis: number; emAquisicao: number; programados: FeriasProgramadas[]; periodos: PeriodoLiderado[] };
 export type FeriasLiderados = { temLiderados: boolean; liderados: SaldoLiderado[]; erro: string | null };
 
-/** Saldo que o gestor acompanha: só períodos em "Agendar Férias" com saldo; para CLT, período ainda não concluído conta como "em aquisição". */
+export const DIAS_POR_MES_AQUISITIVO = 2.5;
+
+/** Meses (avos) já adquiridos no período aquisitivo: meses completos e mais um quando a fração tem 15 dias ou mais, até 12. */
+export function mesesAquisitivos(inicio: string | null, hoje: string): number {
+  const i = inicio ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(inicio) : null;
+  const h = /^(\d{4})-(\d{2})-(\d{2})$/.exec(hoje);
+  if (!i || !h || hoje < (inicio ?? "")) return 0;
+  const [ai, mi, di] = [Number(i[1]), Number(i[2]), Number(i[3])];
+  const [ah, mh, dh] = [Number(h[1]), Number(h[2]), Number(h[3])];
+  const completos = (ah - ai) * 12 + (mh - mi) - (dh < di ? 1 : 0);
+  // Aniversário mensal mais recente; dia 31 em mês curto cai no último dia do mês.
+  const ultimoDia = new Date(Date.UTC(ai, mi - 1 + completos + 1, 0)).getUTCDate();
+  const marco = Date.UTC(ai, mi - 1 + completos, Math.min(di, ultimoDia));
+  const fracao = Math.round((Date.UTC(ah, mh - 1, dh) - marco) / 86_400_000) + 1;
+  return Math.min(12, Math.max(0, completos + (fracao >= 15 ? 1 : 0)));
+}
+
+/** Dias já acumulados de um período em aquisição (2,5 por mês, até o total concedido), descontado o que já foi gozado ou programado. */
+export function saldoEmAquisicao(p: Pick<PeriodoFerias, "periodo" | "diasConcedidos" | "diasGozados">, hoje: string): number {
+  const acumulado = Math.min(p.diasConcedidos, mesesAquisitivos(p.periodo, hoje) * DIAS_POR_MES_AQUISITIVO);
+  return Math.max(0, acumulado - p.diasGozados);
+}
+
+/**
+ * Saldo que o gestor acompanha: só períodos em "Agendar Férias" com saldo. "Dias Restantes" do Controle de Saldos já desconta
+ * o que foi gozado e o que está programado; para CLT, período ainda não concluído conta como "em aquisição", proporcional aos meses.
+ */
 export function resumoSaldo(periodos: PeriodoFerias[], hoje: string, aplicaRegras: boolean): Pick<SaldoLiderado, "disponiveis" | "emAquisicao" | "periodos"> {
-  const lista = periodos.filter((p) => p.podeSolicitar).map((p): PeriodoLiderado => ({
-    id: p.id, anoDireito: p.anoDireito, diasRestantes: p.diasRestantes, limiteGozo: p.limiteGozo, situacao: p.situacao,
-    liberaEm: aplicaRegras ? liberacaoPeriodo(p, hoje) : null,
-  }));
+  const lista = periodos.filter((p) => p.podeSolicitar).map((p): PeriodoLiderado => {
+    const liberaEm = aplicaRegras ? liberacaoPeriodo(p, hoje) : null;
+    return {
+      id: p.id, anoDireito: p.anoDireito, diasConcedidos: p.diasConcedidos, limiteGozo: p.limiteGozo, situacao: p.situacao, liberaEm,
+      diasRestantes: liberaEm ? saldoEmAquisicao(p, hoje) : p.diasRestantes,
+    };
+  });
   const soma = (itens: PeriodoLiderado[]) => itens.reduce((total, p) => total + p.diasRestantes, 0);
   return { disponiveis: soma(lista.filter((p) => !p.liberaEm)), emAquisicao: soma(lista.filter((p) => p.liberaEm)), periodos: lista };
+}
+
+/** Férias já agendadas na Programação de Férias com início depois de hoje (dias vendidos não são dias de ausência). */
+export function feriasProgramadas(itens: ItemSaldo[], idsProfissional: string[], hoje: string): FeriasProgramadas[] {
+  const ids = new Set(idsProfissional.map(String));
+  return itens
+    .filter((i) => ids.has(texto(i.fields["NomeLookupId"])) && i.fields["Vendida"] !== true)
+    .map((i) => ({ inicio: dataCivil(i.fields["Inicio"]) ?? "", dias: numero(i.fields["Dias"]) }))
+    .filter((f) => f.inicio > hoje && f.dias > 0)
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 
 export type PedidoFerias = { inicio: string; dias: number };

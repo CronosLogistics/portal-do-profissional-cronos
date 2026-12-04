@@ -88,7 +88,7 @@ describe("Solicitação de férias", () => {
 
 describe("saldo de férias que o gestor acompanha", () => {
   const linha = (id: string, restantes: string, status: string, direito: string) => ({
-    id, fields: { NomeLookupId: "7", Status: status, Dias_x0020_Restantes: restantes, Ano_x0020_Direito: "2.026", DatadeDireito: `${direito}T03:00:00Z`, Regime: "CLT" },
+    id, fields: { NomeLookupId: "7", Status: status, Dias_x0020_Restantes: restantes, Ano_x0020_Direito: "2.026", Dias_x0020_Concedidos: "30", DatadeDireito: `${direito}T03:00:00Z`, Regime: "CLT" },
   });
   const itens = [linha("1", "10", "Agendar Férias", "2026-02-09"), linha("2", "30", "Agendar Férias", "2027-02-09"), linha("3", "5", "Finalizado", "2025-02-09")];
 
@@ -96,7 +96,8 @@ describe("saldo de férias que o gestor acompanha", () => {
     const { resumoSaldo } = await import("@/lib/saldo-ferias.rules");
     const r = resumoSaldo(periodosDoProfissional(itens, ["7"]), "2026-12-03", true);
     expect(r.disponiveis).toBe(10);
-    expect(r.emAquisicao).toBe(30);
+    // Período iniciado em 10/02/2026: 10 meses em 03/12/2026 = 25 dias acumulados.
+    expect(r.emAquisicao).toBe(25);
     expect(r.periodos.map(p => p.id).sort()).toEqual(["1", "2"]);
     expect(r.periodos.find(p => p.id === "2")?.liberaEm).toBe("2027-02-10");
   });
@@ -105,5 +106,24 @@ describe("saldo de férias que o gestor acompanha", () => {
     const r = resumoSaldo(periodosDoProfissional(itens, ["7"]), "2026-12-03", false);
     expect(r.disponiveis).toBe(40);
     expect(r.emAquisicao).toBe(0);
+  });
+  it("acumula 2,5 dias por mês no período em aquisição, como na relação da folha (data-base 21/12/2026)", async () => {
+    const { mesesAquisitivos, saldoEmAquisicao } = await import("@/lib/saldo-ferias.rules");
+    const saldo = (periodo: string) => saldoEmAquisicao({ periodo, diasConcedidos: 30, diasGozados: 0 }, "2026-12-21");
+    expect([saldo("2026-11-23"), saldo("2026-11-03"), saldo("2026-09-08"), saldo("2026-06-10"), saldo("2026-01-29")]).toEqual([2.5, 5, 7.5, 15, 27.5]);
+    expect(mesesAquisitivos("2026-12-10", "2026-12-21")).toBe(0);
+    expect(mesesAquisitivos("2025-01-31", "2026-12-21")).toBe(12);
+    expect(mesesAquisitivos("2027-01-05", "2026-12-21")).toBe(0);
+  });
+  it("desconta do acumulado o que já foi gozado ou programado no período em aquisição, sem ficar negativo", async () => {
+    const { saldoEmAquisicao } = await import("@/lib/saldo-ferias.rules");
+    expect(saldoEmAquisicao({ periodo: "2026-06-10", diasConcedidos: 30, diasGozados: 10 }, "2026-12-21")).toBe(5);
+    expect(saldoEmAquisicao({ periodo: "2026-11-03", diasConcedidos: 30, diasGozados: 15 }, "2026-12-21")).toBe(0);
+  });
+  it("lista só as férias futuras já programadas do profissional, sem dias vendidos", async () => {
+    const { feriasProgramadas } = await import("@/lib/saldo-ferias.rules");
+    const ag = (id: string, nome: string, inicio: string, dias: number, vendida = false) => ({ id, fields: { NomeLookupId: nome, Inicio: `${inicio}T03:00:00Z`, Dias: dias, Vendida: vendida } });
+    const itens = [ag("1", "7", "2027-01-18", 15), ag("2", "7", "2026-11-23", 5), ag("3", "8", "2027-01-04", 20), ag("4", "7", "2027-03-01", 10, true), ag("5", "7", "2026-12-28", 5)];
+    expect(feriasProgramadas(itens, ["7"], "2026-12-04")).toEqual([{ inicio: "2026-12-28", dias: 5 }, { inicio: "2027-01-18", dias: 15 }]);
   });
 });
