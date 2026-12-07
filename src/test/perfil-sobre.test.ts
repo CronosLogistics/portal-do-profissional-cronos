@@ -16,7 +16,7 @@ it("persiste Sobre mim do dono e impede escrita de outro profissional", async ()
       GRANT USAGE ON SCHEMA auth TO authenticated;
       INSERT INTO profiles VALUES ('00000000-0000-4000-8000-000000000001', true), ('00000000-0000-4000-8000-000000000002', true);
     `);
-    await db.exec(readFileSync("drizzle/migrations/0059_perfil_sobre.sql", "utf8"));
+    await db.exec(readFileSync("drizzle/migrations/0060_perfil_sobre.sql", "utf8"));
     await db.exec(`SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-000000000001';`);
     await db.query("INSERT INTO perfil_sobre (usuario_id, texto) VALUES (auth.uid(), $1)", ["Olá, sou analista."]);
     const leitura = () => db.query<{ texto: string }>("SELECT texto FROM perfil_sobre");

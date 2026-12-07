@@ -20,8 +20,11 @@ describe("cadastro de usuários", () => {
 });
 
 describe("navegação do portal", () => {
-  it("mostra a aba Treinamentos para funcionários", () => {
-    expect(visibleModules(["funcionario"]).map((m) => m.label)).toContain("Treinamentos");
+  it("mostra o grupo Treinamentos com Meus treinamentos para funcionários", () => {
+    const nav = principalNav(["funcionario"]);
+    const group = nav.find((entry) => entry.type === "group" && entry.id === "treinamentos");
+    expect(group).toMatchObject({ id: "treinamentos", label: "Treinamentos" });
+    expect(visibleModules(["funcionario"]).map((m) => m.label)).toContain("Meus treinamentos");
   });
 
   it("coloca Benefícios e Parceiros como submenus do menu Benefícios", () => {
@@ -68,9 +71,10 @@ describe("navegação do portal", () => {
       children: [
         { to: "/formularios-internos", label: "Pesquisas" },
         { to: "/formularios", label: "Central de Formulários Internos" },
+        { to: "/solicitar-ferias", label: "Solicitação de Férias e Ausências" },
       ],
     });
-    expect(nav.some((entry) => entry.type === "link" && (entry.to === "/formularios" || entry.to === "/formularios-internos"))).toBe(false);
+    expect(nav.some((entry) => entry.type === "link" && (entry.to === "/formularios" || entry.to === "/formularios-internos" || entry.to === "/solicitar-ferias"))).toBe(false);
   });
 
   it("busca menus e submenus sem acento e sem alterar a lista original", () => {

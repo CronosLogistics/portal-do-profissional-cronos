@@ -12,9 +12,15 @@ describe("Pendências de Gestão de Pessoas", () => {
     expect(ver("experiencia", "gp@cronos.com", true)[0]?.responsavel).toBe("Responsável RH");
   });
   it.each(["agendamento", "anexos", "rq0244"] as const)("%s é do responsável ou GP", tipo => {
-    expect(ver(tipo, "rh@cronos.com")).toHaveLength(1);
-    expect(ver(tipo, "gp@cronos.com", true)).toHaveLength(1);
-    expect(ver(tipo, "outro@cronos.com")).toHaveLength(0);
+    const pendente = tipo === "agendamento"
+      ? { ...item, fields: { ...item.fields, StatusdoTreinamento: "Pendente" } }
+      : tipo === "anexos"
+        ? { ...item, fields: { ...item.fields, Status: "Pendente" } }
+        : item;
+    const verPendente = (email: string, gp = false) => pessoasDoUsuario(tipo, [pendente], email, gp, users, agora);
+    expect(verPendente("rh@cronos.com")).toHaveLength(1);
+    expect(verPendente("gp@cronos.com", true)).toHaveLength(1);
+    expect(verPendente("outro@cronos.com")).toHaveLength(0);
   });
   it("RQ-02-16 somente GP", () => {
     expect(ver("rq0216", "rh@cronos.com")).toHaveLength(0);
