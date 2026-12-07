@@ -1,5 +1,7 @@
 # Atualização visual do Portal do Profissional
 ## Treinamentos no portal (conexão com o SharePoint)
+- [x] Liberar o menu Gestão de Pessoas para administradores e GP, mantendo demais profissionais fora da liberação temporária; 256 testes aprovados e painel/menu conferidos com administradora. Sessão pessoal de GP não exercitada; ações internas mantêm suas permissões específicas.
+- [x] Restringir temporariamente o novo módulo a administradores e Gestão de Pessoas no menu, nas páginas e nas consultas/gravações; automações continuam pendentes para adaptação posterior.
 - [x] Ler catálogo, agendamentos, presenças, avaliações, pontuação e profissionais das listas reais; turmas e avisos no banco do portal. 250 testes aprovados; telas de colaborador e de responsável conferidas com sessão real, painel da Gestão de Pessoas e relatórios conferidos só pelas regras com os dados reais.
 - [x] Gravar respostas de presença, marcação do responsável, envio e finalização pela GP, avaliação, confirmação de vídeo aula, cadastro e agendamento, enviando só os campos alterados. Formato dos campos coberto por testes; nenhuma gravação real foi feita nas listas para não disparar os fluxos.
 - [ ] Primeiro teste real de gravação com um treinamento de teste combinado com a Gestão de Pessoas (dispara reunião e e-mails dos fluxos). Aguarda a usuária.

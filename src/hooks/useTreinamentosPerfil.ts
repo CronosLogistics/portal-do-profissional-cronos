@@ -2,7 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
 import { currentUserQuery } from "@/hooks/useAuth";
-import { perfilTreinamentoAtual } from "@/lib/treinamentos.functions";
+import { acessoTreinamentosAtual, perfilTreinamentoAtual } from "@/lib/treinamentos.functions";
 import { podeAcessarSecao, type SecaoTreinamentoId } from "@/lib/treinamentos-navegacao";
 
 export const treinamentosPerfilQuery = (userId: string) => ({
@@ -10,6 +10,16 @@ export const treinamentosPerfilQuery = (userId: string) => ({
   queryFn: () => perfilTreinamentoAtual(),
   staleTime: 5 * 60_000,
 });
+
+export const treinamentosAcessoQuery = (userId: string) => ({
+  queryKey: ["treinamentos-acesso", userId] as const,
+  queryFn: () => acessoTreinamentosAtual(),
+  staleTime: 5 * 60_000,
+});
+
+export function useAcessoTreinamentos(userId: string | undefined) {
+  return useQuery({ ...treinamentosAcessoQuery(userId ?? ""), enabled: !!userId });
+}
 
 export function usePerfilTreinamento(userId: string | undefined) {
   return useQuery({ ...treinamentosPerfilQuery(userId ?? ""), enabled: !!userId });
