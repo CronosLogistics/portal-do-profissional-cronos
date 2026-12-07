@@ -72,6 +72,8 @@ describe("visibilidade por perfil", () => {
     expect(rotulos(perfil({ gestaoPessoas: true, admin: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(rotulos(undefined)).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(abasVisiveis("gestao", perfil({ gestaoPessoas: true })).map((aba) => aba.label)).toEqual(["Painel", "Relatórios"]);
+    expect(abasVisiveis("gestao", perfil({ admin: true })).map((aba) => aba.label)).toEqual(["Painel"]);
+    expect(abasVisiveis("gestao", perfil({ admin: true, gestaoPessoas: true })).map((aba) => aba.label)).toEqual(["Painel", "Relatórios"]);
   });
 
   it("instrutor sem outro papel não ganha Gerenciar treinamentos", () => {

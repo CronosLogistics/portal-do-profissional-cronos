@@ -159,7 +159,7 @@ const filtrosSchema = z.object({
   classificacao: z.string().max(200).optional(),
 });
 
-/** GP e admin veem todos os treinamentos; quem é só responsável vê os seus. Os filtros nunca ampliam o escopo. */
+/** Só a Gestão de Pessoas consulta o relatório (administradores sem o setor não). Os filtros nunca ampliam o escopo. */
 export const relatorioPresenca = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => filtrosSchema.parse(input ?? {}))

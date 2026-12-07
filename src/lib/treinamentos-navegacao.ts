@@ -4,7 +4,7 @@
  * Puro: sem React e sem I/O. A visibilidade reaproveita as regras de `treinamentos.rules.ts`; a rota só
  * confirma o acesso, e os dados de cada tela são protegidos pelo servidor.
  */
-import { menusTreinamento } from "./treinamentos.rules";
+import { escopoRelatorios, menusTreinamento } from "./treinamentos.rules";
 import type { PerfilTreinamento } from "./treinamentos-types";
 
 type DefinicaoAba = {
@@ -29,6 +29,7 @@ type DefinicaoSecao = {
 const todos = () => true;
 const gerencia = (perfil: PerfilTreinamento | null | undefined) => !!perfil && menusTreinamento(perfil).gerenciarTreinamentos;
 const gestaoPessoas = (perfil: PerfilTreinamento | null | undefined) => !!perfil && menusTreinamento(perfil).gestaoPessoas;
+const relatorios = (perfil: PerfilTreinamento | null | undefined) => !!perfil && escopoRelatorios(perfil) !== null;
 
 /** Ordem do submenu da barra lateral. A primeira aba de cada seção é a própria rota da seção. */
 export const SECOES_TREINAMENTO = [
@@ -64,7 +65,7 @@ export const SECOES_TREINAMENTO = [
     visivel: gestaoPessoas,
     abas: [
       { id: "painel", to: "/treinamentos/gestao", label: "Painel" },
-      { id: "relatorios", to: "/treinamentos/gestao/relatorios", label: "Relatórios" },
+      { id: "relatorios", to: "/treinamentos/gestao/relatorios", label: "Relatórios", visivel: relatorios },
     ],
   },
   {
@@ -99,6 +100,11 @@ export function secoesVisiveis(perfil: PerfilTreinamento | null | undefined): Se
 
 export function podeAcessarSecao(id: SecaoTreinamentoId, perfil: PerfilTreinamento | null | undefined): boolean {
   return secaoPorId(id).visivel(perfil);
+}
+
+/** A aba Relatórios é só da Gestão de Pessoas, mesmo para quem abre a seção como administrador. */
+export function podeVerRelatoriosTreinamento(perfil: PerfilTreinamento | null | undefined): boolean {
+  return relatorios(perfil);
 }
 
 /** Rotas de seção que o submenu da barra lateral deve esconder para este perfil. */

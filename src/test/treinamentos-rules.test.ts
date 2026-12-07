@@ -265,7 +265,7 @@ describe("Permissões", () => {
   });
 
   it("escopo dos relatórios: GP e Admin veem todos; responsável só os seus", () => {
-    expect([PARTICIPANTE, RESPONSAVEL, GP, ADMIN].map(escopoRelatorios)).toEqual([null, "proprios", "todos", "todos"]);
+    expect([PARTICIPANTE, RESPONSAVEL, GP, ADMIN].map(escopoRelatorios)).toEqual([null, null, "todos", null]);
   });
 
   it("prazo reaberto uma única vez, pela GP, com motivo", () => {

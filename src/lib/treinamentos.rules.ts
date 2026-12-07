@@ -375,11 +375,9 @@ export function podeIncluirParticipante(
   return perfil.gestaoPessoas || perfil.admin || (contexto.ehResponsavelDaTurma && contexto.antesDoInicio);
 }
 
-/** Escopo dos relatórios: GP e Admin veem todos; responsável vê só os seus treinamentos. */
+/** Relatórios de treinamentos são exclusivos da Gestão de Pessoas; administradores sem esse setor não os veem. */
 export function escopoRelatorios(perfil: PerfilTreinamento): "todos" | "proprios" | null {
-  if (perfil.gestaoPessoas || perfil.admin) return "todos";
-  if (perfil.responsavelEmAlgum) return "proprios";
-  return null;
+  return perfil.gestaoPessoas ? "todos" : null;
 }
 
 /** A GP reabre o prazo da turma uma única vez, com motivo registrado. */
