@@ -4,7 +4,7 @@
  * Puro: sem React e sem I/O. A visibilidade reaproveita as regras de `treinamentos.rules.ts`; a rota só
  * confirma o acesso, e os dados de cada tela são protegidos pelo servidor.
  */
-import { escopoRelatorios, menusTreinamento } from "./treinamentos.rules";
+import { menusTreinamento } from "./treinamentos.rules";
 import type { PerfilTreinamento } from "./treinamentos-types";
 
 type DefinicaoAba = {
@@ -29,8 +29,6 @@ type DefinicaoSecao = {
 const todos = () => true;
 const gerencia = (perfil: PerfilTreinamento | null | undefined) => !!perfil && menusTreinamento(perfil).gerenciarTreinamentos;
 const gestaoPessoas = (perfil: PerfilTreinamento | null | undefined) => !!perfil && menusTreinamento(perfil).gestaoPessoas;
-/** Relatório dentro de Gerenciar: responsável (só os dele) e admin (todos). A GP já tem a aba na própria seção. */
-const relatorioEmGerenciar = (perfil: PerfilTreinamento | null | undefined) => !!perfil && !perfil.gestaoPessoas && escopoRelatorios(perfil) !== null;
 
 /** Ordem do submenu da barra lateral. A primeira aba de cada seção é a própria rota da seção. */
 export const SECOES_TREINAMENTO = [
@@ -56,7 +54,6 @@ export const SECOES_TREINAMENTO = [
     abas: [
       { id: "responsavel", to: "/treinamentos/gerenciar", label: "Meus treinamentos como responsável" },
       { id: "catalogo", to: "/treinamentos/gerenciar/catalogo", label: "Catálogo" },
-      { id: "relatorios", to: "/treinamentos/gerenciar/relatorios", label: "Relatórios", visivel: relatorioEmGerenciar },
     ],
   },
   {

@@ -34,7 +34,7 @@ describe("seções do módulo Treinamentos (submenu como no protótipo)", () => 
 
   it("as abas seguem o protótipo", () => {
     expect(secaoPorId("meus").abas.map((aba) => aba.label)).toEqual(["Pendências e agenda", "Histórico e pontos", "Catálogo", "Avisos"]);
-    expect(secaoPorId("gerenciar").abas.map((aba) => aba.label)).toEqual(["Meus treinamentos como responsável", "Catálogo", "Relatórios"]);
+    expect(secaoPorId("gerenciar").abas.map((aba) => aba.label)).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(secaoPorId("gestao").abas.map((aba) => aba.label)).toEqual(["Painel", "Relatórios"]);
   });
 
@@ -65,10 +65,10 @@ describe("visibilidade por perfil", () => {
     expect(ids(perfil({ gestaoPessoas: true }))).toEqual(["meus", "gerenciar", "gestao", "como-funciona"]);
   });
 
-  it("a aba Relatórios de Gerenciar é do responsável e do admin; a GP usa a aba da própria seção", () => {
+  it("Gerenciar não tem Relatórios; a GP usa a aba da própria seção", () => {
     const rotulos = (p: PerfilTreinamento | null | undefined) => abasVisiveis("gerenciar", p).map((aba) => aba.label);
-    expect(rotulos(perfil({ responsavelEmAlgum: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo", "Relatórios"]);
-    expect(rotulos(perfil({ admin: true }))).toContain("Relatórios");
+    expect(rotulos(perfil({ responsavelEmAlgum: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
+    expect(rotulos(perfil({ admin: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(rotulos(perfil({ lider: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(rotulos(perfil({ gestaoPessoas: true, admin: true }))).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
     expect(rotulos(undefined)).toEqual(["Meus treinamentos como responsável", "Catálogo"]);
@@ -110,7 +110,6 @@ describe("trilha do topo e item ativo do menu", () => {
     ["/treinamentos/meus/avisos", "Treinamentos › Meus treinamentos › Avisos"],
     ["/treinamentos/gerenciar/catalogo", "Treinamentos › Gerenciar treinamentos › Catálogo"],
     ["/treinamentos/gestao/relatorios", "Treinamentos › Gestão de Pessoas › Relatórios"],
-    ["/treinamentos/gerenciar/relatorios", "Treinamentos › Gerenciar treinamentos › Relatórios"],
     ["/treinamentos/como-funciona", "Treinamentos › Como funciona"],
     ["/treinamentos/gerenciar/cadastrar", "Treinamentos › Gerenciar treinamentos › Cadastrar treinamento"],
     ["/treinamentos/gerenciar/cadastro/trn-001", "Treinamentos › Gerenciar treinamentos › Cadastro do treinamento"],
