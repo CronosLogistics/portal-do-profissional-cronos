@@ -262,7 +262,7 @@ function OrganogramaPage() {
   const outros = porArea.get("Outros") ?? [];
 
   return (
-    <main className="flex h-[calc(100vh-4rem)] min-h-[520px] flex-col px-4 py-4 sm:px-6">
+    <main className="flex h-[calc(100dvh-var(--portal-topbar-height)-var(--portal-canvas-pad-top)-72px)] min-h-[520px] flex-col px-4 py-4 sm:px-6">
       <header className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold text-foreground"><span className="whitespace-nowrap">DR-02-02:</span> Organograma</h1>
         <div className="relative">
