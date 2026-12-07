@@ -1,8 +1,13 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { currentUserQuery } from "@/hooks/useAuth";
 
 import { AvisoDemonstracao } from "@/components/treinamentos/AvisoDemonstracao";
 
 export const Route = createFileRoute("/_authenticated/treinamentos")({
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(currentUserQuery);
+    if (!me?.isAdmin) throw redirect({ to: "/" });
+  },
   head: () => ({
     meta: [
       { title: "Treinamentos | Portal do Profissional Cronos" },
