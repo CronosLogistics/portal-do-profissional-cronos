@@ -56,13 +56,12 @@ describe("visibilidade por perfil", () => {
   it.each([
     ["líder", { lider: true }],
     ["responsável em algum treinamento", { responsavelEmAlgum: true }],
-    ["administrador", { admin: true }],
   ] as const)("%s também vê Gerenciar treinamentos, mas não Gestão de Pessoas", (_nome, parcial) => {
     expect(ids(perfil(parcial))).toEqual(["meus", "gerenciar", "como-funciona"]);
   });
 
-  it("Gestão de Pessoas vê tudo", () => {
-    expect(ids(perfil({ gestaoPessoas: true }))).toEqual(["meus", "gerenciar", "gestao", "como-funciona"]);
+  it.each([{ gestaoPessoas: true }, { admin: true }])("Gestão de Pessoas ou administrador vê tudo (%j)", (papel) => {
+    expect(ids(perfil(papel))).toEqual(["meus", "gerenciar", "gestao", "como-funciona"]);
   });
 
   it("a aba Relatórios de Gerenciar é do responsável e do admin; a GP usa a aba da própria seção", () => {
@@ -82,6 +81,7 @@ describe("visibilidade por perfil", () => {
   it("podeAcessarSecao acompanha a visibilidade", () => {
     expect(podeAcessarSecao("gestao", BASE)).toBe(false);
     expect(podeAcessarSecao("gestao", perfil({ gestaoPessoas: true }))).toBe(true);
+    expect(podeAcessarSecao("gestao", perfil({ admin: true }))).toBe(true);
     expect(podeAcessarSecao("meus", undefined)).toBe(true);
   });
 

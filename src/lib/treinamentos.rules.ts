@@ -318,7 +318,7 @@ export function menusTreinamento(perfil: PerfilTreinamento) {
   return {
     meusTreinamentos: true,
     gerenciarTreinamentos: perfil.lider || perfil.responsavelEmAlgum || perfil.gestaoPessoas || perfil.admin,
-    gestaoPessoas: perfil.gestaoPessoas,
+    gestaoPessoas: perfil.gestaoPessoas || perfil.admin,
     comoFunciona: true,
   };
 }

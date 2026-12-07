@@ -11,7 +11,7 @@ import { useAvisosAoVivo, useNaoLidos } from "@/hooks/useAvisos";
 import { useAlertaPendenciasLogin, useTotalPendencias } from "@/hooks/usePendencias";
 import { useQuestionariosPendentes } from "@/hooks/useQuestionarios";
 import { usePendenciasTreinamento } from "@/hooks/useTreinamentosColaborador";
-import { usePerfilTreinamento } from "@/hooks/useTreinamentosPerfil";
+import { useAcessoTreinamentos, usePerfilTreinamento } from "@/hooks/useTreinamentosPerfil";
 import { rotaDeMenuTreinamentos, secoesOcultas, tituloTreinamentos } from "@/lib/treinamentos-navegacao";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -202,7 +202,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const { pathname: pathnameReal } = useLocation();
   // As telas de ação (confirmar presença, vídeo aula, avaliação) ficam sob "Meus treinamentos" no menu.
   const pathname = rotaDeMenuTreinamentos(pathnameReal);
-  const usuarioTreinamentos = me.data?.isAdmin ? me.data.id : undefined;
+  const acessoTreinamentos = useAcessoTreinamentos(me.data?.id).data === true;
+  const usuarioTreinamentos = acessoTreinamentos ? me.data?.id : undefined;
   const perfilTreinamento = usePerfilTreinamento(usuarioTreinamentos).data;
   const pendenciasTreinamento = usePendenciasTreinamento(usuarioTreinamentos);
   const roles = me.data?.roles ?? [];
@@ -212,7 +213,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   if (!me.data?.can("acessos.relatorios")) ocultar.push("/relatorios-acessos");
   if (!humor.data) ocultar.push("/relatorios-humor");
   ocultar.push(...secoesOcultas(perfilTreinamento));
-  if (!me.data?.isAdmin) ocultar.push("/treinamentos/meus", "/treinamentos/gerenciar", "/treinamentos/gestao", "/treinamentos/como-funciona");
+  if (!acessoTreinamentos) ocultar.push("/treinamentos/meus", "/treinamentos/gerenciar", "/treinamentos/gestao", "/treinamentos/como-funciona");
   const modules = visibleModules(roles, ocultar);
   const entries = principalNav(roles, ocultar);
   const relatorios = entries.find(entry => entry.type === "group" && entry.id === "relatorios");

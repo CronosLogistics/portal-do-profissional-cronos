@@ -5,7 +5,7 @@ import { escopoDepartamento } from "./departamentos.server";
 import { catalogoTreinamentos, diretorioProfissionais, emailEfetivo, perfilDaPersona } from "./treinamentos-fonte";
 import { montarPerfilTreinamento } from "./treinamentos.rules";
 import type { PerfilTreinamento } from "./treinamentos-types";
-import { exigirAdminTreinamentos } from "./treinamentos-acesso.server";
+import { exigirAcessoTreinamentos } from "./treinamentos-acesso.server";
 
 export type ContextoServidor = { supabase: SupabaseClient<Database>; userId: string };
 
@@ -25,7 +25,7 @@ export type ContextoTreinamentos = {
  * Sempre calculado no servidor: o navegador nunca informa e-mail nem perfil.
  */
 export async function carregarContextoTreinamentos(context: ContextoServidor): Promise<ContextoTreinamentos> {
-  await exigirAdminTreinamentos(context.supabase);
+  await exigirAcessoTreinamentos(context.supabase);
   const { data: perfilDb, error } = await context.supabase.from("profiles").select("email,full_name,is_active").eq("id", context.userId).maybeSingle();
   if (error || perfilDb?.is_active !== true || !perfilDb.email) throw new Error("Profissional não disponível.");
 
