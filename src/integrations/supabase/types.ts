@@ -1909,6 +1909,7 @@ export type Database = {
           ultimo_acesso: string
         }[]
       }
+      administra_avisos: { Args: Record<PropertyKey, never>; Returns: boolean }
       aplicar_departamentos: { Args: { _snapshot: Json }; Returns: number }
       autores_auditoria: {
         Args: Record<PropertyKey, never>
