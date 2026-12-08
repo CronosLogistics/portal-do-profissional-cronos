@@ -6,7 +6,7 @@ export const PERMISSOES = [
   { codigo: "admin.usuarios", nome: "Gerenciar usuários", descricao: "Ver a aba Usuários, adicionar e remover perfis das pessoas e sincronizar com o Microsoft 365." },
   { codigo: "admin.perfis", nome: "Gerenciar perfis", descricao: "Criar, renomear e desativar perfis e marcar as permissões de cada um." },
   { codigo: "avisos.publicar", nome: "Publicar avisos", descricao: "Criar avisos em nome dos perfis de que a pessoa faz parte." },
-  { codigo: "avisos.gerenciar", nome: "Gerenciar avisos", descricao: "Editar e arquivar avisos de qualquer perfil." },
+  { codigo: "avisos.gerenciar", nome: "Gerenciar avisos", descricao: "Não libera avisos de outras pessoas: cada um vê e edita só os próprios avisos, e apenas Administradores veem e editam os de todos." },
   { codigo: "avisos.confirmacao", nome: "Permitir avisos com confirmações de leitura", descricao: "Enviar avisos de leitura obrigatória e acompanhar quem confirmou ou não confirmou ciência." },
   { codigo: "avisos.interacao", nome: "Permitir interação em avisos", descricao: "Criar avisos com comentários, reações e GIFs. Liberada para Administradores, individualmente por pessoa (essas liberações não aparecem nesta tela) ou pela opção \"Permitir interação em avisos\" da lista Departamentos do SharePoint." },
   { codigo: "avisos.insider", nome: "Publicar o Cronos Insider", descricao: "Editar e publicar o Cronos Insider; a edição fica 3 dias no carrossel da página Início." },

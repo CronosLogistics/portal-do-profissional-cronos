@@ -180,7 +180,7 @@ function Enviados({ onEdit }: { onEdit: (a: AvisoEnviado) => void }) {
   });
   if (enviados.isLoading) return <p className="py-10 text-center text-muted-foreground">Carregando...</p>;
   if (enviados.isError) return <p role="alert" className="text-destructive">{enviados.error.message}</p>;
-  if (!enviados.data?.length) return <p className="mt-4 rounded-lg border py-10 text-center text-muted-foreground">Nenhum aviso enviado pelos seus perfis.</p>;
+  if (!enviados.data?.length) return <p className="mt-4 rounded-lg border py-10 text-center text-muted-foreground">Você ainda não enviou nenhum aviso.</p>;
   return (
     <section className="mt-4 grid gap-2">
       {enviados.data.map((a) => {

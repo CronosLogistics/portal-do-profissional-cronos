@@ -44,3 +44,4 @@
 - Presence rows from before the portal count as validated when already scored and never request the in-portal evaluation; only rows validated by GP in the portal do. Why: old trainings were evaluated in Forms and must not flood professionals with pending evaluations.
 
 - Document revisions resolve code and description from the RQ-00-01 Controle list through `DocumentoLookupId` (plain text, tags stripped); a failed Controle read falls back to the revision title without blocking priorities. Why: the review list carries only lookup IDs and the description is complementary.
+- Sent-notice scope lives in the database (`gere_aviso`/`administra_avisos` and the `avisos` UPDATE/DELETE policies): authors manage only their own notices, active system administrators manage all; `avisos.gerenciar` and shared sender profiles never widen it. Why: leaders publish but must not edit others' notices.
