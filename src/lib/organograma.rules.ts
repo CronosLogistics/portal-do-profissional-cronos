@@ -23,13 +23,13 @@ export const ESTRUTURA: NoOrganograma[] = [
       grupo("Pricing Aéreo", [dep("Pricing Importação Aérea", "Importação Aérea"), dep("Pricing Exportação Aérea", "Exportação Aérea"), dep("Pricing Internacional")]),
     ]),
     dep("TLD"),
-    dep("Comercial Nordeste"),
   ] },
   { id: "Diretoria CEO", titulo: "Diretoria CEO", tipo: "exec", diretor: /BERNARDES/, filhos: [
     grupo("Comercial SC e ES", [dep("Comercial SC"), dep("Comercial ES")]),
     grupo("Comercial RS e Caxias do Sul", [dep("Comercial RS"), dep("Adm. Caxias do Sul")]),
     dep("Comercial PR"),
     dep("Comercial SP"),
+    dep("Comercial Nordeste"),
     dep("Marketing"),
   ] },
 ];

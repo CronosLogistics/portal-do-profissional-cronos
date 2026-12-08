@@ -48,7 +48,7 @@ describe("reporte conjunto no organograma visual", () => {
     const coo = ESTRUTURA_VISUAL.executivos.find((n) => n.id === "Diretoria COO");
     expect(coo?.filhos?.find((n) => n.id === "Administrativo")?.tipo).toBe("dep");
     expect(ramosIndividuais).not.toContain("Administrativo e Gestão de Pessoas");
-    expect(coo?.filhos?.map((n) => n.id)).toEqual(expect.arrayContaining(["Financeiro", "Controladoria", "Operação", "Pricing", "TLD", "Comercial Nordeste"]));
+    expect(coo?.filhos?.map((n) => n.id)).toEqual(expect.arrayContaining(["Financeiro", "Controladoria", "Operação", "Pricing", "TLD"]));
     expect(ESTRUTURA_VISUAL.executivos.find((n) => n.id === "Diretoria CEO")).toEqual(ESTRUTURA.find((n) => n.id === "Diretoria CEO"));
     const todos = ids([...ESTRUTURA_VISUAL.compartilhados, ...ESTRUTURA_VISUAL.executivos]);
     expect(todos.length).toBe(new Set(todos).size);
@@ -83,9 +83,18 @@ describe("estrutura oficial do organograma", () => {
     const ceo = ESTRUTURA.find((e) => e.id === "Diretoria CEO");
     expect(ceo?.filhos?.find((f) => f.id === "Comercial RS e Caxias do Sul")?.filhos?.map((f) => f.id)).toContain("Adm. Caxias do Sul");
   });
-  it("TLD e Comercial Nordeste respondem ao COO", () => {
+  it("TLD mantém seu reporte ao COO", () => {
     const coo = ESTRUTURA.find((e) => e.id === "Diretoria COO")?.filhos?.map((f) => f.id);
-    expect(coo).toEqual(expect.arrayContaining(["TLD", "Comercial Nordeste", "Qualidade", "Operação", "Pricing"]));
+    expect(coo).toEqual(expect.arrayContaining(["TLD", "Qualidade", "Operação", "Pricing"]));
+  });
+  it("Comercial Nordeste responde ao CEO Matheus, não ao COO Fábio, na estrutura e na apresentação", () => {
+    for (const estrutura of [ESTRUTURA, ESTRUTURA_VISUAL.executivos]) {
+      const ceo = estrutura.find((e) => e.id === "Diretoria CEO");
+      const coo = estrutura.find((e) => e.id === "Diretoria COO");
+      expect(ceo?.diretor?.test("MATHEUS BERNARDES")).toBe(true);
+      expect(ceo?.filhos?.filter((f) => f.id === "Comercial Nordeste")).toHaveLength(1);
+      expect(coo?.filhos?.map((f) => f.id)).not.toContain("Comercial Nordeste");
+    }
   });
   it("Operação Multimodal fica no grupo Operação e diretores na Diretoria", () => {
     expect(areaDoDepartamento(" OPERAÇÃO MULTIMODAL ", "GERENTE")).toBe("Operação");
