@@ -6,8 +6,8 @@ import { caminhosImagensInsider, conteudoInsiderSchema, mesSchema } from "./insi
 export const prepararEdicaoInsider = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ mes: mesSchema }).parse(v))
   .handler(async ({ data, context }) => {
-    const perm = await context.supabase.rpc("tem_permissao", { _permissao: "avisos.insider" });
-    if (perm.error || !perm.data) throw new Error("Você não tem permissão para preparar o Insider.");
+    const perm = await context.supabase.rpc("pode_gerir_insider");
+    if (perm.error || perm.data !== true) throw new Error("Somente administradores e Gestão de Pessoas preparam o Insider.");
     const { prepararInsider } = await import("./insider.server");
     return prepararInsider(data.mes, "manual");
   });

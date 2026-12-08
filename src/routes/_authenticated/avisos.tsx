@@ -15,6 +15,7 @@ import { AvisoForm } from "@/components/avisos/AvisoForm";
 import { AvisoEtiqueta } from "@/components/avisos/AvisoEtiqueta";
 import { AvisoAcompanhamento } from "@/components/avisos/AvisoAcompanhamento";
 import { InsiderEditor } from "@/components/avisos/InsiderEditor";
+import { gestaoInsiderKey, podeGerirInsider } from "@/lib/insider-client";
 import { arquivarAviso, avisosEnviados, avisosKey, cancelarAviso, contarImportantes, destinoNotificacao, listarAvisos, marcarTodosLidos, POR_PAGINA, type AvisoEnviado } from "@/lib/avisos-client";
 import { filtrarAvisosPorBusca, formatarDataBrasilia, rotuloRemetente, statusAviso, type StatusAviso } from "@/lib/avisos-rules";
 
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/_authenticated/avisos")({
 function AvisosPage() {
   const me = useCurrentUser();
   const podePublicar = Boolean(me.data?.can("avisos.publicar") || me.data?.can("avisos.gerenciar") || me.data?.can("avisos.confirmacao"));
+  const gestaoInsider = useQuery({ queryKey: [...gestaoInsiderKey, me.data?.id], queryFn: podeGerirInsider, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
+  const podeInsider = gestaoInsider.data === true;
   const [form, setForm] = useState<{ open: boolean; aviso?: AvisoEnviado | null }>({ open: false });
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
@@ -46,16 +49,16 @@ function AvisosPage() {
         </div>
         {(me.data?.can("avisos.publicar") || me.data?.can("avisos.confirmacao")) && <Button onClick={() => setForm({ open: true, aviso: null })}><Plus />Novo aviso</Button>}
       </header>
-      {podePublicar || me.data?.can("avisos.insider") ? (
+      {podePublicar || podeInsider ? (
         <Tabs defaultValue="recebidos">
           <TabsList>
             <TabsTrigger value="recebidos">Recebidos</TabsTrigger>
             {podePublicar && <TabsTrigger value="enviados">Enviados</TabsTrigger>}
-            {me.data?.can("avisos.insider") && <TabsTrigger value="insider">Cronos Insider</TabsTrigger>}
+            {podeInsider && <TabsTrigger value="insider">Cronos Insider</TabsTrigger>}
           </TabsList>
           <TabsContent value="recebidos"><Recebidos /></TabsContent>
           <TabsContent value="enviados"><Enviados onEdit={(a) => setForm({ open: true, aviso: a })} /></TabsContent>
-          {me.data?.can("avisos.insider") && <TabsContent value="insider"><InsiderEditor /></TabsContent>}
+          {podeInsider && <TabsContent value="insider"><InsiderEditor /></TabsContent>}
         </Tabs>
       ) : (
         <Recebidos />

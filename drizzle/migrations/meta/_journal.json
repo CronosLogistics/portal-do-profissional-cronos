@@ -547,6 +547,13 @@
       "when": 1796750498687,
       "tag": "0077_avisos_enviados_autor_ou_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796751902441,
+      "tag": "0078_insider_gestao_admins_gp",
+      "breakpoints": true
     }
   ]
 }

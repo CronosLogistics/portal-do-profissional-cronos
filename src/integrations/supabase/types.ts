@@ -2344,6 +2344,7 @@ export type Database = {
         Returns: boolean
       }
       pode_enviar_como: { Args: { _perfil_id: string }; Returns: boolean }
+      pode_gerir_insider: { Args: Record<PropertyKey, never>; Returns: boolean }
       pode_gerir_mural: { Args: Record<PropertyKey, never>; Returns: boolean }
       pode_interagir_compilado: {
         Args: { _aviso_id: string }

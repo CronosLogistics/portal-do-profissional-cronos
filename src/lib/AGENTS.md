@@ -45,3 +45,4 @@
 
 - Document revisions resolve code and description from the RQ-00-01 Controle list through `DocumentoLookupId` (plain text, tags stripped); a failed Controle read falls back to the revision title without blocking priorities. Why: the review list carries only lookup IDs and the description is complementary.
 - Sent-notice scope lives in the database (`gere_aviso`/`administra_avisos` and the `avisos` UPDATE/DELETE policies): authors manage only their own notices, active system administrators manage all; `avisos.gerenciar` and shared sender profiles never widen it. Why: leaders publish but must not edit others' notices.
+- Insider editing (prepare, drafts, save, correct published, publish, images) is gated by DB `pode_gerir_insider()` (active system admins or Gestão de Pessoas department), mirrored in the UI via `podeGerirInsider`; `avisos.insider` alone never grants it. Why: department-synced permissions must not open the editor to other sectors.

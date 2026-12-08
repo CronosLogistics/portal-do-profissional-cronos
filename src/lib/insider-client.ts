@@ -4,9 +4,15 @@ import { caminhosImagensInsider, conteudoInsiderSchema, type ConteudoInsider } f
 
 export type EdicaoInsider = { id: string; mes_ano: string; titulo: string; conteudo: ConteudoInsider; aviso_id: string | null; revisao: number; criado_em: string; atualizado_em: string; origem: string };
 export const insiderKey = ["insider-edicoes"] as const;
+export const gestaoInsiderKey = ["insider-gestao"] as const;
+/** Montagem do Insider (preparar, editar, corrigir e publicar): administradores e Gestão de Pessoas, decidido no banco. */
+export async function podeGerirInsider(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("pode_gerir_insider");
+  if (error) throw new Error("Não foi possível consultar o acesso ao Cronos Insider.");
+  return data === true;
+}
 export async function listarEdicoesInsider(): Promise<EdicaoInsider[]> {
-  const { data: perm, error: erro } = await supabase.rpc("tem_permissao", { _permissao: "avisos.insider" });
-  if (erro || !perm) throw new Error("Você não tem permissão para editar o Insider.");
+  if (!await podeGerirInsider()) throw new Error("Somente administradores e Gestão de Pessoas editam o Insider.");
   const { data, error } = await supabase.from("insider_edicoes").select("*").order("mes_ano", { ascending: false }).limit(36);
   if (error) throw new Error(error.message);
   return (data ?? []).map(e => ({ ...e, conteudo: conteudoInsiderSchema.parse(e.conteudo) }));

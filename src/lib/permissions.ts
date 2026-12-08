@@ -9,7 +9,7 @@ export const PERMISSOES = [
   { codigo: "avisos.gerenciar", nome: "Gerenciar avisos", descricao: "Não libera avisos de outras pessoas: cada um vê e edita só os próprios avisos, e apenas Administradores veem e editam os de todos." },
   { codigo: "avisos.confirmacao", nome: "Permitir avisos com confirmações de leitura", descricao: "Enviar avisos de leitura obrigatória e acompanhar quem confirmou ou não confirmou ciência." },
   { codigo: "avisos.interacao", nome: "Permitir interação em avisos", descricao: "Criar avisos com comentários, reações e GIFs. Liberada para Administradores, individualmente por pessoa (essas liberações não aparecem nesta tela) ou pela opção \"Permitir interação em avisos\" da lista Departamentos do SharePoint." },
-  { codigo: "avisos.insider", nome: "Publicar o Cronos Insider", descricao: "Editar e publicar o Cronos Insider; a edição fica 3 dias no carrossel da página Início." },
+  { codigo: "avisos.insider", nome: "Publicar o Cronos Insider", descricao: "Sozinha não libera a montagem do Cronos Insider: criar, editar e publicar é só para administradores e Gestão de Pessoas." },
   { codigo: "conteudo.editar", nome: "Editar conteúdos", descricao: "Cadastrar benefícios, parceiros, recompensas e textos do portal." },
   { codigo: "documentos.gerenciar", nome: "Gerenciar documentos", descricao: "Incluir, editar e remover links na página Documentos." },
   { codigo: "formularios.gerenciar", nome: "Gerenciar formulários", descricao: "Gerenciar links, criar questionários internos e consultar resultados respeitando o anonimato." },
