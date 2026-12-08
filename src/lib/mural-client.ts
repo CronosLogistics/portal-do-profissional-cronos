@@ -32,6 +32,14 @@ export function postAgendado(p: Pick<PostMural, "data_post" | "publicar_em">, ho
   return p.data_post > hoje || Boolean(p.publicar_em && new Date(p.publicar_em) > agora);
 }
 
+export const gestaoMuralKey = ["mural-gestao"] as const;
+/** Gestão do mural (novo post, agendados, edição e moderação): administradores e Gestão de Pessoas, decidido no banco. */
+export async function podeGerirMural(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("pode_gerir_mural");
+  if (error) throw new Error("Não foi possível consultar o acesso à gestão do mural.");
+  return data === true;
+}
+
 export async function listarMural(): Promise<PostMural[]> {
   const { data, error } = await supabase.rpc("listar_mural_com_reacoes");
   if (error) throw error;

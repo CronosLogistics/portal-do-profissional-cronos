@@ -533,6 +533,13 @@
       "when": 1796414414079,
       "tag": "0075_treinamentos_turmas_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796730774805,
+      "tag": "0076_mural_gestao_admins_gp",
+      "breakpoints": true
     }
   ]
 }

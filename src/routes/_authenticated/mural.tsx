@@ -23,7 +23,7 @@ import { GifAnexo } from "@/components/avisos/AvisoLeitura";
 import { gifPermitido } from "@/lib/giphy";
 import { useCurrentUser } from "@/hooks/useAuth";
 import {
-  apagarComentario, comentar, editarComentario, EMOJIS_MURAL, excluirPost, listarMural, muralKey, postAgendado, reagirPost, salvarPost, urlImagem,
+  apagarComentario, comentar, editarComentario, EMOJIS_MURAL, excluirPost, gestaoMuralKey, listarMural, muralKey, podeGerirMural, postAgendado, reagirPost, salvarPost, urlImagem,
   marcarMuralLido, buscarPostAntigo, LABEL_TIPO_MURAL, type PostVigente, type ComentarioMural, type EmojiMural, type PostMural, type TipoMural,
 } from "@/lib/mural-client";
 
@@ -101,7 +101,8 @@ function ListaPosts({
 function MuralPage() {
   const { post: foco } = Route.useSearch();
   const me = useCurrentUser();
-  const podeEditar = Boolean(me.data?.can("conteudo.editar"));
+  const gestao = useQuery({ queryKey: [...gestaoMuralKey, me.data?.id], queryFn: podeGerirMural, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
+  const podeEditar = gestao.data === true;
   const posts = useQuery({ queryKey: muralKey, queryFn: listarMural });
   const [form, setForm] = useState<{ open: boolean; post?: PostMural | null }>({ open: false });
   const lista = posts.data ?? [];
