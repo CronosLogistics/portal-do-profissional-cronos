@@ -55,7 +55,7 @@ export const minhasPendencias = createServerFn({ method: "GET" })
         analiseSM: analises(emails, d.itensSM, sms, "sm"),
         planoAcaoSM: planos(emails, d.itensPlanoSM, sms, LINK_PLANO_ACAO_SM),
         nps: unirPendencias(emails, email => npsDoUsuario(d.itensNPS, email, d.usuarios)),
-        revisoes: unirPendencias(emails, email => revisoesDoUsuario(d.itensRevisoes, email, d.usuarios, agora)),
+        revisoes: unirPendencias(emails, email => revisoesDoUsuario(d.itensRevisoes, email, d.usuarios, agora, d.documentos)),
       };
       const proprias = montar([proprio]);
       const equipe = montar(outros);

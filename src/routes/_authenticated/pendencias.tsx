@@ -219,11 +219,10 @@ function Secao({ valor, titulo, total, ultimo, children }: { valor: string; titu
 function ListaRevisoes({ itens }: { itens: PendenciaRevisao[] }) {
   const { itens: ordenados, ordenacao, alternar } = useOrdenacaoTabela(itens, {
     documento: (p) => p.documento,
+    descricao: (p) => p.descricao,
     revisao: (p) => p.revisao,
     statusAnalise: (p) => p.statusAnalise,
     diasAtrasoAnalise: (p) => p.diasAtrasoAnalise,
-    statusRevisao: (p) => p.statusRevisao,
-    diasAtrasoDocumento: (p) => p.diasAtrasoDocumento,
     responsavel: (p) => p.responsavel,
   });
   if (!itens.length) return <p className="py-4 text-center text-sm text-muted-foreground">Nenhuma revisão de documento pendente para você.</p>;
@@ -232,12 +231,11 @@ function ListaRevisoes({ itens }: { itens: PendenciaRevisao[] }) {
       <table className="w-full text-sm">
         <thead className="text-left text-xs uppercase text-muted-foreground">
           <tr>
-            <ThOrdenavel coluna="documento" ordenacao={ordenacao} onOrdenar={alternar}>Documento</ThOrdenavel>
+            <ThOrdenavel coluna="documento" ordenacao={ordenacao} onOrdenar={alternar}>Código do documento</ThOrdenavel>
+            <ThOrdenavel coluna="descricao" ordenacao={ordenacao} onOrdenar={alternar}>Descrição</ThOrdenavel>
             <ThOrdenavel coluna="revisao" ordenacao={ordenacao} onOrdenar={alternar}>Nº da revisão</ThOrdenavel>
             <ThOrdenavel coluna="statusAnalise" ordenacao={ordenacao} onOrdenar={alternar}>Status da análise</ThOrdenavel>
             <ThOrdenavel coluna="diasAtrasoAnalise" ordenacao={ordenacao} onOrdenar={alternar}>Dias em atraso</ThOrdenavel>
-            <ThOrdenavel coluna="statusRevisao" ordenacao={ordenacao} onOrdenar={alternar}>Status da revisão</ThOrdenavel>
-            <ThOrdenavel coluna="diasAtrasoDocumento" ordenacao={ordenacao} onOrdenar={alternar}>Dias em atraso do documento</ThOrdenavel>
             <ThOrdenavel coluna="responsavel" ordenacao={ordenacao} onOrdenar={alternar}>Responsável</ThOrdenavel>
             <th className="py-2" />
           </tr>
@@ -245,11 +243,10 @@ function ListaRevisoes({ itens }: { itens: PendenciaRevisao[] }) {
         <tbody>{ordenados.map((p) => (
           <tr key={p.id} className="border-t">
             <td className="py-2 pr-4 font-semibold text-foreground">{p.documento}</td>
+            <td className="py-2 pr-4">{p.descricao}</td>
             <td className="py-2 pr-4">{p.revisao}</td>
             <td className="py-2 pr-4"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.statusAnalise === "Vencido" ? "bg-destructive/10 text-destructive" : p.statusAnalise === "A vencer" ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`}>{p.statusAnalise}</span></td>
             <td className="py-2 pr-4">{p.diasAtrasoAnalise}</td>
-            <td className="py-2 pr-4">{p.statusRevisao}</td>
-            <td className="py-2 pr-4">{p.diasAtrasoDocumento}</td>
             <td className="py-2 pr-4">{p.responsavel}</td>
             <td className="py-2 text-right"><a href={p.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Link para o item <ExternalLink className="h-3.5 w-3.5" /></a></td>
           </tr>

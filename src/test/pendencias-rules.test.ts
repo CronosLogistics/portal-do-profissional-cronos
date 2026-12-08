@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pendenciasDoUsuario, statusPorTempo, revisoesDoUsuario } from "@/lib/pendencias.rules";
+import { pendenciasDoUsuario, statusPorTempo, revisoesDoUsuario, textoSimples } from "@/lib/pendencias.rules";
 
 const usuarios = new Map([["1", { email: "ana@cronos.com", nome: "Ana" }], ["2", { email: "bia@cronos.com", nome: "Bia" }]]);
 const agora = new Date("2026-10-30T12:00:00Z");
@@ -14,6 +14,14 @@ describe("Revisão de documentos", () => {
     expect(r[0]?.documento).toBe("MR-02-01");
     expect(r[0]?.link).toBe("https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/Reviso%20de%20Documentos/EditForm.aspx?ID=6");
     expect(revisoesDoUsuario([revisao("6")], "", usuarios, data)).toEqual([]);
+  });
+  it("traz código e descrição do documento pelo Controle RQ-00-01", () => {
+    const docs = new Map([["1046", { codigo: "EXTERNO", descricao: "Remote Area List" }]]);
+    const [r] = revisoesDoUsuario([revisao("170", { Title: "EXTERNO", DocumentoLookupId: "1046" })], "ana@cronos.com", usuarios, data, docs);
+    expect(r?.documento).toBe("EXTERNO");
+    expect(r?.descricao).toBe("Remote Area List");
+    expect(revisoesDoUsuario([revisao("6")], "ana@cronos.com", usuarios, data, docs)[0]?.descricao).toBe("-");
+    expect(textoSimples("SELO SOCIAL<br>( 4; 8 )")).toBe("SELO SOCIAL ( 4; 8 )");
   });
   it("remove finalizadas e análises concluídas sem revisão pendente", () => {
     expect(revisoesDoUsuario([

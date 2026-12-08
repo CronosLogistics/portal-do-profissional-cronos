@@ -126,6 +126,7 @@ export type PendenciaNPS = { id: string; cliente: string; processo: string; nota
 export type PendenciaRevisao = {
   id: string;
   documento: string;
+  descricao: string;
   revisao: string;
   statusAnalise: string;
   statusRevisao: string;
@@ -135,8 +136,13 @@ export type PendenciaRevisao = {
   link: string;
 };
 
-/** Revisões abertas do responsável; mesmos limites das fórmulas do SharePoint. */
-export function revisoesDoUsuario(itens: ItemAnaliseNC[], email: string, usuarios: Map<string, { email: string; nome: string }>, agora: Date): PendenciaRevisao[] {
+export type DocumentoControlado = { codigo: string; descricao: string };
+
+/** Texto do SharePoint sem marcações (a descrição pode vir com <br>). */
+export const textoSimples = (v: unknown) => String(v ?? "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
+
+/** Revisões abertas do responsável; mesmos limites das fórmulas do SharePoint. Código e descrição vêm do Controle (RQ-00-01). */
+export function revisoesDoUsuario(itens: ItemAnaliseNC[], email: string, usuarios: Map<string, { email: string; nome: string }>, agora: Date, documentos: Map<string, DocumentoControlado> = new Map()): PendenciaRevisao[] {
   const alvo = email.trim().toLowerCase();
   if (!alvo) return [];
   return itens.flatMap((i): PendenciaRevisao[] => {
@@ -155,9 +161,11 @@ export function revisoesDoUsuario(itens: ItemAnaliseNC[], email: string, usuario
     const statusAnalise = respondida ? statusSalvo : Number.isFinite(decorrido) ? (decorrido < 1 ? "A vencer" : decorrido <= 2 ? "No prazo" : "Vencido") : statusSalvo || "-";
     const hoje = new Date(agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) + "T00:00:00-03:00").getTime();
     const dias = (inicio: number, limite: number) => Number.isFinite(inicio) ? Math.max(0, Math.trunc((hoje - inicio) / 86_400_000 - limite)) : 0;
+    const doc = documentos.get(String(f["DocumentoLookupId"] ?? ""));
     return [{
       id: i.id,
-      documento: String(f["Title"] ?? "-"),
+      documento: doc?.codigo || String(f["Title"] ?? "-"),
+      descricao: doc?.descricao || "-",
       revisao: String(f["NdaRevis_x00e3_o"] ?? "-"),
       statusAnalise,
       statusRevisao: statusRevisao || "-",
