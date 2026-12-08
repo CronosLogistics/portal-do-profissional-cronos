@@ -160,6 +160,10 @@ export function areasVisuaisOrganograma(pessoa: { nome: string; area: Area; nive
     ["Administrativo e Gestão de Pessoas", "Administrativo", "Gestão de Pessoas"].includes(pessoa.area) &&
     pessoa.nivel === "Coordenação" && /^GABRIELLE\b.*\bROSSATO\b/.test(norm(pessoa.nome))
   ) return ["Administrativo", "Gestão de Pessoas"];
+  if (
+    ["Comercial SC", "Comercial ES"].includes(pessoa.area) &&
+    ["Gerência", "Coordenação"].includes(pessoa.nivel) && /^CAMILA\b.*\bTOPANOTTI\b/.test(norm(pessoa.nome))
+  ) return [pessoa.area, "Comercial Nordeste"];
   return [pessoa.area === "Administrativo e Gestão de Pessoas" ? "Administrativo" : pessoa.area];
 }
 

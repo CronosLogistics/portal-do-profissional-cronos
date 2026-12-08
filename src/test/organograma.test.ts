@@ -147,6 +147,18 @@ describe("estrutura oficial do organograma", () => {
     const lideres = areasVisuaisOrganograma(gabrielle).map((areaVisual) => ({ ...gabrielle, area: areaVisual }));
     expect(liderImediato({ area, nivel: "Supervisão" }, lideres)).toBe("gabrielle");
   });
+  it("repete Camila como coordenadora em Comercial Nordeste sem tirá-la do próprio setor", () => {
+    const camila = { id: "camila", nome: "Camila Topanotti - Cronos Logistics", area: "Comercial SC", nivel: "Coordenação" as const };
+    expect(areasVisuaisOrganograma(camila)).toEqual(["Comercial SC", "Comercial Nordeste"]);
+    expect(grupoGestaoOrganograma(camila)).toBe("Comercial SC e ES");
+    const lideres = areasVisuaisOrganograma(camila).map((areaVisual) => ({ ...camila, area: areaVisual }));
+    expect(liderImediato({ area: "Comercial Nordeste", nivel: "Analista/consultor" }, lideres)).toBe("camila");
+  });
+  it("não projeta em Comercial Nordeste quem não é a coordenadora", () => {
+    expect(areasVisuaisOrganograma({ nome: "Camila Souza", area: "Comercial SC", nivel: "Coordenação" })).toEqual(["Comercial SC"]);
+    expect(areasVisuaisOrganograma({ nome: "Camila Topanotti", area: "Marketing", nivel: "Coordenação" })).toEqual(["Marketing"]);
+    expect(areasVisuaisOrganograma({ nome: "Camila Topanotti", area: "Comercial SC", nivel: "Analista/consultor" })).toEqual(["Comercial SC"]);
+  });
   it("integrantes comuns de uma área agrupada não passam a gestores", () => {
     expect(grupoGestaoOrganograma({ nome: "Analista Operacional", area: "Operação", nivel: "Analista/consultor" })).toBeNull();
   });
