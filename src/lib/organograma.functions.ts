@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { AREAS, PREFIXO_SEM_CONTA, areaFinal, lideresPorDepartamento, nivelDoCargo, nomeProprio, ultimaAtualizacaoOrganograma, type Area, type Nivel } from "./organograma.rules";
+import { AREAS, PREFIXO_SEM_CONTA, areaFinal, hojeBrasilia, jaAdmitido, lideresPorDepartamento, nivelDoCargo, nomeProprio, ultimaAtualizacaoOrganograma, type Area, type Nivel } from "./organograma.rules";
 import { normalizarEmail } from "./departamentos.rules";
 
 export type PessoaOrganograma = { id: string; nome: string; cargo: string | null; departamento: string | null; area: Area; nivel: Nivel; oculto: boolean; lideres: string[]; semConta: boolean };
@@ -18,13 +18,15 @@ export const carregarOrganograma = createServerFn({ method: "GET" })
     ]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: perfis } = await supabaseAdmin.from("profiles").select("id,full_name,email").eq("is_active", true).limit(2000);
-    let cad = new Map<string, { cargo: string | null; departamento: string | null }>();
-    let semEmail: { id: string; nome: string; cargo: string | null; departamento: string | null }[] = [];
+    let cad = new Map<string, { cargo: string | null; departamento: string | null; admissao: string | null }>();
+    let semEmail: { id: string; nome: string; cargo: string | null; departamento: string | null; admissao: string | null }[] = [];
     let erro: string | null = null;
     try {
       const { cadastrosAtivos, ativosSemEmailCorporativo } = await import("./perfil.server");
-      cad = await cadastrosAtivos();
-      semEmail = await ativosSemEmailCorporativo();
+      // Cadastrados com antecedência só aparecem a partir do dia da admissão (Brasília).
+      const hoje = hojeBrasilia();
+      cad = new Map([...(await cadastrosAtivos())].filter(([, c]) => jaAdmitido(c.admissao, hoje)));
+      semEmail = (await ativosSemEmailCorporativo()).filter((s) => jaAdmitido(s.admissao, hoje));
     } catch (e) {
       console.error("Organograma SharePoint", e);
       erro = "Não foi possível ler os cargos do SharePoint agora.";
