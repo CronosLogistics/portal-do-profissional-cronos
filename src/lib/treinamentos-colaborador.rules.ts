@@ -83,15 +83,71 @@ function localDaTurma(turma: TurmaPresenca): string {
   }
 }
 
-/** Primeiro link https da mensagem da vídeo aula; qualquer outro esquema é ignorado. */
-export function extrairLinkVideo(mensagem: string | undefined): string | null {
-  const achado = mensagem?.match(/https:\/\/[^\s<>"']+/i)?.[0];
-  if (!achado) return null;
+/** Origem corporativa para atalhos relativos do SharePoint (`/:v:/…`, `/sites/…`). */
+export const ORIGEM_SHAREPOINT_TREINAMENTOS = "https://cronoslogisticscombr.sharepoint.com";
+
+/** Decodifica entidades numéricas e `&amp;` que o e-mail/SharePoint deixa no HTML da mensagem. */
+function decodificarEntidadesHtmlLeves(texto: string): string {
+  return texto
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/&amp;/gi, "&");
+}
+
+function ehCaminhoSharePoint(caminho: string): boolean {
+  return /^\/(?::[a-z]:\/|sites\/|teams\/|personal\/)/i.test(caminho);
+}
+
+/**
+ * Aceita https absoluto ou caminho relativo típico do SharePoint e devolve URL https absoluta.
+ * Outros esquemas (http, javascript, etc.) são rejeitados.
+ */
+export function normalizarLinkSharePoint(url: string): string | null {
+  const limpo = decodificarEntidadesHtmlLeves(url.trim());
+  if (!limpo) return null;
   try {
-    return new URL(achado).protocol === "https:" ? achado : null;
+    if (/^https:\/\//i.test(limpo)) {
+      const parsed = new URL(limpo);
+      return parsed.protocol === "https:" ? parsed.href : null;
+    }
+    if (ehCaminhoSharePoint(limpo)) {
+      return new URL(limpo, ORIGEM_SHAREPOINT_TREINAMENTOS).href;
+    }
   } catch {
     return null;
   }
+  return null;
+}
+
+/**
+ * Primeiro link utilizável da mensagem da vídeo aula: https absoluto ou atalho relativo do SharePoint
+ * (`/:v:/…`, inclusive com `&#58;`), lido de `href` ou do texto.
+ */
+export function extrairLinkVideo(mensagem: string | undefined): string | null {
+  if (!mensagem) return null;
+  const texto = decodificarEntidadesHtmlLeves(mensagem);
+  const candidatos: string[] = [];
+  for (const m of texto.matchAll(/\bhref\s*=\s*["']([^"']+)["']/gi)) {
+    if (m[1]) candidatos.push(m[1]);
+  }
+  const https = texto.match(/https:\/\/[^\s<>"']+/i)?.[0];
+  if (https) candidatos.push(https);
+  const relativo = texto.match(/\/:[a-z]:\/[^\s<>"']+/i)?.[0];
+  if (relativo) candidatos.push(relativo);
+  for (const candidato of candidatos) {
+    const normalizado = normalizarLinkSharePoint(candidato);
+    if (normalizado) return normalizado;
+  }
+  return null;
+}
+
+/** Reescreve hrefs relativos do SharePoint na mensagem antes da sanitização/exibição. */
+export function prepararMensagemVideo(mensagem: string): string {
+  const texto = decodificarEntidadesHtmlLeves(mensagem);
+  return texto.replace(/\bhref\s*=\s*(["'])([^"']+)\1/gi, (trecho, aspas: string, href: string) => {
+    const normalizado = normalizarLinkSharePoint(href);
+    return normalizado ? `href=${aspas}${normalizado}${aspas}` : trecho;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -388,7 +444,7 @@ export function montarDetalhePresenca(dados: DadosTreinamentos, email: string, t
     prazoRotulo: video ? rotuloAte(turma.prazoConfirmacaoUtc) : rotuloPrazo(turma.prazoConfirmacaoUtc, agoraUtc),
     encerradoEm: `${dataCurta(turma.prazoConfirmacaoUtc)}, ${horaBrasilia(turma.prazoConfirmacaoUtc)}`,
     respondidoQuando: presenca.dataRespostaUtc ? quando(presenca.dataRespostaUtc, agoraUtc) : null,
-    mensagem: video ? agendamento.mensagemVideoAula ?? null : null,
+    mensagem: video && agendamento.mensagemVideoAula ? prepararMensagemVideo(agendamento.mensagemVideoAula) : null,
     linkVideo: video ? extrairLinkVideo(agendamento.mensagemVideoAula) : null,
   };
 }

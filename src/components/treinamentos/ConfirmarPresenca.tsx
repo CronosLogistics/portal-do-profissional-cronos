@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, Play } from "lucide-react";
 
-import { Aviso, External } from "@/components/treinamentos/comuns";
+import { Aviso, External, TextoRico } from "@/components/treinamentos/comuns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/useAuth";
@@ -124,7 +124,12 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
               <span className="text-sm">O link do vídeo está na mensagem do responsável.</span>
             )}
           </div>
-          {detalhe.mensagem ? <p className="rounded-md bg-muted px-4 py-3 text-sm"><strong>Mensagem do responsável:</strong> {detalhe.mensagem}</p> : null}
+          {detalhe.mensagem ? (
+            <div className="rounded-md bg-muted px-4 py-3 text-sm text-foreground">
+              <strong>Mensagem do responsável:</strong>
+              <TextoRico html={detalhe.mensagem} className="mt-2 text-foreground" />
+            </div>
+          ) : null}
           <p className="text-[13px] text-muted-foreground">O vídeo não abre? Confira se você está logado com a conta da Cronos ou fale com o responsável.</p>
         </section>
       ) : (

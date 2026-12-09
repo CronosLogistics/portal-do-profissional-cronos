@@ -5,8 +5,8 @@ import {
 } from "@/lib/mocks/treinamentos-mock";
 import { blocoData, dataCompleta, faixaHorario, horaBrasilia, rotuloAte, rotuloDuracao, rotuloPrazo } from "@/lib/treinamentos-formato";
 import {
-  FILTRO_TODOS, FILTRO_VIDEO_AULA, aplicarRespostaPresenca, estadoConfirmacao, extrairLinkVideo, filtrarCatalogo,
-  montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, opcoesCatalogo, quando,
+  FILTRO_TODOS, FILTRO_VIDEO_AULA, ORIGEM_SHAREPOINT_TREINAMENTOS, aplicarRespostaPresenca, estadoConfirmacao, extrairLinkVideo, filtrarCatalogo,
+  montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, normalizarLinkSharePoint, opcoesCatalogo, prepararMensagemVideo, quando,
   type DadosTreinamentos,
 } from "@/lib/treinamentos-colaborador.rules";
 import { ehTreinamentoDeCatalogo } from "@/lib/treinamentos.rules";
@@ -270,11 +270,22 @@ describe("T2/T3 · Confirmar presença e vídeo aula", () => {
     expect(aplicarRespostaPresenca(DADOS, FABIO, "tur-002", "Sim", AGORA)).toEqual({ erro: "Treinamento não encontrado para você." });
   });
 
-  it("extrairLinkVideo aceita só https", () => {
+  it("extrairLinkVideo aceita só https e atalhos relativos do SharePoint", () => {
     expect(extrairLinkVideo("Veja https://exemplo.com/v/1 e confirme")).toBe("https://exemplo.com/v/1");
     expect(extrairLinkVideo("Veja http://exemplo.com/v/1")).toBeNull();
     expect(extrairLinkVideo("javascript:alert(1)")).toBeNull();
     expect(extrairLinkVideo(undefined)).toBeNull();
+    expect(extrairLinkVideo('<a href="/&#58;v&#58;/s/CronosLogistics-Principal/IQAy6yjpnTDPSqedDPoAX3vnNAel-qMImo5YKlIwPvCbW6SI?e=DhOTh6">Treinamento_OEA_2026_Rev02.mp4</a>'))
+      .toBe(`${ORIGEM_SHAREPOINT_TREINAMENTOS}/:v:/s/CronosLogistics-Principal/IQAy6yjpnTDPSqedDPoAX3vnNAel-qMImo5YKlIwPvCbW6SI?e=DhOTh6`);
+    expect(extrairLinkVideo("Assista em /:v:/s/treinamentos/demo?e=1")).toBe(`${ORIGEM_SHAREPOINT_TREINAMENTOS}/:v:/s/treinamentos/demo?e=1`);
+  });
+
+  it("normalizarLinkSharePoint e prepararMensagemVideo prefixam caminhos relativos do SharePoint", () => {
+    expect(normalizarLinkSharePoint("/:v:/s/demo")).toBe(`${ORIGEM_SHAREPOINT_TREINAMENTOS}/:v:/s/demo`);
+    expect(normalizarLinkSharePoint("https://cronoslogisticscombr.sharepoint.com/:v:/s/demo")).toBe("https://cronoslogisticscombr.sharepoint.com/:v:/s/demo");
+    expect(normalizarLinkSharePoint("/portal/interno")).toBeNull();
+    expect(prepararMensagemVideo('<p>Assista <a href="/&#58;v&#58;/s/demo">aqui</a></p>'))
+      .toBe(`<p>Assista <a href="${ORIGEM_SHAREPOINT_TREINAMENTOS}/:v:/s/demo">aqui</a></p>`);
   });
 });
 
