@@ -3,8 +3,11 @@ import {
   BarChart3,
   Boxes,
   ChartNoAxesCombined,
+  CalendarCheck,
+  ClipboardList,
   Cloud,
   ExternalLink,
+  GraduationCap,
   Info,
   LockKeyhole,
   Monitor,
@@ -20,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/acessos-e-sistemas")({
   head: () => ({
     meta: [
       { title: "Acessos e Sistemas | Portal do Profissional Cronos" },
-      { name: "description", content: "Guia rápido de acesso ao Skyline, Sólides, BI Explorer, Portal Office, Logcomex, Reembolso, QBr e Cronos Insights." },
+      { name: "description", content: "Guia rápido dos sistemas Cronos e formulários de cadastro de treinamentos, agendamentos, diplomas e certificados." },
       { property: "og:title", content: "Acessos e Sistemas | Portal do Profissional Cronos" },
       { property: "og:description", content: "Links dos sistemas e plataformas utilizados na Cronos Logistics." },
       { property: "og:type", content: "website" },
@@ -39,6 +42,9 @@ const icones: Record<SistemaCronos["id"], LucideIcon> = {
   logcomex: Boxes,
   "cronos-insights": ChartNoAxesCombined,
   qbr: BarChart3,
+  "cadastro-treinamento": ClipboardList,
+  "agendamento-treinamento": CalendarCheck,
+  "diplomas-certificados": GraduationCap,
 };
 
 const grupos = [
@@ -53,6 +59,12 @@ const grupos = [
     titulo: "Sistemas com Acesso Específico",
     descricao: "O acesso depende das permissões concedidas em cada plataforma.",
     icone: LockKeyhole,
+  },
+  {
+    id: "treinamentos",
+    titulo: "Treinamentos e Desenvolvimento",
+    descricao: "Formulários oficiais do SharePoint para treinamentos, agendamentos e envio de certificados.",
+    icone: GraduationCap,
   },
 ] as const;
 
@@ -100,7 +112,7 @@ function AcessosSistemasPage() {
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descricao}</p>
               </div>
             </div>
-            <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+            <div className={`grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 ${id === "treinamentos" ? "lg:grid-cols-3" : "2xl:grid-cols-4"}`}>
               {SISTEMAS_CRONOS.filter((sistema) => sistema.grupo === id).map((sistema) => (
                 <CartaoSistema key={sistema.id} sistema={sistema} />
               ))}

@@ -30,6 +30,7 @@
 - [x] Adicionar balão na página inicial, relato opcional e destaque de anonimato.
 - [x] Agrupar relatórios preservando acesso existente; 17 testes aprovados, balão/seleção/relato/pular/reabrir e relatórios conferidos com sessão real no computador/celular sem erros ou transbordamento. Envio/persistência e projeções populadas validados em banco isolado; não foram gravadas respostas fictícias no portal real.
 ## Acessos e Sistemas
+- [x] Adicionar seção Treinamentos e Desenvolvimento com os três formulários oficiais, sem alterar a liberação do módulo interno; 15 testes aprovados, cartões e destinos em nova aba conferidos na tela autenticada no computador/celular e após recarga. Envio dos formulários externos não exercitado.
 - [x] Adicionar Reembolso e Cronos Insights, renomear o atalho anterior para Visualização QBr; 12 testes aprovados e oito destinos conferidos na tela autenticada, preservados após recarga sem transbordamento ou erros. Logins externos não exercitados.
 - [x] Adicionar submenu em Documentos Cronos e guia com os seis links, visível a todos os profissionais, com identificação do Logcomex para Comercial e login Sólides sem sessão compartilhada.
 - [x] Validar 11 testes, sessão real, submenu e recarga, seis links em novas abas e telas de 991px, 1364px e 390px sem transbordamento; logins dos sistemas externos não exercitados.

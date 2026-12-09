@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SISTEMAS_CRONOS } from "@/lib/acessos-sistemas";
+import { LINKS } from "@/components/treinamentos/content";
 import { principalNav, visibleModules, type PortalRole } from "@/lib/portal-modules";
 
 describe("Acessos e Sistemas", () => {
@@ -26,5 +27,15 @@ describe("Acessos e Sistemas", () => {
 
   it("usa o login Sólides sem compartilhar uma sessão", () => {
     expect(SISTEMAS_CRONOS.find((sistema) => sistema.id === "solides")?.url).toBe("https://app.tangerino.com.br/Tangerino/pages/LoginPage");
+  });
+
+  it.each([
+    ["cadastro-treinamento", LINKS.cadastroTreinamento],
+    ["agendamento-treinamento", LINKS.agendamentoDireto],
+    ["diplomas-certificados", LINKS.diplomasCertificados],
+  ])("reutiliza o formulário oficial de %s sem depender do módulo interno", (id, url) => {
+    const sistema = SISTEMAS_CRONOS.find((item) => item.id === id);
+    expect(sistema?.url).toBe(url);
+    expect(sistema?.grupo).toBe("treinamentos");
   });
 });
