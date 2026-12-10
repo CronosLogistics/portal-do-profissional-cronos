@@ -28,6 +28,7 @@ import { InsiderPublicado } from "./InsiderJornal";
 import { GifPicker } from "@/components/portal/GifPicker";
 import { gifPermitido } from "@/lib/giphy";
 import { AvisoEtiqueta } from "./AvisoEtiqueta";
+import { AvisoAnexos } from "./AvisoAnexos";
 
 export type AvisoExibido = {
   id?: string;
@@ -41,6 +42,8 @@ export type AvisoExibido = {
   exige_confirmacao?: boolean;
   importante?: boolean;
   confirmado_em?: string | null;
+  /** Aviso cujos anexos aparecem no rodapé quando não há `id` (visualização de arquivados). */
+  anexos_aviso_id?: string;
 };
 
 /** Mensagem já limpa pelo banco (só negrito, itálico, listas e links). */
@@ -82,6 +85,7 @@ export function AvisoCorpo({ aviso }: { aviso: AvisoExibido }) {
         </DialogDescription>
       </DialogHeader>
       {aviso.tipo === "compilado" && aviso.id ? <CompiladoHtml avisoId={aviso.id} fallback={aviso.mensagem} /> : aviso.tipo === "insider" && aviso.id ? <InsiderPublicado avisoId={aviso.id} fallback={<AvisoHtml html={aviso.mensagem} />} /> : <AvisoHtml html={aviso.mensagem} />}
+      {(!aviso.tipo || aviso.tipo === "comum") && (aviso.id ?? aviso.anexos_aviso_id) && <AvisoAnexos avisoId={(aviso.id ?? aviso.anexos_aviso_id)!} />}
       {(aviso.tipo === "compilado" || aviso.tipo === "insider") && aviso.id ? <CompiladoInteracoes avisoId={aviso.id} /> : aviso.id && (!aviso.tipo || aviso.tipo === "comum") ? <CompiladoInteracoes avisoId={aviso.id} opcional /> : null}
     </>
   );
