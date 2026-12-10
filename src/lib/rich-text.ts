@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { anexoAvisoPermitido } from "@/lib/aviso-anexo";
 import { gifPermitido } from "@/lib/giphy";
 import { imagemAvisoPermitida } from "@/lib/aviso-imagens";
 
@@ -10,6 +11,7 @@ export function limparTextoFormatado(html: string) {
     allowedSchemesByTag: { img: ["https"] },
     allowProtocolRelative: false,
     // Images: Giphy GIFs or portal-served notice images, mirroring limpar_html_aviso in the database.
+    // Relative portal PDF links keep no scheme, so sanitize-html retains them alongside http(s)/mailto.
     exclusiveFilter: (frame) => frame.tag === "img" && !gifPermitido(frame.attribs["src"]) && !imagemAvisoPermitida(frame.attribs["src"]),
   });
 }
@@ -20,6 +22,7 @@ export function textoParaEditor(texto: string) {
 }
 
 export function linkPermitido(url: string) {
+  if (anexoAvisoPermitido(url)) return true;
   try { return ["https:", "http:", "mailto:"].includes(new URL(url.trim()).protocol); } catch { return false; }
 }
 

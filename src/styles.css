@@ -339,6 +339,7 @@
 .aviso-html ul { list-style: disc; padding-left: 1.4em; }
 .aviso-html ol { list-style: decimal; padding-left: 1.4em; }
 .aviso-html a { color: var(--accent); text-decoration: underline; }
+.aviso-html a[href^="/api/public/aviso-anexo/"] { display: inline-flex; align-items: center; gap: .35em; font-weight: 600; }
 .aviso-html p + p { margin-top: .6em; }
 .aviso-html img { display: block; max-width: min(100%, 360px); height: auto; border-radius: .5rem; margin: .5em 0; }
 .aviso-html img[src^="/api/public/aviso-imagem/"] { max-width: 100%; border-radius: 0; }

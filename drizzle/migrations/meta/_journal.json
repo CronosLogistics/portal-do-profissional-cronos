@@ -554,6 +554,13 @@
       "when": 1796751902441,
       "tag": "0078_insider_gestao_admins_gp",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0080_avisos_anexo_pdf",
+      "breakpoints": true
     }
   ]
 }
