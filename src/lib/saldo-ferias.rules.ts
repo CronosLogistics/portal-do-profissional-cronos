@@ -16,6 +16,8 @@ export type PeriodoFerias = {
   dataDireito: string | null;
   limiteGozo: string | null;
   regime: string;
+  /** Coluna "Dias Acumulados" do Controle de Saldos; null quando a lista ainda não calculou (sem "Data Referência"). */
+  diasAcumulados: number | null;
   /** Pode solicitar: status "Agendar Férias" com saldo maior que zero. */
   podeSolicitar: boolean;
 };
@@ -68,6 +70,7 @@ export function periodosDoProfissional(itens: ItemSaldo[], idsProfissional: stri
         dataDireito: dataCivil(f["DatadeDireito"]),
         limiteGozo: dataCivil(f["LimitedoGozo"]),
         regime: texto(f["Regime"]),
+        diasAcumulados: texto(f["DataReferencia"]) && texto(f["DiasAcumulados"]) ? numero(f["DiasAcumulados"]) : null,
         podeSolicitar: status.toLocaleLowerCase("pt-BR") === "agendar férias" && diasRestantes > 0,
       };
     })
@@ -148,9 +151,12 @@ export function mesesAquisitivos(inicio: string | null, hoje: string): number {
   return Math.min(12, Math.max(0, completos + (fracao >= 15 ? 1 : 0)));
 }
 
-/** Dias já acumulados de um período em aquisição (2,5 por mês, até o total concedido), descontado o que já foi gozado ou programado. */
-export function saldoEmAquisicao(p: Pick<PeriodoFerias, "periodo" | "diasConcedidos" | "diasGozados">, hoje: string): number {
-  const acumulado = Math.min(p.diasConcedidos, mesesAquisitivos(p.periodo, hoje) * DIAS_POR_MES_AQUISITIVO);
+/**
+ * Dias de um período em aquisição: a coluna "Dias Acumulados" do Controle de Saldos (sem ela, 2,5 por mês calculados aqui),
+ * limitada ao total concedido e descontado o que já foi gozado ou programado.
+ */
+export function saldoEmAquisicao(p: Pick<PeriodoFerias, "periodo" | "diasConcedidos" | "diasGozados"> & { diasAcumulados?: number | null }, hoje: string): number {
+  const acumulado = Math.min(p.diasConcedidos, p.diasAcumulados ?? mesesAquisitivos(p.periodo, hoje) * DIAS_POR_MES_AQUISITIVO);
   return Math.max(0, acumulado - p.diasGozados);
 }
 

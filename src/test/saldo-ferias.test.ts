@@ -120,6 +120,21 @@ describe("saldo de férias que o gestor acompanha", () => {
     expect(saldoEmAquisicao({ periodo: "2026-06-10", diasConcedidos: 30, diasGozados: 10 }, "2026-12-21")).toBe(5);
     expect(saldoEmAquisicao({ periodo: "2026-11-03", diasConcedidos: 30, diasGozados: 15 }, "2026-12-21")).toBe(0);
   });
+  it("usa a coluna Dias Acumulados do Controle de Saldos no período em aquisição e só calcula quando ela não foi preenchida", async () => {
+    const { resumoSaldo } = await import("@/lib/saldo-ferias.rules");
+    const aberta = (id: string, extra: Record<string, unknown>) => ({
+      id, fields: { NomeLookupId: "7", Status: "Agendar Férias", Dias_x0020_Restantes: "25", Ano_x0020_Direito: "2.027", Dias_x0020_Concedidos: "30", DiasGozados: 5, Per_x00ed_odo: "2026-03-24T03:00:00Z", DatadeDireito: "2027-03-23T03:00:00Z", Regime: "CLT", ...extra },
+    });
+    // Lista informa 22,5 acumulados e 5 gozados: 17,5 em aquisição.
+    const comColuna = resumoSaldo(periodosDoProfissional([aberta("1", { DataReferencia: "2026-12-10T03:00:00Z", DiasAcumulados: "22,5" })], ["7"]), "2026-12-10", true);
+    expect(comColuna.emAquisicao).toBe(17.5);
+    expect(comColuna.periodos[0]?.diasRestantes).toBe(17.5);
+    // Sem Data Referência a lista devolve 0: vale o cálculo de 2,5 por mês (9 meses = 22,5; menos 5 gozados).
+    const semColuna = resumoSaldo(periodosDoProfissional([aberta("2", { DiasAcumulados: "0,0" })], ["7"]), "2026-12-10", true);
+    expect(semColuna.emAquisicao).toBe(17.5);
+    const zerada = resumoSaldo(periodosDoProfissional([aberta("3", { DataReferencia: "2026-12-10T03:00:00Z", DiasAcumulados: "0,0" })], ["7"]), "2026-12-10", true);
+    expect(zerada.emAquisicao).toBe(0);
+  });
   it("lista só as férias futuras já programadas do profissional, sem dias vendidos", async () => {
     const { feriasProgramadas } = await import("@/lib/saldo-ferias.rules");
     const ag = (id: string, nome: string, inicio: string, dias: number, vendida = false) => ({ id, fields: { NomeLookupId: nome, Inicio: `${inicio}T03:00:00Z`, Dias: dias, Vendida: vendida } });
