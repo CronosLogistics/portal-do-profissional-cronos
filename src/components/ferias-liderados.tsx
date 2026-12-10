@@ -9,7 +9,7 @@ export function FeriasDosLiderados({ dados }: { dados: FeriasLiderados }) {
     <h2 id="ferias-liderados" className="mb-2 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Saldo de férias da equipe</h2>
     <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
       Dias que cada liderado ainda tem para tirar, conforme o Controle de Saldos da Gestão de Pessoas. O que já está programado não entra no saldo.
-      “Disponíveis agora” são dias de períodos já concluídos; “Em aquisição” são os dias acumulados no período que ainda não completou 12 meses (2,5 dias por mês, até 30).
+      “Disponíveis agora” são dias de períodos já concluídos; “Em aquisição” são os dias acumulados no período que ainda não completou 12 meses, conforme a coluna Dias Acumulados do Controle de Saldos (até 30).
     </p>
     <div className="overflow-x-auto rounded-lg border border-border bg-card"><Table>
       <TableHeader><TableRow>

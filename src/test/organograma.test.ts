@@ -191,3 +191,22 @@ describe("estrutura oficial do organograma", () => {
     expect(nomeProprio(" ROSENY DA FONSECA  SILVA RAMOS ")).toBe("Roseny da Fonseca Silva Ramos");
   });
 });
+
+import { hojeBrasilia, jaAdmitido } from "@/lib/organograma.rules";
+describe("admissão futura no organograma", () => {
+  it("oculta quem ainda não foi admitido e mostra a partir do dia da admissão", () => {
+    expect(jaAdmitido("2027-01-04", "2026-12-09")).toBe(false);
+    expect(jaAdmitido("2027-01-04", "2027-01-03")).toBe(false);
+    expect(jaAdmitido("2027-01-04", "2027-01-04")).toBe(true);
+    expect(jaAdmitido("2027-01-04", "2027-01-05")).toBe(true);
+  });
+  it("mantém cadastros antigos sem data de admissão", () => {
+    expect(jaAdmitido(null, "2026-12-09")).toBe(true);
+    expect(jaAdmitido(undefined, "2026-12-09")).toBe(true);
+    expect(jaAdmitido("", "2026-12-09")).toBe(true);
+  });
+  it("usa o dia civil de Brasília, não o UTC", () => {
+    expect(hojeBrasilia(new Date("2027-01-04T02:30:00Z"))).toBe("2027-01-03");
+    expect(hojeBrasilia(new Date("2027-01-04T03:00:00Z"))).toBe("2027-01-04");
+  });
+});

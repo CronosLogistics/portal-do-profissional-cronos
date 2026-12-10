@@ -178,6 +178,15 @@ export function nomeProprio(nome: string): string {
 }
 
 /** Prefixo dos cartões vindos só do SharePoint (sem conta Microsoft); nunca coincide com um ID de usuário. */
+/** Dia civil de hoje em Brasília (AAAA-MM-DD). */
+export const hojeBrasilia = (agora: Date = new Date()): string => agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+
+/** Só entra no organograma quem já foi admitido: admissão (AAAA-MM-DD) até hoje, ou sem data registrada (cadastros antigos). */
+export function jaAdmitido(admissao: string | null | undefined, hoje: string): boolean {
+  if (!admissao || !/^\d{4}-\d{2}-\d{2}$/.test(admissao)) return true;
+  return admissao <= hoje;
+}
+
 export const PREFIXO_SEM_CONTA = "sp-";
 
 /**

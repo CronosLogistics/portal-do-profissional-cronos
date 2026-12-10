@@ -1,3 +1,5 @@
+import { LINKS } from "@/components/treinamentos/content";
+
 /** Catálogo de atalhos; a autorização pertence a cada sistema de destino. */
 export const SISTEMAS_CRONOS = [
   {
@@ -56,6 +58,27 @@ export const SISTEMAS_CRONOS = [
     descricao: "Análise e gestão de cotações logísticas.",
     url: "https://cronos-pricing-flow.lovable.app/",
     grupo: "especificos",
+  },
+  {
+    id: "cadastro-treinamento",
+    nome: "Cadastrar Treinamento",
+    descricao: "Cadastre um novo treinamento para análise da Gestão de Pessoas.",
+    url: LINKS.cadastroTreinamento,
+    grupo: "treinamentos",
+  },
+  {
+    id: "agendamento-treinamento",
+    nome: "Agendamento de Treinamento",
+    descricao: "Solicite o agendamento de turmas para um treinamento já cadastrado.",
+    url: LINKS.agendamentoDireto,
+    grupo: "treinamentos",
+  },
+  {
+    id: "diplomas-certificados",
+    nome: "Cadastro de Diplomas e Certificados",
+    descricao: "Envie diplomas e certificados para validação da Gestão de Pessoas.",
+    url: LINKS.diplomasCertificados,
+    grupo: "treinamentos",
   },
 ] as const;
 

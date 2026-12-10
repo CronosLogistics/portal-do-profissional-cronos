@@ -49,27 +49,27 @@ async function carregar(force = false) {
 const ativo = (f: Campos) => ["ATIVO", "EFETIVADO/ATIVO"].includes(f.field_1?.trim().toUpperCase() ?? "");
 
 /** Cargo e departamento de todos os ativos, por e-mail corporativo (ignora e-mails duplicados). */
-export async function cadastrosAtivos(force = false): Promise<Map<string, { cargo: string | null; departamento: string | null }>> {
+export async function cadastrosAtivos(force = false): Promise<Map<string, { cargo: string | null; departamento: string | null; admissao: string | null }>> {
   const c = await carregar(force);
-  const out = new Map<string, { cargo: string | null; departamento: string | null }>();
+  const out = new Map<string, { cargo: string | null; departamento: string | null; admissao: string | null }>();
   const dup = new Set<string>();
   for (const r of c.rows) {
     if (!ativo(r.fields)) continue;
     const e = c.usuarios.get(String(r.fields.E_x002d_MAILCORPORATIVOLookupId));
     if (!e) continue;
     if (out.has(e)) dup.add(e);
-    out.set(e, { cargo: r.fields.Cargo0?.trim() || r.fields.CARGO?.trim() || null, departamento: r.fields.DEPARTAMENTOATUAL?.trim() || null });
+    out.set(e, { cargo: r.fields.Cargo0?.trim() || r.fields.CARGO?.trim() || null, departamento: r.fields.DEPARTAMENTOATUAL?.trim() || null, admissao: dataCivil(r.fields.field_4) });
   }
   dup.forEach((e) => out.delete(e));
   return out;
 }
 
 /** Ativos da lista sem e-mail corporativo (sem conta Microsoft): entram no organograma apenas com nome, cargo e departamento. */
-export async function ativosSemEmailCorporativo(): Promise<{ id: string; nome: string; cargo: string | null; departamento: string | null }[]> {
+export async function ativosSemEmailCorporativo(): Promise<{ id: string; nome: string; cargo: string | null; departamento: string | null; admissao: string | null }[]> {
   const c = await carregar();
   return c.rows
     .filter((r) => ativo(r.fields) && !r.fields.E_x002d_MAILCORPORATIVOLookupId && r.fields.Title?.trim())
-    .map((r) => ({ id: String(r.id), nome: r.fields.Title!.trim(), cargo: r.fields.Cargo0?.trim() || r.fields.CARGO?.trim() || null, departamento: r.fields.DEPARTAMENTOATUAL?.trim() || null }));
+    .map((r) => ({ id: String(r.id), nome: r.fields.Title!.trim(), cargo: r.fields.Cargo0?.trim() || r.fields.CARGO?.trim() || null, departamento: r.fields.DEPARTAMENTOATUAL?.trim() || null, admissao: dataCivil(r.fields.field_4) }));
 }
 
 export async function cadastroDoEmail(email: string): Promise<DadosCadastro | null> {

@@ -390,7 +390,7 @@ export function finalizarTurma(
 
 export type ResultadoLembrete = { turma: TurmaPresenca; aviso: AvisoTreinamento } | { erro: string };
 
-/** A GP lembra o responsável de uma lista atrasada; no máximo um lembrete por turma a cada 24 horas. */
+/** GP e administradores lembram o responsável de uma lista atrasada; no máximo um lembrete por turma a cada 24 horas. */
 export function lembrarResponsavel(
   dados: DadosTreinamentos,
   perfil: PerfilTreinamento,
@@ -400,7 +400,7 @@ export function lembrarResponsavel(
   agoraUtc: string,
   novoId: (prefixo: string) => string,
 ): ResultadoLembrete {
-  if (!podeFinalizarTreinamento(perfil)) return { erro: "Só a Gestão de Pessoas lembra responsáveis." };
+  if (!perfil.gestaoPessoas && !perfil.admin) return { erro: "Só administradores e Gestão de Pessoas lembram responsáveis." };
   const contexto = contextoDaTurma(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
   if (!turmaAtrasada(dados, diretorio, contexto, agoraUtc)) return { erro: "Esta lista não está atrasada." };

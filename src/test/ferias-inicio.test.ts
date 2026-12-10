@@ -104,7 +104,7 @@ describe("Período aquisitivo não concluído", () => {
 describe("Validação do pedido", () => {
   const p: PeriodoFerias = {
     id: "1", status: "Agendar Férias", situacao: "Dentro do prazo", anoDireito: "2026", diasConcedidos: 30, diasGozados: 0,
-    diasRestantes: 30, periodo: "2025-04-03", dataDireito: "2026-04-02", limiteGozo: null, regime: "CLT", podeSolicitar: true,
+    diasRestantes: 30, periodo: "2025-04-03", dataDireito: "2026-04-02", limiteGozo: null, regime: "CLT", diasAcumulados: null, podeSolicitar: true,
   };
   const ctx = { hoje: "2026-12-01", escritorio: "ITAJAÍ", aplicaRegras: true, carencia: { bloqueado: false, admissao: null, liberaEm: null } };
 

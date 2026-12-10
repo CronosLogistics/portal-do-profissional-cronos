@@ -4,7 +4,7 @@ import type { ItemSaldo } from "./saldo-ferias.rules";
 const SITE = "cronoslogisticscombr.sharepoint.com,dc6d3de3-d3ee-4d0d-b0ba-b86afc2f715c,6caaae7c-2a4d-4322-82a8-354fe45cfde2";
 const LISTA = "6ed52a0e-b226-468e-aa2a-a08751050db7";
 const BASE = "https://connector-gateway.lovable.dev/azure_graph";
-const CAMPOS = "NomeLookupId,Status,Situa_x00e7__x00e3_o,Ano_x0020_Direito,Dias_x0020_Concedidos,DiasGozados,Dias_x0020_Restantes,Per_x00ed_odo,DatadeDireito,LimitedoGozo,Regime";
+const CAMPOS = "NomeLookupId,Status,Situa_x00e7__x00e3_o,Ano_x0020_Direito,Dias_x0020_Concedidos,DiasGozados,Dias_x0020_Restantes,Per_x00ed_odo,DatadeDireito,LimitedoGozo,Regime,DataReferencia,DiasAcumulados";
 let cache: { expira: number; itens: ItemSaldo[] } | null = null;
 
 export async function itensSaldoFerias(): Promise<ItemSaldo[]> {

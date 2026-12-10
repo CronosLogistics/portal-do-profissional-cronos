@@ -73,7 +73,6 @@ import { Route as AuthenticatedTreinamentosMeusCatalogoRouteImport } from './rou
 import { Route as AuthenticatedTreinamentosMeusHistoricoRouteImport } from './routes/_authenticated/treinamentos.meus.historico'
 import { Route as AuthenticatedTreinamentosPresencaTurmaIdRouteImport } from './routes/_authenticated/treinamentos.presenca.$turmaId'
 import { Route as AuthenticatedTreinamentosVideoTurmaIdRouteImport } from './routes/_authenticated/treinamentos.video.$turmaId'
-import { Route as ApiPublicAvisoAnexoArquivoRouteImport } from './routes/api/public/aviso-anexo.$arquivo'
 import { Route as ApiPublicAvisoImagemArquivoRouteImport } from './routes/api/public/aviso-imagem.$arquivo'
 import { Route as ApiPublicJobsEntraSyncRouteImport } from './routes/api/public/jobs/entra-sync'
 import { Route as ApiPublicJobsInsiderRouteImport } from './routes/api/public/jobs/insider'
@@ -448,12 +447,6 @@ const AuthenticatedTreinamentosVideoTurmaIdRoute =
     path: '/video/$turmaId',
     getParentRoute: () => AuthenticatedTreinamentosRoute,
   } as any)
-const ApiPublicAvisoAnexoArquivoRoute =
-  ApiPublicAvisoAnexoArquivoRouteImport.update({
-    id: '/api/public/aviso-anexo/$arquivo',
-    path: '/api/public/aviso-anexo/$arquivo',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicAvisoImagemArquivoRoute =
   ApiPublicAvisoImagemArquivoRouteImport.update({
     id: '/api/public/aviso-imagem/$arquivo',
@@ -555,7 +548,6 @@ export interface FileRoutesByFullPath {
   '/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
   '/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
   '/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
-  '/api/public/aviso-anexo/$arquivo': typeof ApiPublicAvisoAnexoArquivoRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
@@ -623,7 +615,6 @@ export interface FileRoutesByTo {
   '/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
   '/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
   '/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
-  '/api/public/aviso-anexo/$arquivo': typeof ApiPublicAvisoAnexoArquivoRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
@@ -698,7 +689,6 @@ export interface FileRoutesById {
   '/_authenticated/treinamentos/meus/historico': typeof AuthenticatedTreinamentosMeusHistoricoRoute
   '/_authenticated/treinamentos/presenca/$turmaId': typeof AuthenticatedTreinamentosPresencaTurmaIdRoute
   '/_authenticated/treinamentos/video/$turmaId': typeof AuthenticatedTreinamentosVideoTurmaIdRoute
-  '/api/public/aviso-anexo/$arquivo': typeof ApiPublicAvisoAnexoArquivoRoute
   '/api/public/aviso-imagem/$arquivo': typeof ApiPublicAvisoImagemArquivoRoute
   '/api/public/jobs/entra-sync': typeof ApiPublicJobsEntraSyncRoute
   '/api/public/jobs/insider': typeof ApiPublicJobsInsiderRoute
@@ -773,7 +763,6 @@ export interface FileRouteTypes {
     | '/treinamentos/meus/historico'
     | '/treinamentos/presenca/$turmaId'
     | '/treinamentos/video/$turmaId'
-    | '/api/public/aviso-anexo/$arquivo'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
@@ -841,7 +830,6 @@ export interface FileRouteTypes {
     | '/treinamentos/meus/historico'
     | '/treinamentos/presenca/$turmaId'
     | '/treinamentos/video/$turmaId'
-    | '/api/public/aviso-anexo/$arquivo'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
@@ -915,7 +903,6 @@ export interface FileRouteTypes {
     | '/_authenticated/treinamentos/meus/historico'
     | '/_authenticated/treinamentos/presenca/$turmaId'
     | '/_authenticated/treinamentos/video/$turmaId'
-    | '/api/public/aviso-anexo/$arquivo'
     | '/api/public/aviso-imagem/$arquivo'
     | '/api/public/jobs/entra-sync'
     | '/api/public/jobs/insider'
@@ -937,7 +924,6 @@ export interface RootRouteChildren {
   ApiPublicAvisoFeriasRoute: typeof ApiPublicAvisoFeriasRoute
   ApiPublicCompiladoElogiosRoute: typeof ApiPublicCompiladoElogiosRoute
   ApiPublicPartnerLogoRoute: typeof ApiPublicPartnerLogoRoute
-  ApiPublicAvisoAnexoArquivoRoute: typeof ApiPublicAvisoAnexoArquivoRoute
   ApiPublicAvisoImagemArquivoRoute: typeof ApiPublicAvisoImagemArquivoRoute
   ApiPublicJobsEntraSyncRoute: typeof ApiPublicJobsEntraSyncRoute
   ApiPublicJobsInsiderRoute: typeof ApiPublicJobsInsiderRoute
@@ -1393,13 +1379,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTreinamentosVideoTurmaIdRouteImport
       parentRoute: typeof AuthenticatedTreinamentosRoute
     }
-    '/api/public/aviso-anexo/$arquivo': {
-      id: '/api/public/aviso-anexo/$arquivo'
-      path: '/api/public/aviso-anexo/$arquivo'
-      fullPath: '/api/public/aviso-anexo/$arquivo'
-      preLoaderRoute: typeof ApiPublicAvisoAnexoArquivoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/aviso-imagem/$arquivo': {
       id: '/api/public/aviso-imagem/$arquivo'
       path: '/api/public/aviso-imagem/$arquivo'
@@ -1670,7 +1649,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAvisoFeriasRoute: ApiPublicAvisoFeriasRoute,
   ApiPublicCompiladoElogiosRoute: ApiPublicCompiladoElogiosRoute,
   ApiPublicPartnerLogoRoute: ApiPublicPartnerLogoRoute,
-  ApiPublicAvisoAnexoArquivoRoute: ApiPublicAvisoAnexoArquivoRoute,
   ApiPublicAvisoImagemArquivoRoute: ApiPublicAvisoImagemArquivoRoute,
   ApiPublicJobsEntraSyncRoute: ApiPublicJobsEntraSyncRoute,
   ApiPublicJobsInsiderRoute: ApiPublicJobsInsiderRoute,

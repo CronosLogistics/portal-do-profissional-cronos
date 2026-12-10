@@ -19,10 +19,6 @@ export const feriasLiderados = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<FeriasLiderados> => {
     const { data: perfil, error } = await context.supabase.from("profiles").select("is_active").eq("id", context.userId).maybeSingle();
     if (error || perfil?.is_active !== true) throw new Error("Profissional não disponível.");
-    // Temporariamente restrita a administradores até a liberação geral: sem a permissão, a aba não aparece.
-    const { data: perms, error: permsError } = await context.supabase.rpc("minhas_permissoes");
-    if (permsError) throw permsError;
-    if (!((perms as string[] | null) ?? []).includes("admin.usuarios")) return { temLiderados: false, liderados: [], erro: null };
     const { feriasDosLiderados } = await import("./ferias-liderados.server");
     return feriasDosLiderados(context.userId);
   });
