@@ -266,8 +266,21 @@ describe("lembrar o responsável", () => {
     expect(montarPainelGestao(dados, DIRETORIO, AGORA).atrasadas[0]!.ultimoLembrete).toBe("Lembrado em 04/12, 14h08");
   });
 
-  it("só a GP lembra e só de lista atrasada", () => {
-    expect(lembrarResponsavel(DADOS, RESPONSAVEL, DIRETORIO, AUTOR, "tur-009", AGORA, novoId)).toEqual({ erro: "Só a Gestão de Pessoas lembra responsáveis." });
+  it("administradores também lembram responsáveis e registram a autoria", () => {
+    const autor = { email: "admin@cronoslogistics.com.br", nome: "Administrador" };
+    const resultado = lembrarResponsavel(DADOS, ADMIN, DIRETORIO, autor, "tur-009", AGORA, novoId);
+    if ("erro" in resultado) throw new Error(resultado.erro);
+    expect(resultado.aviso.destinatarioEmail).toBe(PESSOAS.helena.email);
+    expect(resultado.turma.auditoria.at(-1)).toMatchObject({ autorEmail: autor.email, autorNome: autor.nome });
+    const dados = { ...DADOS, turmas: TURMAS.map((t) => t.id === resultado.turma.id ? resultado.turma : t) };
+    expect(lembrarResponsavel(dados, ADMIN, DIRETORIO, autor, "tur-009", AGORA, novoId)).toHaveProperty("erro");
+    expect(lembrarResponsavel(DADOS, ADMIN, DIRETORIO, autor, "tur-001", AGORA, novoId)).toEqual({ erro: "Esta lista não está atrasada." });
+  });
+
+  it("bloqueia quem não é administrador nem GP e listas sem atraso", () => {
+    for (const perfil of [SEM_PAPEL, RESPONSAVEL, { ...SEM_PAPEL, lider: true }]) {
+      expect(lembrarResponsavel(DADOS, perfil, DIRETORIO, AUTOR, "tur-009", AGORA, novoId)).toEqual({ erro: "Só administradores e Gestão de Pessoas lembram responsáveis." });
+    }
     expect(lembrarResponsavel(DADOS, GP, DIRETORIO, AUTOR, "tur-001", AGORA, novoId)).toEqual({ erro: "Esta lista não está atrasada." });
   });
 });
