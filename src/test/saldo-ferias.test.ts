@@ -77,12 +77,16 @@ describe("Solicitação de férias", () => {
     expect(e.mailto.startsWith("mailto:gestaodepessoas@cronoslogistics.com.br;rayane.betin@cronoslogistics.com.br?subject=")).toBe(true);
   });
 
-  it.each(([[], ["funcionario"], ["funcionario", "rh"], ["funcionario", "admin"]] as Parameters<typeof principalNav>[0][]).map((roles) => ({ roles })))("libera Solicitação de Férias em Formulários para os perfis $roles", ({ roles }) => {
-    const tem = (roles: Parameters<typeof principalNav>[0]) => {
-      const grupo = principalNav(roles).find((e) => e.type === "group" && e.id === "formularios");
-      return grupo?.type === "group" && grupo.children.some((c) => c.to === "/solicitar-ferias");
-    };
-    expect(tem(roles)).toBe(true);
+  it.each(([[], ["funcionario"], ["funcionario", "rh"], ["funcionario", "admin"]] as Parameters<typeof principalNav>[0][]).map((roles) => ({ roles })))("libera Solicitar Férias e Solicitar Ausência no menu Férias e Ausências para os perfis $roles", ({ roles }) => {
+    const grupo = principalNav(roles).find((e) => e.type === "group" && e.id === "feriasAusencias");
+    expect(grupo).toMatchObject({
+      id: "feriasAusencias",
+      label: "Férias e Ausências",
+      children: [
+        { to: "/solicitar-ferias", label: "Solicitar Férias" },
+        { to: "/solicitar-ausencia", label: "Solicitar Ausência" },
+      ],
+    });
   });
 });
 

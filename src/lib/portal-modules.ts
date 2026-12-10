@@ -5,10 +5,10 @@
  */
 export type PortalRole = "admin" | "rh" | "funcionario";
 
-export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios" | "treinamentos";
+export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios" | "treinamentos" | "feriasAusencias";
 
 export type PortalModule = {
-  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/relatorios-acessos" | "/relatorios-humor";
+  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/solicitar-ausencia" | "/relatorios-acessos" | "/relatorios-humor";
   label: string;
   /** Texto do item quando o módulo aparece como submenu. */
   menuLabel?: string;
@@ -26,12 +26,15 @@ export const PORTAL_NAV_GROUPS: Record<PortalNavGroup, { label: string }> = {
   documentos: { label: "Documentos Cronos" },
   relatorios: { label: "Relatórios" },
   treinamentos: { label: "Treinamentos" },
+  feriasAusencias: { label: "Férias e Ausências" },
 };
 
 export const PORTAL_MODULES: PortalModule[] = [
   { to: "/avisos", label: "Avisos", group: "avisos" },
   { to: "/ferias", label: "Férias Programadas", group: "avisos" },
   { to: "/pendencias", label: "Pendências" },
+  { to: "/solicitar-ferias", label: "Solicitar Férias", group: "feriasAusencias" },
+  { to: "/solicitar-ausencia", label: "Solicitar Ausência", group: "feriasAusencias" },
   { to: "/mural", label: "Conexões e Celebrações" },
   { to: "/beneficios", label: "Benefícios", group: "beneficios" },
   { to: "/parceiros", label: "Parceiros e descontos", menuLabel: "Parceiros", group: "beneficios" },
@@ -43,7 +46,6 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/treinamentos/como-funciona", label: "Como funciona", group: "treinamentos" },
   { to: "/formularios-internos", label: "Pesquisas", group: "formularios" },
   { to: "/formularios", label: "Central de Formulários Internos", group: "formularios" },
-  { to: "/solicitar-ferias", label: "Solicitação de Férias e Ausências", group: "formularios" },
   { to: "/acessos-e-sistemas", label: "Acessos e Sistemas", group: "documentos" },
   { to: "/documentos", label: "Documentos Cronos", menuLabel: "Documentos", group: "documentos" },
   { to: "/organograma", label: "DR-02-02: Organograma", group: "documentos" },

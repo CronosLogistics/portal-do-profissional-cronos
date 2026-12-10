@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AusenciaSolicitacao } from "@/components/ausencia-solicitacao";
 import { FeriasDosLiderados } from "@/components/ferias-liderados";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
@@ -24,9 +23,9 @@ export const Route = createFileRoute("/_authenticated/solicitar-ferias")({
   loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(feriasQuery), context.queryClient.ensureQueryData(lideradosQuery)]),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando seus saldos de férias…</p>,
   head: () => ({ meta: [
-    { title: "Solicitação de Férias | Portal do Profissional Cronos" },
+    { title: "Solicitar Férias | Portal do Profissional Cronos" },
     { name: "description", content: "Consulte seus períodos aquisitivos e solicite o agendamento de férias à Gestão de Pessoas." },
-    { property: "og:title", content: "Solicitação de Férias | Portal do Profissional Cronos" },
+    { property: "og:title", content: "Solicitar Férias | Portal do Profissional Cronos" },
     { property: "og:description", content: "Saldos de férias e solicitação de agendamento na Cronos Logistics." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -169,8 +168,8 @@ function SolicitarFeriasPage() {
       <div className="flex min-w-0 items-center gap-5">
         <CalendarDays className="hidden size-16 shrink-0 text-primary sm:block" strokeWidth={1.6} aria-hidden="true" />
         <div className="min-w-0 border-l-2 border-primary pl-5">
-          <h1 className="font-bold text-foreground">Férias e Ausências</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Solicitações de férias e comunicação de ausências pontuais.</p>
+          <h1 className="font-bold text-foreground">Solicitar Férias</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e solicite o agendamento de férias à Gestão de Pessoas.</p>
         </div>
       </div>
       <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching || equipe.isFetching} onClick={() => { void q.refetch(); void equipe.refetch(); }}>
@@ -178,13 +177,12 @@ function SolicitarFeriasPage() {
       </Button>
     </header>
 
-    <Tabs defaultValue="ferias">
-      <TabsList aria-label="Solicitações" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
-        <TabsTrigger value="ferias" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias</TabsTrigger>
-        <TabsTrigger value="ausencia" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Comunicação de Ausência</TabsTrigger>
-        {equipe.data.temLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Férias dos Liderados</TabsTrigger>}
+    <Tabs defaultValue="meu-saldo">
+      <TabsList aria-label="Saldos de férias" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
+        <TabsTrigger value="meu-saldo" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Meu saldo de férias</TabsTrigger>
+        {equipe.data.temLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias dos liderados</TabsTrigger>}
       </TabsList>
-      <TabsContent value="ferias">
+      <TabsContent value="meu-saldo">
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
       <div className="mb-10">
       <section aria-labelledby="abertos" className="min-w-0">
@@ -226,7 +224,6 @@ function SolicitarFeriasPage() {
       </section>
     </>}
       </TabsContent>
-      <TabsContent value="ausencia"><AusenciaSolicitacao /></TabsContent>
       {equipe.data.temLiderados && <TabsContent value="liderados"><FeriasDosLiderados dados={equipe.data} /></TabsContent>}
     </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}

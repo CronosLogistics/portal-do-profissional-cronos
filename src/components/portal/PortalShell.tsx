@@ -57,11 +57,12 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/organograma": FolderOpen,
   "/acessos-e-sistemas": MonitorUp,
   "/solicitar-ferias": CalendarDays,
+  "/solicitar-ausencia": CalendarDays,
   "/relatorios-acessos": BarChart3,
   "/relatorios-humor": MessageSquareHeart,
 };
 
-const groupIcons: Record<PortalNavGroup, LucideIcon> = { beneficios: Gift, feedbacks: MessageSquareHeart, avisos: Megaphone, formularios: ClipboardList, documentos: FolderOpen, relatorios: BarChart3, treinamentos: GraduationCap };
+const groupIcons: Record<PortalNavGroup, LucideIcon> = { beneficios: Gift, feedbacks: MessageSquareHeart, avisos: Megaphone, formularios: ClipboardList, documentos: FolderOpen, relatorios: BarChart3, treinamentos: GraduationCap, feriasAusencias: CalendarDays };
 
 type NavTarget = "/" | PortalModule["to"] | "/admin" | "/admin/usuarios";
 

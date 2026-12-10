@@ -71,10 +71,23 @@ describe("navegação do portal", () => {
       children: [
         { to: "/formularios-internos", label: "Pesquisas" },
         { to: "/formularios", label: "Central de Formulários Internos" },
-        { to: "/solicitar-ferias", label: "Solicitação de Férias e Ausências" },
       ],
     });
-    expect(nav.some((entry) => entry.type === "link" && (entry.to === "/formularios" || entry.to === "/formularios-internos" || entry.to === "/solicitar-ferias"))).toBe(false);
+    expect(nav.some((entry) => entry.type === "link" && (entry.to === "/formularios" || entry.to === "/formularios-internos"))).toBe(false);
+  });
+
+  it("agrupa Solicitar Férias e Solicitar Ausência sob o menu Férias e Ausências", () => {
+    const nav = principalNav(["funcionario"]);
+    const group = nav.find((entry) => entry.type === "group" && entry.id === "feriasAusencias");
+    expect(group).toMatchObject({
+      id: "feriasAusencias",
+      label: "Férias e Ausências",
+      children: [
+        { to: "/solicitar-ferias", label: "Solicitar Férias" },
+        { to: "/solicitar-ausencia", label: "Solicitar Ausência" },
+      ],
+    });
+    expect(nav.some((entry) => entry.type === "link" && (entry.to === "/solicitar-ferias" || entry.to === "/solicitar-ausencia"))).toBe(false);
   });
 
   it("busca menus e submenus sem acento e sem alterar a lista original", () => {
