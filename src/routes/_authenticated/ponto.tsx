@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, RefreshCw, Search } from "lucide-react";
@@ -7,11 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { currentUserQuery } from "@/hooks/useAuth";
 import { consultarBatidasLideradoPonto } from "@/lib/ponto-consulta.functions";
 import { escopoPontoQuery } from "@/lib/ponto-consulta-query";
 import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/ponto-consulta.rules";
 
 export const Route = createFileRoute("/_authenticated/ponto")({
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(currentUserQuery);
+    if (!me?.isAdmin) throw redirect({ to: "/" });
+  },
   loader: ({ context }) => context.queryClient.ensureQueryData(escopoPontoQuery),
   pendingComponent: () => (
     <p className="p-8 text-sm text-muted-foreground">Carregando consulta de ponto…</p>
