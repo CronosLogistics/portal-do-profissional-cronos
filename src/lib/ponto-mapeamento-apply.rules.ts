@@ -63,9 +63,38 @@ export function erroAmigavelPontoApply(erro: unknown): Error {
   if (m.includes("transição") || m.includes("status=")) {
     return new Error("Esta operação não é permitida para o status atual da carga.");
   }
+  if (m.includes("duplicate key") || m.includes("unique constraint") || m.includes("23505")) {
+    return new Error("Há conflito de unicidade ao gravar o mapeamento definitivo (e-mail, SharePoint ou Tangerino).");
+  }
+  if (m.includes("check constraint") || m.includes("23514") || m.includes("participa_id")) {
+    return new Error("Há inconsistência de participação/ID ao gravar o mapeamento definitivo.");
+  }
+  if (m.includes("row-level security") || m.includes("rls")) {
+    return new Error("A gravação no mapeamento definitivo foi bloqueada por segurança (RLS).");
+  }
+  if (m.includes("could not find the function") || (m.includes("function") && m.includes("does not exist"))) {
+    return new Error("A função de aplicação da carga não está disponível no banco. Publique a migration 0086.");
+  }
+  if (m.includes("statement timeout") || m.includes("57014") || m.includes("canceling statement")) {
+    return new Error("A aplicação excedeu o tempo limite do banco. Tente novamente.");
+  }
+  if (m.includes("permission denied") || m.includes("42501")) {
+    return new Error("Sem permissão no banco para concluir a aplicação da carga.");
+  }
+  if (m.includes("não foi possível concluir a aplicação")) {
+    return new Error("Não foi possível concluir a aplicação da carga.");
+  }
 
-  console.error("[ponto-apply] falha operacional");
-  return new Error("Não foi possível concluir a operação no mapeamento definitivo. Tente novamente.");
+  const code =
+    erro && typeof erro === "object" && "code" in erro
+      ? String((erro as { code: unknown }).code ?? "").trim()
+      : "";
+  console.error("[ponto-apply] falha operacional", code ? { code } : undefined);
+  return new Error(
+    code
+      ? `Não foi possível concluir a operação no mapeamento definitivo (${code}). Tente novamente.`
+      : "Não foi possível concluir a operação no mapeamento definitivo. Tente novamente.",
+  );
 }
 
 export function garantirRespostaApplySegura<T>(valor: T): T {

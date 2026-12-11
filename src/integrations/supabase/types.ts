@@ -2065,7 +2065,7 @@ export type Database = {
       administra_avisos: { Args: Record<PropertyKey, never>; Returns: boolean }
       aplicar_carga_ponto_mapeamento: {
         Args: { _carga_id: string }
-        Returns: undefined
+        Returns: Json
       }
       aplicar_departamentos: { Args: { _snapshot: Json }; Returns: number }
       autores_auditoria: {

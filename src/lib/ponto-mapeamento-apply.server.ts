@@ -83,16 +83,46 @@ export async function aplicarCargaPontoNoBanco(cargaId: string): Promise<Resulta
   }
 
   // RPC: advisory lock, integridade, snapshots, upsert atômico.
-  const { error: errRpc } = await admin.rpc("aplicar_carga_ponto_mapeamento", { _carga_id: cargaId });
-  if (errRpc) throw erroAmigavelPontoApply(errRpc);
+  const { data: rpcOut, error: errRpc } = await admin.rpc("aplicar_carga_ponto_mapeamento", {
+    _carga_id: cargaId,
+  });
+  if (errRpc) {
+    const code =
+      errRpc && typeof errRpc === "object" && "code" in errRpc
+        ? String((errRpc as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[ponto-apply] rpc falhou", code ? { code } : undefined);
+    throw erroAmigavelPontoApply(errRpc);
+  }
 
-  const { data: depois, error: errDepois } = await admin
-    .from("ponto_mapeamento_cargas")
-    .select("status, modo")
-    .eq("id", cargaId)
-    .maybeSingle();
+  const rpcObj =
+    rpcOut && typeof rpcOut === "object" && !Array.isArray(rpcOut)
+      ? (rpcOut as { status?: unknown; modo?: unknown })
+      : null;
+  if (rpcObj?.status === "aplicada") {
+    const modoRpc =
+      rpcObj.modo === "incremental" || rpcObj.modo === "substituicao_total"
+        ? (rpcObj.modo as ModoCargaPonto)
+        : modo;
+    return montarResultadoAplicacao({ cargaId, status: "aplicada", modo: modoRpc });
+  }
 
-  if (errDepois) throw erroAmigavelPontoApply(errDepois);
+  // Confirmação pós-RPC (builds antigos RETURNS void): releitura curta cobre lag de réplica.
+  let depois: { status?: string | null; modo?: string | null } | null = null;
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (tentativa > 0) {
+      await new Promise((r) => setTimeout(r, 250 * tentativa));
+    }
+    const { data, error: errDepois } = await admin
+      .from("ponto_mapeamento_cargas")
+      .select("status, modo")
+      .eq("id", cargaId)
+      .maybeSingle();
+    if (errDepois) throw erroAmigavelPontoApply(errDepois);
+    depois = data;
+    if (depois?.status === "aplicada") break;
+  }
+
   if (!depois) throw new Error(MSG_FALHA_OPERACAO);
 
   const status = statusConfirmadoOuFalhar(depois, "aplicada");

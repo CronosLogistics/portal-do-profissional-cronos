@@ -4,7 +4,10 @@ import {
   CONFIRMA_GRAVAR_STAGING,
   CONFIRMA_MARCAR_PRONTA,
   MSG_DESTINO_LOCAL_UNSUPPORTED,
+  executarAplicarCargaPonto,
+  executarCancelarCargaPonto,
   executarCargaInicialPonto,
+  executarConsultarCargaPonto,
   formatarPreviewCarga,
   modoIdsPadrao,
   parseArgsCargaInicial,
@@ -87,6 +90,24 @@ function clientFake(parcial: Partial<PontoCargaPortalClient> = {}): PontoCargaPo
     autenticarComEntra: vi.fn(async () => undefined),
     validarPlanilha: vi.fn(async () => previewOk()),
     consultarEstadoMapeamento: vi.fn(async () => ({ vazio: true, total: 0 })),
+    obterCarga: vi.fn(async () => ({
+      cargaId: "11111111-1111-4111-8111-111111111111",
+      status: "pronta" as const,
+      modo: "substituicao_total" as const,
+      arquivoNome: "mapa.xlsx",
+      criadoEm: "2026-01-01T00:00:00Z",
+      criadoPor: null,
+      totalLinhas: 146,
+      ok: 146,
+      avisos: 0,
+      erros: 0,
+      temErros: false,
+      participantes: 100,
+      naoParticipantes: 46,
+      participantesComId: 100,
+      relatorio: null,
+      linhas: [],
+    })),
     gravarStaging: vi.fn(async () => ({
       cargaId: "11111111-1111-4111-8111-111111111111",
       status: "dry_run",
@@ -102,6 +123,10 @@ function clientFake(parcial: Partial<PontoCargaPortalClient> = {}): PontoCargaPo
       cargaId: "11111111-1111-4111-8111-111111111111",
       status: "aplicada" as const,
       modo: "substituicao_total" as const,
+    })),
+    cancelar: vi.fn(async () => ({
+      cargaId: "11111111-1111-4111-8111-111111111111",
+      status: "cancelada" as const,
     })),
     ...parcial,
   };
@@ -119,6 +144,35 @@ describe("parseArgsCargaInicial", () => {
     expect(a.destino).toBe("producao");
     expect(a.arquivo).toBe("x.xlsx");
     expect(a.somenteValidar).toBe(true);
+  });
+
+  it("reconhece --cancelar-carga", () => {
+    const a = parseArgsCargaInicial([
+      "--destino",
+      "producao",
+      "--cancelar-carga",
+      "785a6939-9bf5-4307-a843-336cb3a15994",
+    ]);
+    expect(a.cancelarCarga).toBe("785a6939-9bf5-4307-a843-336cb3a15994");
+  });
+
+  it("reconhece --consultar-carga e --aplicar-carga", () => {
+    expect(
+      parseArgsCargaInicial([
+        "--destino",
+        "producao",
+        "--consultar-carga",
+        "3c28f103-32c9-48b5-9c4a-4f8280588359",
+      ]).consultarCarga,
+    ).toBe("3c28f103-32c9-48b5-9c4a-4f8280588359");
+    expect(
+      parseArgsCargaInicial([
+        "--destino",
+        "producao",
+        "--aplicar-carga",
+        "3c28f103-32c9-48b5-9c4a-4f8280588359",
+      ]).aplicarCarga,
+    ).toBe("3c28f103-32c9-48b5-9c4a-4f8280588359");
   });
 
   it("rejeita destino local (Lovable sem SERVICE_ROLE externa)", () => {
@@ -371,6 +425,74 @@ describe("executarCargaInicialPonto", () => {
   it("formatarPreview não inclui valores de ID Tangerino", () => {
     const texto = formatarPreviewCarga(previewOk());
     expect(texto).not.toMatch(/\b\d{6,}\b/);
+  });
+
+  it("cancela carga aberta sem gravar staging/aplicar", async () => {
+    const client = clientFake();
+    const io = ioFake([]);
+    const r = await executarCancelarCargaPonto({
+      destino: "producao",
+      portalUrl: PORTAL_HOSPEDADO,
+      authUrl: PORTAL_HOSPEDADO,
+      cargaId: "785a6939-9bf5-4307-a843-336cb3a15994",
+      client,
+      io,
+    });
+    expect(r.status).toBe("cancelada");
+    expect(client.cancelar).toHaveBeenCalledWith("785a6939-9bf5-4307-a843-336cb3a15994");
+    expect(client.gravarStaging).not.toHaveBeenCalled();
+    expect(client.aplicar).not.toHaveBeenCalled();
+  });
+
+  it("consulta carga e estado do mapeamento", async () => {
+    const client = clientFake({
+      consultarEstadoMapeamento: vi.fn(async () => ({ vazio: false, total: 146 })),
+      obterCarga: vi.fn(async () => ({
+        cargaId: "3c28f103-32c9-48b5-9c4a-4f8280588359",
+        status: "aplicada" as const,
+        modo: "substituicao_total" as const,
+        arquivoNome: "mapa.xlsx",
+        criadoEm: "2026-01-01T00:00:00Z",
+        criadoPor: null,
+        totalLinhas: 146,
+        ok: 146,
+        avisos: 0,
+        erros: 0,
+        temErros: false,
+        participantes: 100,
+        naoParticipantes: 46,
+        participantesComId: 100,
+        relatorio: null,
+        linhas: [],
+      })),
+    });
+    const io = ioFake([]);
+    const r = await executarConsultarCargaPonto({
+      destino: "producao",
+      portalUrl: PORTAL_HOSPEDADO,
+      authUrl: PORTAL_HOSPEDADO,
+      cargaId: "3c28f103-32c9-48b5-9c4a-4f8280588359",
+      client,
+      io,
+    });
+    expect(r.carga.status).toBe("aplicada");
+    expect(r.estado.total).toBe(146);
+    expect(client.aplicar).not.toHaveBeenCalled();
+  });
+
+  it("reaplica carga pronta com confirmação", async () => {
+    const client = clientFake();
+    const io = ioFake(["APLICAR-CARGA"]);
+    const r = await executarAplicarCargaPonto({
+      destino: "producao",
+      portalUrl: PORTAL_HOSPEDADO,
+      authUrl: PORTAL_HOSPEDADO,
+      cargaId: "3c28f103-32c9-48b5-9c4a-4f8280588359",
+      client,
+      io,
+    });
+    expect(r.status).toBe("aplicada");
+    expect(client.aplicar).toHaveBeenCalledWith("3c28f103-32c9-48b5-9c4a-4f8280588359");
   });
 });
 

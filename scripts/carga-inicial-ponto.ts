@@ -10,11 +10,15 @@
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import {
+  executarAplicarCargaPonto,
+  executarCancelarCargaPonto,
   executarCargaInicialPonto,
+  executarConsultarCargaPonto,
   modoIdsPadrao,
   parseArgsCargaInicial,
   resolverAuthUrl,
   resolverPortalUrl,
+  validarUuidCargaCli,
   type DestinoCargaPonto,
 } from "../src/lib/ponto-carga-inicial.cli";
 import { criarIoTerminal } from "../src/lib/ponto-carga-inicial.io";
@@ -64,6 +68,9 @@ Obrigatório:
 Opcional:
   --auth-url <url>             Broker Entra (padrão = --portal-url)
   --somente-validar            Valida sem gravar (recomendado antes de qualquer carga)
+  --cancelar-carga <uuid>      Cancela carga dry_run/pronta (libera reenvio do mesmo arquivo)
+  --consultar-carga <uuid>     Mostra status da carga e se ponto_mapeamento já tem linhas
+  --aplicar-carga <uuid>       Reaplica carga já pronta (sem novo staging)
   --server-fn-ids estavel      Padrão; IDs generateFunctionId do build hospedado
 
 Arquitetura:
@@ -91,9 +98,6 @@ async function main() {
   if (!args.destino) {
     throw new Error("Informe --destino producao (único destino suportado).");
   }
-  if (!args.arquivo) {
-    throw new Error("Informe --arquivo com o caminho da planilha.");
-  }
 
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     process.stderr.write(
@@ -115,12 +119,6 @@ async function main() {
     env,
   });
 
-  const arquivoPath = resolve(args.arquivo);
-  const bytes = await readFile(arquivoPath);
-  const arquivo = new File([bytes], basename(arquivoPath), {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-
   const io = criarIoTerminal();
   const modoIds = modoIdsPadrao(destino, args.serverFnIds);
   if (modoIds === "dev") {
@@ -134,6 +132,55 @@ async function main() {
     portalUrl,
     authUrl,
     modoIds,
+  });
+
+  if (args.cancelarCarga) {
+    const cargaId = validarUuidCargaCli(args.cancelarCarga);
+    await executarCancelarCargaPonto({
+      destino,
+      portalUrl,
+      authUrl,
+      cargaId,
+      client,
+      io,
+    });
+    return;
+  }
+
+  if (args.consultarCarga) {
+    const cargaId = validarUuidCargaCli(args.consultarCarga);
+    await executarConsultarCargaPonto({
+      destino,
+      portalUrl,
+      authUrl,
+      cargaId,
+      client,
+      io,
+    });
+    return;
+  }
+
+  if (args.aplicarCarga) {
+    const cargaId = validarUuidCargaCli(args.aplicarCarga);
+    await executarAplicarCargaPonto({
+      destino,
+      portalUrl,
+      authUrl,
+      cargaId,
+      client,
+      io,
+    });
+    return;
+  }
+
+  if (!args.arquivo) {
+    throw new Error("Informe --arquivo com o caminho da planilha.");
+  }
+
+  const arquivoPath = resolve(args.arquivo);
+  const bytes = await readFile(arquivoPath);
+  const arquivo = new File([bytes], basename(arquivoPath), {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 
   await executarCargaInicialPonto({

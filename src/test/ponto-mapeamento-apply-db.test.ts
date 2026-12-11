@@ -62,6 +62,7 @@ beforeAll(async () => {
   `);
   await db.exec(readFileSync("drizzle/migrations/0082_ponto_mapeamento.sql", "utf8"));
   await db.exec(readFileSync("drizzle/migrations/0083_ponto_mapeamento_staging.sql", "utf8"));
+  await db.exec(readFileSync("drizzle/migrations/0086_ponto_mapeamento_apply_robusto.sql", "utf8"));
   await db.exec(`
     GRANT ALL ON TABLE public.ponto_mapeamento, public.ponto_mapeamento_cargas, public.ponto_mapeamento_carga_linhas TO service_role;
     GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
@@ -83,7 +84,12 @@ describe("aplicação e reversão (0081) — PGlite", () => {
       linha(2, "pj@cronos.test", "2", false, null),
     ]);
     await db.query(`SELECT public.marcar_carga_ponto_pronta($1)`, [cargaId]);
-    await db.query(`SELECT public.aplicar_carga_ponto_mapeamento($1)`, [cargaId]);
+    const ret = await db.query<{ r: { status: string; modo: string; total_linhas: number } }>(
+      `SELECT public.aplicar_carga_ponto_mapeamento($1) AS r`,
+      [cargaId],
+    );
+    expect(ret.rows[0]?.r.status).toBe("aplicada");
+    expect(ret.rows[0]?.r.total_linhas).toBe(2);
 
     const st = await db.query<{ status: string; tem_antes: boolean; tem_depois: boolean }>(
       `SELECT status,
@@ -98,6 +104,10 @@ describe("aplicação e reversão (0081) — PGlite", () => {
 
     const mapa = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ponto_mapeamento`);
     expect(mapa.rows[0]?.n).toBe(2);
+    const aud = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM auditoria_logs WHERE modulo = 'Ponto' AND acao LIKE 'Aplicou%'`,
+    );
+    expect(aud.rows[0]?.n).toBe(1);
 
     // DTO/cliente não deve receber snapshot; o valor no banco contém ID, mas a RPC de leitura pública não o devolve.
     const snap = await db.query<{ s: string }>(

@@ -8,7 +8,10 @@
  */
 import type { PreviewImportacaoPonto } from "./ponto-mapeamento-importacao.rules";
 import type { ResultadoAplicacaoCargaPonto } from "./ponto-mapeamento-apply.rules";
-import type { ResultadoGravacaoStagingPonto } from "./ponto-mapeamento-staging.rules";
+import type {
+  DetalheCargaPonto,
+  ResultadoGravacaoStagingPonto,
+} from "./ponto-mapeamento-staging.rules";
 
 /** Único destino suportado: Portal hospedado (Lovable Cloud). */
 export type DestinoCargaPonto = "producao";
@@ -23,10 +26,23 @@ export type PontoCargaPortalClient = {
   autenticarComEntra(): Promise<void>;
   validarPlanilha(arquivo: File): Promise<PreviewImportacaoPonto>;
   consultarEstadoMapeamento(): Promise<EstadoMapeamentoPonto>;
+  /** Metadados da carga (sem valores Tangerino). */
+  obterCarga(cargaId: string): Promise<DetalheCargaPonto>;
   gravarStaging(arquivo: File, modo: "substituicao_total"): Promise<ResultadoGravacaoStagingPonto>;
   marcarPronta(cargaId: string): Promise<{ cargaId: string; status: "pronta" }>;
   aplicar(cargaId: string): Promise<ResultadoAplicacaoCargaPonto>;
+  /** Cancela carga dry_run/pronta (libera reenvio do mesmo arquivo). */
+  cancelar(cargaId: string): Promise<{ cargaId: string; status: "cancelada" }>;
 };
+
+const UUID_CARGA =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function validarUuidCargaCli(cargaId: string): string {
+  const id = cargaId.trim();
+  if (!UUID_CARGA.test(id)) throw new Error("Informe um UUID de carga válido.");
+  return id;
+}
 
 export type IoCargaPonto = {
   escrever: (linha: string) => void;
@@ -160,6 +176,12 @@ export function parseArgsCargaInicial(argv: string[]): {
   authUrl?: string;
   arquivo?: string;
   somenteValidar: boolean;
+  /** Se definido, só cancela essa carga (dry_run/pronta) e encerra. */
+  cancelarCarga?: string;
+  /** Consulta status da carga + estado de ponto_mapeamento. */
+  consultarCarga?: string;
+  /** Reaplica carga já pronta (sem novo staging). */
+  aplicarCarga?: string;
   /** Omitido → sempre estavel (Portal hospedado). */
   serverFnIds?: "dev" | "estavel";
   ajuda: boolean;
@@ -172,7 +194,16 @@ export function parseArgsCargaInicial(argv: string[]): {
     const a = argv[i] ?? "";
     if (a === "--help" || a === "-h") out.ajuda = true;
     else if (a === "--somente-validar" || a === "--dry-run") out.somenteValidar = true;
-    else if (a === "--destino") {
+    else if (a === "--cancelar-carga") out.cancelarCarga = String(argv[++i] ?? "").trim();
+    else if (a.startsWith("--cancelar-carga=")) {
+      out.cancelarCarga = a.slice("--cancelar-carga=".length).trim();
+    } else if (a === "--consultar-carga") out.consultarCarga = String(argv[++i] ?? "").trim();
+    else if (a.startsWith("--consultar-carga=")) {
+      out.consultarCarga = a.slice("--consultar-carga=".length).trim();
+    } else if (a === "--aplicar-carga") out.aplicarCarga = String(argv[++i] ?? "").trim();
+    else if (a.startsWith("--aplicar-carga=")) {
+      out.aplicarCarga = a.slice("--aplicar-carga=".length).trim();
+    } else if (a === "--destino") {
       const v = String(argv[++i] ?? "").trim().toLowerCase();
       if (v === "local") {
         throw new Error(MSG_DESTINO_LOCAL_UNSUPPORTED);
@@ -266,6 +297,120 @@ export async function exigirConfirmacao(
   if (resposta !== esperado) {
     throw new Error("Operação cancelada pelo operador.");
   }
+}
+
+async function autenticarCliAdmin(opcoes: {
+  destino: DestinoCargaPonto;
+  portalUrl: string;
+  authUrl: string;
+  client: PontoCargaPortalClient;
+  io: IoCargaPonto;
+  acao: string;
+}): Promise<void> {
+  const { io, client } = opcoes;
+  io.escrever(`Destino: ${opcoes.destino} (Portal hospedado Lovable Cloud)`);
+  io.escrever(`Portal (server functions): ${opcoes.portalUrl}`);
+  io.escrever(`Auth Entra (broker Lovable): ${opcoes.authUrl}`);
+  io.escrever(opcoes.acao);
+  io.escrever("Abrindo navegador para login Microsoft Entra…");
+  try {
+    await client.autenticarComEntra();
+  } catch (e) {
+    throw new Error(
+      `Falha de autenticação ou permissão administrativa: ${redigirParaLog(e instanceof Error ? e.message : e)}`,
+    );
+  }
+  io.escrever("Sessão Microsoft obtida (token só em memória).");
+}
+
+/** Cancela carga aberta (dry_run/pronta) para liberar reenvio do mesmo arquivo. */
+export async function executarCancelarCargaPonto(opcoes: {
+  destino: DestinoCargaPonto;
+  portalUrl: string;
+  authUrl: string;
+  cargaId: string;
+  client: PontoCargaPortalClient;
+  io: IoCargaPonto;
+}): Promise<{ cargaId: string; status: "cancelada" }> {
+  const cargaId = validarUuidCargaCli(opcoes.cargaId);
+  await autenticarCliAdmin({
+    ...opcoes,
+    acao: `Cancelando carga aberta: ${cargaId}`,
+  });
+  const r = await opcoes.client.cancelar(cargaId);
+  opcoes.io.escrever(`Carga ${r.cargaId} → status=${r.status}. Pode reenviar o arquivo.`);
+  return r;
+}
+
+/** Consulta status da carga e se ponto_mapeamento já tem linhas. */
+export async function executarConsultarCargaPonto(opcoes: {
+  destino: DestinoCargaPonto;
+  portalUrl: string;
+  authUrl: string;
+  cargaId: string;
+  client: PontoCargaPortalClient;
+  io: IoCargaPonto;
+}): Promise<{ carga: DetalheCargaPonto; estado: EstadoMapeamentoPonto }> {
+  const cargaId = validarUuidCargaCli(opcoes.cargaId);
+  await autenticarCliAdmin({
+    ...opcoes,
+    acao: `Consultando carga: ${cargaId}`,
+  });
+  const [carga, estado] = await Promise.all([
+    opcoes.client.obterCarga(cargaId),
+    opcoes.client.consultarEstadoMapeamento(),
+  ]);
+  opcoes.io.escrever(
+    redigirParaLog({
+      cargaId: carga.cargaId,
+      status: carga.status,
+      modo: carga.modo,
+      arquivo: carga.arquivoNome,
+      totalLinhas: carga.totalLinhas,
+      ponto_mapeamento_total: estado.total,
+      ponto_mapeamento_vazia: estado.vazio,
+    }),
+  );
+  if (carga.status === "aplicada" && !estado.vazio) {
+    opcoes.io.escrever("A carga já está aplicada e o mapeamento definitivo não está vazio.");
+  } else if (carga.status === "pronta") {
+    opcoes.io.escrever("Carga ainda pronta: use --aplicar-carga para tentar de novo.");
+  }
+  return { carga, estado };
+}
+
+/** Reaplica carga com status pronta (confirmação APLICAR-CARGA). */
+export async function executarAplicarCargaPonto(opcoes: {
+  destino: DestinoCargaPonto;
+  portalUrl: string;
+  authUrl: string;
+  cargaId: string;
+  client: PontoCargaPortalClient;
+  io: IoCargaPonto;
+}): Promise<ResultadoAplicacaoCargaPonto> {
+  const cargaId = validarUuidCargaCli(opcoes.cargaId);
+  await autenticarCliAdmin({
+    ...opcoes,
+    acao: `Reaplicando carga pronta: ${cargaId}`,
+  });
+  const carga = await opcoes.client.obterCarga(cargaId);
+  opcoes.io.escrever(redigirParaLog({ cargaId: carga.cargaId, status: carga.status, modo: carga.modo }));
+  if (carga.status === "aplicada") {
+    opcoes.io.escrever("Carga já aplicada; nada a fazer.");
+    return { cargaId: carga.cargaId, status: "aplicada", modo: carga.modo };
+  }
+  if (carga.status !== "pronta") {
+    throw new Error(`A carga precisa estar pronta para ser aplicada (status=${carga.status}).`);
+  }
+  await exigirConfirmacao(
+    opcoes.io,
+    CONFIRMA_APLICAR_CARGA,
+    `Aplicar carga ${cargaId} em ponto_mapeamento no Portal ${opcoes.portalUrl}.`,
+  );
+  const aplicada = await opcoes.client.aplicar(cargaId);
+  opcoes.io.escrever(redigirParaLog(aplicada));
+  opcoes.io.escrever("Carga aplicada com sucesso.");
+  return aplicada;
 }
 
 /**

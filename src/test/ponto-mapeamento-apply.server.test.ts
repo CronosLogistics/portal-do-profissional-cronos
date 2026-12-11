@@ -107,6 +107,21 @@ describe("aplicarCargaPontoNoBanco — confirmação de status", () => {
     expect(out).toEqual({ cargaId: CARGA, status: "aplicada", modo: "incremental" });
     expect(JSON.stringify(out)).not.toMatch(/tangerino|snapshot/i);
   });
+
+  it("aceita confirmação jsonb da RPC sem releitura", async () => {
+    mocks.from.mockImplementation(() =>
+      thenable({ data: { id: CARGA, status: "pronta", modo: "substituicao_total" }, error: null }),
+    );
+    mocks.rpc.mockResolvedValue({
+      data: { status: "aplicada", modo: "substituicao_total", carga_id: CARGA, total_linhas: 146 },
+      error: null,
+    });
+
+    const out = await aplicarCargaPontoNoBanco(CARGA);
+    expect(out).toEqual({ cargaId: CARGA, status: "aplicada", modo: "substituicao_total" });
+    // Pré-RPC: carga + contagem (substituicao_total); sem confirmação posterior.
+    expect(mocks.from).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("reverterCargaPontoNoBanco — snapshots e status", () => {

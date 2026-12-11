@@ -603,6 +603,13 @@
       "when": 1797100000000,
       "tag": "0085_remover_avisos_anexos_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0086_ponto_mapeamento_apply_robusto",
+      "breakpoints": true
     }
   ]
 }

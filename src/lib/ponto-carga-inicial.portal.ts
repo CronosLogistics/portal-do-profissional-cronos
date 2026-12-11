@@ -12,7 +12,10 @@ import {
 } from "./ponto-mapeamento-importacao.rules";
 import { CAMPO_MODO_FORMDATA_PONTO } from "./ponto-mapeamento-staging.rules";
 import type { ResultadoAplicacaoCargaPonto } from "./ponto-mapeamento-apply.rules";
-import type { ResultadoGravacaoStagingPonto } from "./ponto-mapeamento-staging.rules";
+import type {
+  DetalheCargaPonto,
+  ResultadoGravacaoStagingPonto,
+} from "./ponto-mapeamento-staging.rules";
 import {
   PONTO_CARGA_SERVER_FN_BASE,
   PONTO_CARGA_SERVER_FN_MODULO_DEV,
@@ -279,6 +282,16 @@ export function criarClientePortalCargaPonto(config: ConfigPortalCargaPonto): Po
       });
     },
 
+    async obterCarga(cargaId) {
+      await garantirAquecimentoDev();
+      return invocar<DetalheCargaPonto>({
+        exportName: "obterCargaImportacaoPonto",
+        method: "POST",
+        data: { cargaId },
+        ...baseOpts(),
+      });
+    },
+
     async gravarStaging(arquivo, modo) {
       await garantirAquecimentoDev();
       const fd = new FormData();
@@ -306,6 +319,16 @@ export function criarClientePortalCargaPonto(config: ConfigPortalCargaPonto): Po
       await garantirAquecimentoDev();
       return invocar<ResultadoAplicacaoCargaPonto>({
         exportName: "aplicarCargaImportacaoPonto",
+        method: "POST",
+        data: { cargaId },
+        ...baseOpts(),
+      });
+    },
+
+    async cancelar(cargaId) {
+      await garantirAquecimentoDev();
+      return invocar<{ cargaId: string; status: "cancelada" }>({
+        exportName: "cancelarCargaImportacaoPonto",
         method: "POST",
         data: { cargaId },
         ...baseOpts(),

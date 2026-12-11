@@ -221,7 +221,9 @@ export const aplicarCargaImportacaoPonto = createServerFn({ method: "POST" })
         (e.message.startsWith("A carga precisa") ||
           e.message.startsWith("Substituição total") ||
           e.message.startsWith("Carga não encontrada") ||
-          e.message.startsWith("Acesso"))
+          e.message.startsWith("Acesso") ||
+          e.message.startsWith("Não foi possível concluir a aplicação") ||
+          e.message.startsWith("A carga não passou"))
       ) {
         throw e;
       }
