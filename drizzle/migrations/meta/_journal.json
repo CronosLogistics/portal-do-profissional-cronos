@@ -572,15 +572,22 @@
     {
       "idx": 81,
       "version": "7",
-      "when": 1796909495183,
-      "tag": "0081_ponto_mapeamento",
+      "when": 1796988765838,
+      "tag": "0081_avisos_anexos_leitura_destinatario",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
       "when": 1797016800000,
-      "tag": "0082_ponto_mapeamento_staging",
+      "tag": "0082_ponto_mapeamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797016900000,
+      "tag": "0083_ponto_mapeamento_staging",
       "breakpoints": true
     }
   ]

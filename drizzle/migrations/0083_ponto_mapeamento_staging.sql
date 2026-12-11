@@ -1,4 +1,4 @@
--- Complementos de staging seguro sobre 0081_ponto_mapeamento.
+-- Complementos de staging seguro sobre 0082_ponto_mapeamento.
 -- Não altera departamento_relacoes nem aplica em ponto_mapeamento.
 
 -- Deduplicação: mesmo hash só em uma carga aberta (dry_run/pronta).

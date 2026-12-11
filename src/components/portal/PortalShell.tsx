@@ -189,7 +189,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const foto = useMinhaFoto();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [openMenus, setOpenMenus] = useState({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, treinamentos: false, admin: false });
+  const [openMenus, setOpenMenus] = useState<Record<PortalNavGroup | "admin", boolean>>({ beneficios: false, feedbacks: false, avisos: false, formularios: false, documentos: false, relatorios: false, treinamentos: false, feriasAusencias: false, admin: false });
   const [buscaMenu, setBuscaMenu] = useState("");
   const me = useCurrentUser();
   const departamento = useMeuDepartamento(me.data?.id).data ?? null;

@@ -60,8 +60,8 @@ beforeAll(async () => {
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
     GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
   `);
-  await db.exec(readFileSync("drizzle/migrations/0081_ponto_mapeamento.sql", "utf8"));
-  await db.exec(readFileSync("drizzle/migrations/0082_ponto_mapeamento_staging.sql", "utf8"));
+  await db.exec(readFileSync("drizzle/migrations/0082_ponto_mapeamento.sql", "utf8"));
+  await db.exec(readFileSync("drizzle/migrations/0083_ponto_mapeamento_staging.sql", "utf8"));
   await db.exec(`
     GRANT ALL ON TABLE public.ponto_mapeamento, public.ponto_mapeamento_cargas, public.ponto_mapeamento_carga_linhas TO service_role;
     GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
