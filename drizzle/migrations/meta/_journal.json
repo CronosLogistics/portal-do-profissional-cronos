@@ -568,6 +568,13 @@
       "when": 1796914244864,
       "tag": "0080_avisos_anexos_caminho_seguro",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796988765838,
+      "tag": "0081_avisos_anexos_leitura_destinatario",
+      "breakpoints": true
     }
   ]
 }
