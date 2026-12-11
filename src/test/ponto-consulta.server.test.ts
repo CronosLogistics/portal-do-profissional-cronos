@@ -10,26 +10,26 @@ const USER = "11111111-1111-4111-8111-111111111111";
 
 type Result = { data: unknown; error: unknown };
 
-function adminFake(handlers: Record<string, (args: { col?: string; val?: unknown }) => Result>) {
+function adminFake(handlers: Record<string, (args: { col?: string | undefined; val?: unknown }) => Result>) {
   return {
     from: (table: string) => ({
       select: () => {
-        const state: { col?: string; val?: unknown; op?: string } = {};
+        const state: { col?: string | undefined; val?: unknown; op?: string } = {};
         const api: Record<string, unknown> = {};
-        api.eq = (col: string, val: unknown) => {
+        api["eq"] = (col: string, val: unknown) => {
           state.col = col;
           state.val = val;
           state.op = "eq";
           return api;
         };
-        api.in = (col: string, val: unknown) => {
+        api["in"] = (col: string, val: unknown) => {
           state.col = col;
           state.val = val;
           state.op = "in";
           return api;
         };
-        api.maybeSingle = async () => handlers[table]!({ col: state.col, val: state.val });
-        api.then = (resolve: (v: Result) => unknown, reject?: (e: unknown) => unknown) =>
+        api["maybeSingle"] = async () => handlers[table]!({ col: state.col, val: state.val });
+        api["then"] = (resolve: (v: Result) => unknown, reject?: (e: unknown) => unknown) =>
           Promise.resolve(handlers[table]!({ col: state.col, val: state.val })).then(resolve, reject);
         return api;
       },

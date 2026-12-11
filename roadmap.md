@@ -172,3 +172,7 @@
 ## Liberação das pendências prioritárias
 - [x] Liberar menu e consultas para todos os profissionais ativos, preservando os filtros por responsável e perfil.
 - [x] Validar testes de acesso para funcionário, RH e administrador e leitura autenticada das duas abas (sessão disponível de administrador; filtros individuais preservados).
+
+## Migrações de ponto 82 e 83
+- [x] Aplicar as duas migrações sem alterar os arquivos originais; estruturas e bloqueio de acesso direto confirmados no Lovable Cloud, sem cargas ou mapeamentos importados.
+- [x] Validar compilação automática e 82 testes de importação, acesso, conferência, aplicação e reversão; um teste depende de planilha local ausente e foi ignorado. Não foi feita importação real nem teste da interface.

@@ -140,14 +140,14 @@ describe("0082 gravar_carga_ponto_staging", () => {
     const linhas = lote150();
     const res = await gravar({ hash: hashOf("150-ok"), linhas });
     const r = res.rows[0]?.r;
-    expect(r?.status).toBe("dry_run");
-    expect(r?.total_linhas).toBe(150);
-    expect(r?.tem_erros).toBe(false);
+    expect(r?.["status"]).toBe("dry_run");
+    expect(r?.["total_linhas"]).toBe(150);
+    expect(r?.["tem_erros"]).toBe(false);
     expect(JSON.stringify(r)).not.toMatch(/tg-lote-/);
 
     const qtd = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM ponto_mapeamento_carga_linhas WHERE carga_id = $1`,
-      [r?.carga_id],
+      [r?.["carga_id"]],
     );
     expect(qtd.rows[0]?.n).toBe(150);
 
@@ -162,7 +162,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
       hash,
       linhas: [linha({ linha_numero: 1, participa: false })],
     });
-    expect(res.rows[0]?.r?.status).toBe("dry_run");
+    expect(res.rows[0]?.r?.["status"]).toBe("dry_run");
   });
 
   it("rejeita hash inválido com mensagem genérica", async () => {
@@ -202,7 +202,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
     const hash = hashOf("reenvio");
     const linhas = [linha({ linha_numero: 1, participa: false })];
     const primeira = await gravar({ hash, linhas });
-    const cargaId = primeira.rows[0]?.r?.carga_id;
+    const cargaId = primeira.rows[0]?.r?.["carga_id"];
     await db.query(`SELECT public.cancelar_carga_ponto($1)`, [cargaId]);
 
     const status = await db.query<{ status: string }>(
@@ -212,8 +212,8 @@ describe("0082 gravar_carga_ponto_staging", () => {
     expect(status.rows[0]?.status).toBe("cancelada");
 
     const segunda = await gravar({ hash, linhas });
-    expect(segunda.rows[0]?.r?.status).toBe("dry_run");
-    expect(segunda.rows[0]?.r?.carga_id).not.toBe(cargaId);
+    expect(segunda.rows[0]?.r?.["status"]).toBe("dry_run");
+    expect(segunda.rows[0]?.r?.["carga_id"]).not.toBe(cargaId);
   });
 
   it("deduplicação sob concorrência lógica (índice único parcial)", async () => {
@@ -243,7 +243,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
         linha({ linha_numero: 2, participa: true, tangerino: "tg-dry-del" }),
       ],
     });
-    const cargaId = res.rows[0]?.r?.carga_id;
+    const cargaId = res.rows[0]?.r?.["carga_id"];
 
     const antesLinhas = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM ponto_mapeamento_carga_linhas WHERE carga_id = $1`,
@@ -273,7 +273,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
       hash: hashOf("linhas-protegidas"),
       linhas: [linha({ linha_numero: 1, participa: false })],
     });
-    const cargaId = res.rows[0]?.r?.carga_id as string;
+    const cargaId = res.rows[0]?.r?.["carga_id"] as string;
     await db.query(`SELECT public.marcar_carga_ponto_pronta($1)`, [cargaId]);
 
     await expect(
@@ -294,7 +294,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
       linha({ linha_numero: 2, email: "b@cronos.test", item: "11", participa: true, tangerino: idSecreto }),
     ];
     const res = await gravar({ hash: hashOf("tg-dup"), linhas });
-    const cargaId = res.rows[0]?.r?.carga_id;
+    const cargaId = res.rows[0]?.r?.["carga_id"];
 
     let mensagem = "";
     try {
@@ -334,7 +334,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
       linha({ linha_numero: 2, email: "pj@cronos.test", item: "101", participa: false }),
     ];
     const res = await gravar({ hash: hashOf("apply-flow"), modo: "substituicao_total", linhas });
-    const cargaId = res.rows[0]?.r?.carga_id as string;
+    const cargaId = res.rows[0]?.r?.["carga_id"] as string;
 
     await db.query(`SELECT public.marcar_carga_ponto_pronta($1)`, [cargaId]);
     await db.query(`SELECT public.aplicar_carga_ponto_mapeamento($1)`, [cargaId]);
@@ -363,7 +363,7 @@ describe("0082 gravar_carga_ponto_staging", () => {
   it("não permite excluir carga cancelada (histórico)", async () => {
     const linhas = [linha({ linha_numero: 1, participa: false })];
     const res = await gravar({ hash: hashOf("cancel-hist"), linhas });
-    const cargaId = res.rows[0]?.r?.carga_id;
+    const cargaId = res.rows[0]?.r?.["carga_id"];
     await db.query(`SELECT public.cancelar_carga_ponto($1)`, [cargaId]);
     await expect(db.query(`DELETE FROM ponto_mapeamento_cargas WHERE id = $1`, [cargaId])).rejects.toThrow(
       /cancelada/i,

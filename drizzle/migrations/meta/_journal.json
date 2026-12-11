@@ -589,6 +589,13 @@
       "when": 1797016900000,
       "tag": "0083_ponto_mapeamento_staging",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797016900001,
+      "tag": "0084_aplicar_pendentes_ponto_82_83",
+      "breakpoints": true
     }
   ]
 }

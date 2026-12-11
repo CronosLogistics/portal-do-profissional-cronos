@@ -1400,6 +1400,159 @@ export type Database = {
           },
         ]
       }
+      ponto_mapeamento: {
+        Row: {
+          atualizado_em: string
+          email_corporativo: string
+          origem_carga_id: string | null
+          participa_controle: boolean
+          sharepoint_item_id: string
+          situacao: string | null
+          tangerino_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          email_corporativo: string
+          origem_carga_id?: string | null
+          participa_controle: boolean
+          sharepoint_item_id: string
+          situacao?: string | null
+          tangerino_id?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          email_corporativo?: string
+          origem_carga_id?: string | null
+          participa_controle?: boolean
+          sharepoint_item_id?: string
+          situacao?: string | null
+          tangerino_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ponto_mapeamento_origem_carga_id_fkey"
+            columns: ["origem_carga_id"]
+            isOneToOne: false
+            referencedRelation: "ponto_mapeamento_cargas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ponto_mapeamento_carga_linhas: {
+        Row: {
+          carga_id: string
+          departamento: string | null
+          email_corporativo: string
+          gestor_direto_email: string | null
+          linha_numero: number
+          mensagens: string[]
+          nivel_hierarquico: string | null
+          nome: string | null
+          participa_controle: boolean
+          regime: string | null
+          resultado: string
+          sharepoint_item_id: string | null
+          situacao_cadastro: string | null
+          tangerino_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          carga_id: string
+          departamento?: string | null
+          email_corporativo: string
+          gestor_direto_email?: string | null
+          linha_numero: number
+          mensagens?: string[]
+          nivel_hierarquico?: string | null
+          nome?: string | null
+          participa_controle: boolean
+          regime?: string | null
+          resultado: string
+          sharepoint_item_id?: string | null
+          situacao_cadastro?: string | null
+          tangerino_id?: string | null
+        }
+        Update: {
+          carga_id?: string
+          departamento?: string | null
+          email_corporativo?: string
+          gestor_direto_email?: string | null
+          linha_numero?: number
+          mensagens?: string[]
+          nivel_hierarquico?: string | null
+          nome?: string | null
+          participa_controle?: boolean
+          regime?: string | null
+          resultado?: string
+          sharepoint_item_id?: string | null
+          situacao_cadastro?: string | null
+          tangerino_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ponto_mapeamento_carga_linhas_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "ponto_mapeamento_cargas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ponto_mapeamento_cargas: {
+        Row: {
+          aplicada_em: string | null
+          arquivo_hash: string
+          arquivo_nome: string
+          criado_em: string
+          criado_por: string | null
+          id: string
+          modo: string
+          relatorio: NonNullable<Json>
+          revertida_em: string | null
+          snapshot_antes: Json | null
+          snapshot_depois: Json | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          aplicada_em?: string | null
+          arquivo_hash: string
+          arquivo_nome: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          modo: string
+          relatorio?: NonNullable<Json>
+          revertida_em?: string | null
+          snapshot_antes?: Json | null
+          snapshot_depois?: Json | null
+          status: string
+        }
+        Update: {
+          aplicada_em?: string | null
+          arquivo_hash?: string
+          arquivo_nome?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          modo?: string
+          relatorio?: NonNullable<Json>
+          revertida_em?: string | null
+          snapshot_antes?: Json | null
+          snapshot_depois?: Json | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ponto_mapeamento_cargas_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -1949,6 +2102,10 @@ export type Database = {
         }[]
       }
       administra_avisos: { Args: Record<PropertyKey, never>; Returns: boolean }
+      aplicar_carga_ponto_mapeamento: {
+        Args: { _carga_id: string }
+        Returns: undefined
+      }
       aplicar_departamentos: { Args: { _snapshot: Json }; Returns: number }
       autores_auditoria: {
         Args: Record<PropertyKey, never>
@@ -2029,6 +2186,7 @@ export type Database = {
           id: string
         }[]
       }
+      cancelar_carga_ponto: { Args: { _carga_id: string }; Returns: undefined }
       compilado_vigente: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2108,6 +2266,17 @@ export type Database = {
       }
       gestao_questionario: { Args: { _id: string }; Returns: Json }
       gif_permitido: { Args: { _url: string }; Returns: boolean }
+      gravar_carga_ponto_staging: {
+        Args: {
+          _arquivo_hash: string
+          _arquivo_nome: string
+          _criado_por: string
+          _linhas: Json
+          _modo: string
+          _relatorio: Json
+        }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2287,6 +2456,10 @@ export type Database = {
         }[]
       }
       listar_questionarios: { Args: Record<PropertyKey, never>; Returns: Json }
+      marcar_carga_ponto_pronta: {
+        Args: { _carga_id: string }
+        Returns: undefined
+      }
       marcar_mencao_lida: { Args: { _id: string }; Returns: undefined }
       marcar_mural_lido: { Args: { _post_id: string }; Returns: undefined }
       marcar_todas_notificacoes_lidas: {
@@ -2400,6 +2573,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ponto_mapeamento_snapshot: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       primeiro_util_mes: { Args: { _data: string }; Returns: string }
       publicar_edicao_insider: {
         Args: { _id: string; _perfil: string; _revisao: number }
@@ -2478,6 +2655,10 @@ export type Database = {
         Args: { _id: string; _respostas: Json }
         Returns: string
       }
+      reverter_carga_ponto_mapeamento: {
+        Args: { _carga_id: string }
+        Returns: undefined
+      }
       rotulo_remetente_aviso: {
         Args: { _autor_id: string; _perfil_id: string }
         Returns: string
@@ -2513,6 +2694,10 @@ export type Database = {
       usuario_tem_permissao: {
         Args: { _permissao: string; _user_id: string }
         Returns: boolean
+      }
+      validar_integridade_carga_ponto: {
+        Args: { _carga_id: string }
+        Returns: undefined
       }
       validar_perguntas_questionario: {
         Args: { _perguntas: Json }

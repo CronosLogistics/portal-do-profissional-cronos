@@ -148,19 +148,19 @@ function sanitizarLinhaPreview(
 ): LinhaPreviewImportacaoPonto | null {
   if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
   const l = bruto as Record<string, unknown>;
-  const linhaNumero = numeroNaoNegativo(l.linhaNumero, -1);
+  const linhaNumero = numeroNaoNegativo(l["linhaNumero"], -1);
   if (linhaNumero < 1) return null;
   return {
     linhaNumero,
-    email: textoOuVazio(l.email),
-    sharepointItemId: textoOuVazio(l.sharepointItemId),
-    nome: textoOuNulo(l.nome),
-    departamento: textoOuNulo(l.departamento),
-    regime: textoOuNulo(l.regime),
-    participaControle: l.participaControle === true,
-    possuiTangerinoId: l.possuiTangerinoId === true,
-    resultado: resultadoLinha(l.resultado),
-    mensagens: sanitizarMensagensStaging(l.mensagens, idsProibidos),
+    email: textoOuVazio(l["email"]),
+    sharepointItemId: textoOuVazio(l["sharepointItemId"]),
+    nome: textoOuNulo(l["nome"]),
+    departamento: textoOuNulo(l["departamento"]),
+    regime: textoOuNulo(l["regime"]),
+    participaControle: l["participaControle"] === true,
+    possuiTangerinoId: l["possuiTangerinoId"] === true,
+    resultado: resultadoLinha(l["resultado"]),
+    mensagens: sanitizarMensagensStaging(l["mensagens"], idsProibidos),
   };
 }
 
@@ -258,29 +258,29 @@ export function sanitizarLinhaConsultaStaging(
 export function parseRelatorioSalvo(valor: unknown, idsProibidos: readonly string[] = []): PreviewImportacaoPonto | null {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return null;
   const o = valor as Record<string, unknown>;
-  if (!Array.isArray(o.linhas)) return null;
+  if (!Array.isArray(o["linhas"])) return null;
 
   // Constrói só com campos permitidos — ignora tangerino_id, tangerinoDuplicados, etc.
   return montarRelatorioRpcStaging(
     {
-      podeAplicar: o.podeAplicar === true,
-      total: numeroNaoNegativo(o.total),
-      ok: numeroNaoNegativo(o.ok),
-      avisos: numeroNaoNegativo(o.avisos),
-      erros: numeroNaoNegativo(o.erros),
-      participantes: numeroNaoNegativo(o.participantes),
-      naoParticipantes: numeroNaoNegativo(o.naoParticipantes),
-      participantesComId: numeroNaoNegativo(o.participantesComId),
-      emailsAusentesNasRelacoes: Array.isArray(o.emailsAusentesNasRelacoes)
-        ? o.emailsAusentesNasRelacoes.filter((e): e is string => typeof e === "string")
+      podeAplicar: o["podeAplicar"] === true,
+      total: numeroNaoNegativo(o["total"]),
+      ok: numeroNaoNegativo(o["ok"]),
+      avisos: numeroNaoNegativo(o["avisos"]),
+      erros: numeroNaoNegativo(o["erros"]),
+      participantes: numeroNaoNegativo(o["participantes"]),
+      naoParticipantes: numeroNaoNegativo(o["naoParticipantes"]),
+      participantesComId: numeroNaoNegativo(o["participantesComId"]),
+      emailsAusentesNasRelacoes: Array.isArray(o["emailsAusentesNasRelacoes"])
+        ? o["emailsAusentesNasRelacoes"].filter((e): e is string => typeof e === "string")
         : [],
-      emailsSemCorrespondenciaSharePoint: Array.isArray(o.emailsSemCorrespondenciaSharePoint)
-        ? o.emailsSemCorrespondenciaSharePoint.filter((e): e is string => typeof e === "string")
+      emailsSemCorrespondenciaSharePoint: Array.isArray(o["emailsSemCorrespondenciaSharePoint"])
+        ? o["emailsSemCorrespondenciaSharePoint"].filter((e): e is string => typeof e === "string")
         : [],
-      emailsValidosSemRelacoesHierarquicas: Array.isArray(o.emailsValidosSemRelacoesHierarquicas)
-        ? o.emailsValidosSemRelacoesHierarquicas.filter((e): e is string => typeof e === "string")
+      emailsValidosSemRelacoesHierarquicas: Array.isArray(o["emailsValidosSemRelacoesHierarquicas"])
+        ? o["emailsValidosSemRelacoesHierarquicas"].filter((e): e is string => typeof e === "string")
         : [],
-      linhas: o.linhas as LinhaPreviewImportacaoPonto[],
+      linhas: o["linhas"] as LinhaPreviewImportacaoPonto[],
     },
     idsProibidos,
   );

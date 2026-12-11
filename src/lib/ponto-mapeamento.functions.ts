@@ -48,6 +48,7 @@ function garantirRespostaSegura<T>(valor: T): T {
  */
 export const validarImportacaoPonto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => data)
   .handler(async ({ data, context }): Promise<PreviewImportacaoPonto> => {
     await requireAdmin(context as unknown as RpcCtx);
     const file = extrairArquivoFormDataPonto(data);
@@ -66,6 +67,7 @@ export const validarImportacaoPonto = createServerFn({ method: "POST" })
  */
 export const gravarStagingImportacaoPonto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => data)
   .handler(async ({ data, context }): Promise<ResultadoGravacaoStagingPonto> => {
     await requireAdmin(context as unknown as RpcCtx);
     if (!(data instanceof FormData)) {

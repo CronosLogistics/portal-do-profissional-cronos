@@ -106,7 +106,7 @@ describe("gerarPreviewImportacaoPonto", () => {
       linhaOk("clt@cronos.test", "1", "Sim", idSecreto),
       linhaOk("pj@cronos.test", "2", "Não", null),
     ]);
-    const file = new File([buf], "mapeamento.xlsx");
+    const file = new File([new Uint8Array(buf)], "mapeamento.xlsx");
     const preview = await gerarPreviewImportacaoPonto(file);
     expect(preview.total).toBe(2);
     expect(preview.participantes).toBe(1);
@@ -185,7 +185,7 @@ describe("validarImportacaoPonto (server function)", () => {
 
   it("bloqueia usuário sem permissão de administrador e não consulta tabelas", async () => {
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    const fd = formComArquivo(new File([buf], "m.xlsx"));
+    const fd = formComArquivo(new File([new Uint8Array(buf)], "m.xlsx"));
     await expect(handler({ data: fd, context: contextoAdmin(false) })).rejects.toThrow(/administradores/i);
   });
 
@@ -200,7 +200,7 @@ describe("validarImportacaoPonto (server function)", () => {
       },
     };
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    await expect(handler({ data: formComArquivo(new File([buf], "m.xlsx")), context: ctx })).rejects.toThrow(
+    await expect(handler({ data: formComArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: ctx })).rejects.toThrow(
       /administradores|Unauthorized|Não foi possível/i,
     );
   });
@@ -231,7 +231,7 @@ describe("validarImportacaoPonto (server function)", () => {
 
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
     await expect(
-      handler({ data: formComArquivo(new File([buf], "m.xlsx")), context: contextoAdmin(false) }),
+      handler({ data: formComArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: contextoAdmin(false) }),
     ).rejects.toThrow(/administradores/i);
 
     expect(requireAdminSpy).toHaveBeenCalledTimes(1);
@@ -265,7 +265,7 @@ describe("validarImportacaoPonto (server function)", () => {
     });
 
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    await handler({ data: formComArquivo(new File([buf], "m.xlsx")), context: contextoAdmin(true) });
+    await handler({ data: formComArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: contextoAdmin(true) });
     expect(ordem).toEqual(["requireAdmin", "extrair", "preview"]);
   });
 
@@ -277,7 +277,7 @@ describe("validarImportacaoPonto (server function)", () => {
     ]);
     const ctx = contextoAdmin(true);
     const preview = (await handler({
-      data: formComArquivo(new File([buf], "m.xlsx")),
+      data: formComArquivo(new File([new Uint8Array(buf)], "m.xlsx")),
       context: ctx,
     })) as { total: number; participantes: number; naoParticipantes: number };
     expect(ctx.supabase.from).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe("validarImportacaoPonto (server function)", () => {
 describe("planilha real — totais sem vazar IDs", () => {
   it.skipIf(!existsSync(PLANILHA_REAL))("150 / 104 / 46 na prévia sanitizada", async () => {
     const buf = readFileSync(PLANILHA_REAL);
-    const file = new File([buf], "relacao-lider-liderados-id.xlsx");
+    const file = new File([new Uint8Array(buf)], "relacao-lider-liderados-id.xlsx");
     const preview = await gerarPreviewImportacaoPonto(file);
     expect(preview.total).toBe(150);
     expect(preview.participantes).toBe(104);

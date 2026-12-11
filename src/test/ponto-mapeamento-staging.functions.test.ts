@@ -366,7 +366,7 @@ describe("server functions de staging", () => {
       },
     };
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    await expect(handler({ data: formArquivo(new File([buf], "m.xlsx")), context: ctx })).rejects.toThrow(
+    await expect(handler({ data: formArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: ctx })).rejects.toThrow(
       /administradores/i,
     );
     expect(gravarStagingPontoNoBanco).not.toHaveBeenCalled();
@@ -376,7 +376,7 @@ describe("server functions de staging", () => {
     const handler = gravarStagingImportacaoPonto as unknown as Handler;
     const ctx = contextoAdmin(false);
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    await expect(handler({ data: formArquivo(new File([buf], "m.xlsx")), context: ctx })).rejects.toThrow(
+    await expect(handler({ data: formArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: ctx })).rejects.toThrow(
       /administradores/i,
     );
     expect(gravarStagingPontoNoBanco).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe("server functions de staging", () => {
     ]);
     const hashEsperado = createHash("sha256").update(buf).digest("hex");
     const ctx = contextoAdmin(true, "user-admin-real");
-    const out = (await handler({ data: formArquivo(new File([buf], "m.xlsx")), context: ctx })) as {
+    const out = (await handler({ data: formArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: ctx })) as {
       cargaId: string;
       preview: unknown;
     };
@@ -427,7 +427,7 @@ describe("server functions de staging", () => {
     gravarStagingPontoNoBanco.mockRejectedValueOnce({ message: "Já existe carga aberta para este arquivo" });
     const handler = gravarStagingImportacaoPonto as unknown as Handler;
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
-    await expect(handler({ data: formArquivo(new File([buf], "m.xlsx")), context: contextoAdmin(true) })).rejects.toThrow(
+    await expect(handler({ data: formArquivo(new File([new Uint8Array(buf)], "m.xlsx")), context: contextoAdmin(true) })).rejects.toThrow(
       /carga aberta/i,
     );
   });
@@ -544,7 +544,7 @@ describe("server functions de staging", () => {
   it("pré-visualização existente continua sem gravar", async () => {
     const buf = planilhaXlsxFake([linhaOk("a@cronos.test", "1", "Não", null)]);
     const preview = await (validarImportacaoPonto as unknown as Handler)({
-      data: formArquivo(new File([buf], "m.xlsx")),
+      data: formArquivo(new File([new Uint8Array(buf)], "m.xlsx")),
       context: contextoAdmin(true),
     });
     expect(gravarStagingPontoNoBanco).not.toHaveBeenCalled();

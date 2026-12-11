@@ -221,7 +221,7 @@ export async function consultarBatidasDoLideradoNoServidor(
       if (pagina.last === true) break;
       if (pagina.content.length === 0) break;
       if (page === MAX_PAGINAS_CONSULTA_BATIDAS - 1) {
-        truncado = pagina.last !== true;
+        truncado = true;
         break;
       }
     }
