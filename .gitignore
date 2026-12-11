@@ -16,6 +16,10 @@ dist-ssr
 .nitro
 *.local
 
+# Planilha de carga inicial de ponto (contém IDs Tangerino)
+relacao-lider-liderados-id.xlsx
+**/relacao-lider-liderados-id.xlsx
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

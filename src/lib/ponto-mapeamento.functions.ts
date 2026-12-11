@@ -43,6 +43,26 @@ function garantirRespostaSegura<T>(valor: T): T {
 }
 
 /**
+ * Contagem somente-leitura de ponto_mapeamento (admin).
+ * Usado pelo CLI de carga inicial antes de substituicao_total — não contorna a proteção do apply.
+ */
+export const consultarEstadoMapeamentoPonto = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ vazio: boolean; total: number }> => {
+    await requireAdmin(context as unknown as RpcCtx);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count, error } = await supabaseAdmin
+      .from("ponto_mapeamento")
+      .select("email_corporativo", { count: "exact", head: true });
+    if (error) {
+      console.error("[ponto-mapeamento] falha ao contar mapeamento");
+      throw new Error("Não foi possível consultar o estado do mapeamento de ponto.");
+    }
+    const total = count ?? 0;
+    return { vazio: total === 0, total };
+  });
+
+/**
  * Pré-visualiza a planilha de mapeamento de ponto (FormData, campo "arquivo").
  * Somente administradores. Não grava no banco e não devolve IDs Tangerino.
  */
