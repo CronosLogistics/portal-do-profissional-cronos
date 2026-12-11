@@ -3,6 +3,10 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+// Ancora ponto-mapeamento.functions no grafo do build de produção para o TanStack
+// registrar as server functions (IDs estáveis) usadas pelo CLI hospedado — sem UI.
+import "./lib/ponto-mapeamento.functions";
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
