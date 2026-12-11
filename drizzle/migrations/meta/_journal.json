@@ -568,6 +568,20 @@
       "when": 1796914244864,
       "tag": "0080_avisos_anexos_caminho_seguro",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796909495183,
+      "tag": "0081_ponto_mapeamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797016800000,
+      "tag": "0082_ponto_mapeamento_staging",
+      "breakpoints": true
     }
   ]
 }

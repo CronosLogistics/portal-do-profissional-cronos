@@ -1,7 +1,7 @@
 import { useMinhaFoto } from "@/hooks/use-minha-foto";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Children, useState } from "react";
-import { Award, BarChart3, CalendarDays, ChevronDown, ListChecks, MessageSquareHeart, Building2, ClipboardList, FolderOpen, PartyPopper, ChevronLeft, ChevronRight, Gift, GraduationCap, Home, LogOut, Megaphone, Menu, MonitorUp, Search, Settings, Tag, UserRound, X } from "lucide-react";
+import { Award, BarChart3, CalendarDays, ChevronDown, Clock, ListChecks, MessageSquareHeart, Building2, ClipboardList, FolderOpen, PartyPopper, ChevronLeft, ChevronRight, Gift, GraduationCap, Home, LogOut, Megaphone, Menu, MonitorUp, Search, Settings, Tag, UserRound, X } from "lucide-react";
 import { TourBoasVindas } from "@/components/portal/TourBoasVindas";
 import { AvisosBell } from "@/components/avisos/AvisosBell";
 import { BuscaColegas } from "@/components/portal/BuscaColegas";
@@ -58,6 +58,7 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/acessos-e-sistemas": MonitorUp,
   "/solicitar-ferias": CalendarDays,
   "/solicitar-ausencia": CalendarDays,
+  "/ponto": Clock,
   "/relatorios-acessos": BarChart3,
   "/relatorios-humor": MessageSquareHeart,
 };

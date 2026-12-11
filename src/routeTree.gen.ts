@@ -28,6 +28,7 @@ import { Route as AuthenticatedOrganogramaRouteImport } from './routes/_authenti
 import { Route as AuthenticatedParceirosRouteImport } from './routes/_authenticated/parceiros'
 import { Route as AuthenticatedPendenciasRouteImport } from './routes/_authenticated/pendencias'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
+import { Route as AuthenticatedPontoRouteImport } from './routes/_authenticated/ponto'
 import { Route as AuthenticatedRelatoriosAcessosRouteImport } from './routes/_authenticated/relatorios-acessos'
 import { Route as AuthenticatedRelatoriosHumorRouteImport } from './routes/_authenticated/relatorios-humor'
 import { Route as AuthenticatedSolicitarAusenciaRouteImport } from './routes/_authenticated/solicitar-ausencia'
@@ -180,6 +181,11 @@ const AuthenticatedPendenciasRoute = AuthenticatedPendenciasRouteImport.update({
 const AuthenticatedPerfilRoute = AuthenticatedPerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPontoRoute = AuthenticatedPontoRouteImport.update({
+  id: '/ponto',
+  path: '/ponto',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRelatoriosAcessosRoute =
@@ -514,6 +520,7 @@ export interface FileRoutesByFullPath {
   '/parceiros': typeof AuthenticatedParceirosRoute
   '/pendencias': typeof AuthenticatedPendenciasRoute
   '/perfil': typeof AuthenticatedPerfilRoute
+  '/ponto': typeof AuthenticatedPontoRoute
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
@@ -585,6 +592,7 @@ export interface FileRoutesByTo {
   '/parceiros': typeof AuthenticatedParceirosRoute
   '/pendencias': typeof AuthenticatedPendenciasRoute
   '/perfil': typeof AuthenticatedPerfilRoute
+  '/ponto': typeof AuthenticatedPontoRoute
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
@@ -656,6 +664,7 @@ export interface FileRoutesById {
   '/_authenticated/parceiros': typeof AuthenticatedParceirosRoute
   '/_authenticated/pendencias': typeof AuthenticatedPendenciasRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
+  '/_authenticated/ponto': typeof AuthenticatedPontoRoute
   '/_authenticated/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/_authenticated/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
   '/_authenticated/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
@@ -732,6 +741,7 @@ export interface FileRouteTypes {
     | '/parceiros'
     | '/pendencias'
     | '/perfil'
+    | '/ponto'
     | '/relatorios-acessos'
     | '/relatorios-humor'
     | '/solicitar-ausencia'
@@ -803,6 +813,7 @@ export interface FileRouteTypes {
     | '/parceiros'
     | '/pendencias'
     | '/perfil'
+    | '/ponto'
     | '/relatorios-acessos'
     | '/relatorios-humor'
     | '/solicitar-ausencia'
@@ -873,6 +884,7 @@ export interface FileRouteTypes {
     | '/_authenticated/parceiros'
     | '/_authenticated/pendencias'
     | '/_authenticated/perfil'
+    | '/_authenticated/ponto'
     | '/_authenticated/relatorios-acessos'
     | '/_authenticated/relatorios-humor'
     | '/_authenticated/solicitar-ausencia'
@@ -1075,6 +1087,13 @@ declare module '@tanstack/react-router' {
       path: '/perfil'
       fullPath: '/perfil'
       preLoaderRoute: typeof AuthenticatedPerfilRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ponto': {
+      id: '/_authenticated/ponto'
+      path: '/ponto'
+      fullPath: '/ponto'
+      preLoaderRoute: typeof AuthenticatedPontoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/relatorios-acessos': {
@@ -1614,6 +1633,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedParceirosRoute: typeof AuthenticatedParceirosRoute
   AuthenticatedPendenciasRoute: typeof AuthenticatedPendenciasRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRoute
+  AuthenticatedPontoRoute: typeof AuthenticatedPontoRoute
   AuthenticatedRelatoriosAcessosRoute: typeof AuthenticatedRelatoriosAcessosRoute
   AuthenticatedRelatoriosHumorRoute: typeof AuthenticatedRelatoriosHumorRoute
   AuthenticatedSolicitarAusenciaRoute: typeof AuthenticatedSolicitarAusenciaRoute
@@ -1645,6 +1665,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedParceirosRoute: AuthenticatedParceirosRoute,
   AuthenticatedPendenciasRoute: AuthenticatedPendenciasRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRoute,
+  AuthenticatedPontoRoute: AuthenticatedPontoRoute,
   AuthenticatedRelatoriosAcessosRoute: AuthenticatedRelatoriosAcessosRoute,
   AuthenticatedRelatoriosHumorRoute: AuthenticatedRelatoriosHumorRoute,
   AuthenticatedSolicitarAusenciaRoute: AuthenticatedSolicitarAusenciaRoute,
