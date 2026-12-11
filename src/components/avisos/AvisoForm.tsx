@@ -15,9 +15,6 @@ import { avisoPermiteInteracao, avisosKey, departamentosDestinatarios, perfisRem
 import { brasiliaParaUtc, statusAviso, TITULO_MAX, utcParaBrasilia } from "@/lib/avisos-rules";
 import { AvisoEtiqueta } from "./AvisoEtiqueta";
 import { AvisoHtml } from "./AvisoLeitura";
-import { ListaAnexos, type AnexoExibido } from "./AvisoAnexos";
-import { anexarPdf, anexosAvisoKey, listarAnexos, removerAnexo } from "@/lib/avisos-anexos";
-import { erroAnexo } from "@/lib/avisos-anexos.rules";
 import { formatarDataBrasilia } from "@/lib/avisos-rules";
 
 export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: () => void; aviso?: AvisoEnviado | null }) {
@@ -43,31 +40,6 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
   const podeInteracao = Boolean(me.data?.can("avisos.interacao"));
   const [permiteInteracao, setPermiteInteracao] = useState(false);
   const [interacaoOriginal, setInteracaoOriginal] = useState(false);
-  // Attachments (PDF): saved ones can be removed, new ones are sent right after the notice is saved.
-  const podeAnexar = !aviso || aviso.tipo === "comum";
-  const anexosSalvos = useQuery({ queryKey: anexosAvisoKey(aviso?.id ?? ""), queryFn: () => listarAnexos(aviso!.id), enabled: open && Boolean(aviso?.id) && podeAnexar });
-  const [anexosRemovidos, setAnexosRemovidos] = useState<string[]>([]);
-  const [anexosNovos, setAnexosNovos] = useState<{ chave: string; arquivo: File }[]>([]);
-  const salvosMantidos = (anexosSalvos.data ?? []).filter((a) => !anexosRemovidos.includes(a.id));
-  const anexosExibidos: AnexoExibido[] = [
-    ...salvosMantidos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho_bytes, caminho: a.caminho })),
-    ...anexosNovos.map((a) => ({ chave: a.chave, nome: a.arquivo.name, tamanho: a.arquivo.size })),
-  ];
-  const anexar = (arquivos: File[]) => {
-    let total = anexosExibidos.length;
-    const aceitos: { chave: string; arquivo: File }[] = [];
-    for (const arquivo of arquivos) {
-      const erro = erroAnexo(arquivo, total);
-      if (erro) { toast.error(`${arquivo.name}: ${erro}`); continue; }
-      aceitos.push({ chave: `novo-${Date.now()}-${total}`, arquivo });
-      total += 1;
-    }
-    if (aceitos.length) setAnexosNovos((atuais) => [...atuais, ...aceitos]);
-  };
-  const removerDaLista = (chave: string) => {
-    if (chave.startsWith("novo-")) setAnexosNovos((atuais) => atuais.filter((a) => a.chave !== chave));
-    else setAnexosRemovidos((ids) => [...ids, chave]);
-  };
   useEffect(() => {
     if (!open) return;
     setPermiteInteracao(false); setInteracaoOriginal(false);
@@ -77,7 +49,6 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
   useEffect(() => {
     if (!open) return;
     setPreview(false);
-    setAnexosRemovidos([]); setAnexosNovos([]);
     setDestino(aviso?.departamentos_ids?.length ? "departamentos" : "todos");
     setDepartamentosIds(aviso?.departamentos_ids ?? []);
     setBuscaDepartamento("");
@@ -101,20 +72,10 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
       if (destino === "departamentos" && departamentosIds.length === 0) throw new Error("Selecione pelo menos um departamento.");
       if (quando === "agendar" && !agendarEm && !publicado) throw new Error("Informe a data e hora do agendamento.");
       const publicarEm = publicado && aviso ? aviso.publicar_em : quando === "agora" ? new Date().toISOString() : brasiliaParaUtc(agendarEm);
-      const id = await salvarAviso({ perfil_id: perfilId, titulo, mensagem, publicar_em: publicarEm, expira_em: expiraEm ? brasiliaParaUtc(expiraEm) : null, tipo: aviso?.tipo ?? "comum", exige_confirmacao: exigeConfirmacao, importante, ...(permiteInteracao !== interacaoOriginal ? { permite_interacao: permiteInteracao } : {}), departamentos_ids: destino === "todos" ? [] : departamentosIds }, aviso?.id);
-      // The notice is already saved here: an attachment failure is reported without asking to save again.
-      try {
-        for (const a of (anexosSalvos.data ?? []).filter((x) => anexosRemovidos.includes(x.id))) await removerAnexo(a);
-        let total = salvosMantidos.length;
-        for (const a of anexosNovos) { await anexarPdf(id, a.arquivo, total); total += 1; }
-        return null;
-      } catch (e) {
-        return (e as Error).message;
-      }
+      await salvarAviso({ perfil_id: perfilId, titulo, mensagem, publicar_em: publicarEm, expira_em: expiraEm ? brasiliaParaUtc(expiraEm) : null, tipo: aviso?.tipo ?? "comum", exige_confirmacao: exigeConfirmacao, importante, ...(permiteInteracao !== interacaoOriginal ? { permite_interacao: permiteInteracao } : {}), departamentos_ids: destino === "todos" ? [] : departamentosIds }, aviso?.id);
     },
-    onSuccess: async (falhaAnexo) => {
-      if (falhaAnexo) toast.warning(`O aviso foi salvo, mas houve um problema nos anexos: ${falhaAnexo} Abra o aviso em Enviados para anexar de novo.`, { duration: 12000 });
-      else toast.success(aviso ? "Aviso atualizado." : quando === "agora" ? "Aviso publicado." : "Aviso agendado.");
+    onSuccess: async () => {
+      toast.success(aviso ? "Aviso atualizado." : quando === "agora" ? "Aviso publicado." : "Aviso agendado.");
       await qc.invalidateQueries({ queryKey: avisosKey });
       onClose();
     },
@@ -140,7 +101,6 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
               {formatarDataBrasilia(quando === "agendar" && agendarEm ? brasiliaParaUtc(agendarEm) : new Date().toISOString())}
             </p>
             <AvisoHtml html={mensagem} />
-            <ListaAnexos anexos={anexosExibidos} />
             <p className="mt-4 text-sm text-muted-foreground">Para: {destino === "todos" ? "Todos os profissionais ativos" : departamentos.data?.filter((d) => departamentosIds.includes(d.id)).map((d) => d.nome).join(", ")}</p>
           </div>
         ) : (
@@ -187,8 +147,7 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
             </div>
             <div className="grid gap-2">
               <Label>Mensagem</Label>
-              <EditorTexto initial={mensagem} onChange={setMensagem} permitirGif permitirMencao {...(podeAnexar ? { onAnexar: anexar } : {})} />
-              <ListaAnexos anexos={anexosExibidos} onRemover={removerDaLista} />
+              <EditorTexto initial={mensagem} onChange={setMensagem} permitirGif permitirMencao />
             </div>
             {!publicado && (
               <div className="grid gap-2">

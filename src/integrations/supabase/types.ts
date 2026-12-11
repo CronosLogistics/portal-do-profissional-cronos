@@ -120,45 +120,6 @@ export type Database = {
           },
         ]
       }
-      avisos_anexos: {
-        Row: {
-          aviso_id: string
-          caminho: string
-          criado_em: string
-          criado_por: string
-          id: string
-          nome: string
-          tamanho_bytes: number
-        }
-        ComputedFields: never
-        Insert: {
-          aviso_id: string
-          caminho: string
-          criado_em?: string
-          criado_por?: string
-          id?: string
-          nome: string
-          tamanho_bytes: number
-        }
-        Update: {
-          aviso_id?: string
-          caminho?: string
-          criado_em?: string
-          criado_por?: string
-          id?: string
-          nome?: string
-          tamanho_bytes?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "avisos_anexos_aviso_id_fkey"
-            columns: ["aviso_id"]
-            isOneToOne: false
-            referencedRelation: "avisos"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       avisos_comentarios: {
         Row: {
           aviso_id: string
@@ -2551,8 +2512,6 @@ export type Database = {
         Args: { _fim: string; _inicio: string }
         Returns: Json
       }
-      pode_anexar_aviso: { Args: { _aviso: string }; Returns: boolean }
-      pode_anexar_aviso_caminho: { Args: { _nome: string }; Returns: boolean }
       pode_editar_organograma: {
         Args: Record<PropertyKey, never>
         Returns: boolean

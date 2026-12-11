@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { criarIdCliente } from "@/lib/client-id";
-import { apagarArquivosDoAviso } from "@/lib/avisos-anexos";
 
 /** Avisos lidos e gravados pelo navegador; o banco aplica permissões, limpeza do HTML e regras de status. */
 export type AvisoRecebido = {
@@ -119,7 +118,6 @@ export async function salvarAviso(dados: DadosAviso, id?: string) {
   if (!dados.perfil_id) throw new Error("Escolha o perfil remetente.");
   // Tipo só vale na criação; o banco trava depois e confere a permissão do Insider.
   const { tipo, ...resto } = dados;
-  // New notices get their id here so attachments can be sent right after saving.
   const novoId = id ?? criarIdCliente();
   const { error } = id
     ? await supabase.from("avisos").update({ ...resto, titulo }).eq("id", id)
@@ -134,7 +132,6 @@ export async function arquivarAviso(id: string) {
 }
 
 export async function cancelarAviso(id: string) {
-  await apagarArquivosDoAviso(id);
   const { error } = await supabase.from("avisos").delete().eq("id", id);
   if (error) throw amigavel(error.message);
 }

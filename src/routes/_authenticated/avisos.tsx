@@ -208,7 +208,7 @@ function Enviados({ onEdit }: { onEdit: (a: AvisoEnviado) => void }) {
               {a.exige_confirmacao && me.data?.can("avisos.confirmacao") && <Button size="sm" variant="outline" onClick={() => setAcompanhamento(a.id)}><CheckCheck />Acompanhar leituras</Button>}
               {(st === "Agendado" || st === "Publicado") && <Button size="sm" variant="ghost" onClick={() => onEdit(a)}><Pencil />{st === "Agendado" ? "Editar" : "Corrigir"}</Button>}
               {st === "Agendado" && <Button size="sm" variant="ghost" onClick={() => setConfirmar({ tipo: "cancelar", aviso: a })}><Trash2 />Cancelar</Button>}
-              {st === "Arquivado" && <Button size="sm" variant="ghost" onClick={() => setVisualizando({ titulo: a.titulo, mensagem: a.mensagem, perfil_nome: rotuloRemetente(a.perfil_nome, a.autor_nome), publicar_em: a.publicar_em, editado_em: a.editado_em, tipo: a.tipo, anexos_aviso_id: a.id, ...(a.importante ? { importante: true } : {}) })}><Eye />Visualizar</Button>}
+              {st === "Arquivado" && <Button size="sm" variant="ghost" onClick={() => setVisualizando({ titulo: a.titulo, mensagem: a.mensagem, perfil_nome: rotuloRemetente(a.perfil_nome, a.autor_nome), publicar_em: a.publicar_em, editado_em: a.editado_em, tipo: a.tipo, ...(a.importante ? { importante: true } : {}) })}><Eye />Visualizar</Button>}
               {(st === "Publicado" || st === "Expirado") && <Button size="sm" variant="ghost" onClick={() => setConfirmar({ tipo: "arquivar", aviso: a })}><Archive />Arquivar</Button>}
             </div>
           </article>
