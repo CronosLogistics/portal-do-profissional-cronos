@@ -75,7 +75,7 @@ export function extrairTokensOAuth(
     );
   }
   const refresh_token = params.get("refresh_token") ?? undefined;
-  return { access_token, refresh_token };
+  return { access_token, ...(refresh_token !== undefined ? { refresh_token } : {}) };
 }
 
 export function montarUrlBrokerOAuth(portalUrl: string, redirectUri: string, state: string): string {

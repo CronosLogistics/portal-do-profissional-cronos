@@ -204,7 +204,7 @@ async function invocar<T>(opts: {
     const response = await opts.fetchImpl(url, {
       method: opts.method,
       headers,
-      body,
+      ...(body !== undefined ? { body } : {}),
     });
     return (await lerRespostaServerFn(response)) as T;
   } catch (e) {

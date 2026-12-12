@@ -110,7 +110,7 @@ function clientFake(parcial: Partial<PontoCargaPortalClient> = {}): PontoCargaPo
     })),
     gravarStaging: vi.fn(async () => ({
       cargaId: "11111111-1111-4111-8111-111111111111",
-      status: "dry_run",
+      status: "dry_run" as const,
       totalLinhas: 150,
       temErros: false,
       preview: previewOk(),
@@ -507,7 +507,7 @@ describe("criarClientePortalCargaPonto — Entra + HTTP", () => {
   });
 
   it("autenticarComEntra envia Bearer e Origin do Portal hospedado", async () => {
-    const fetchImpl = vi.fn(async () => {
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
       throw new Error("Forbidden");
     });
     const client = criarClientePortalCargaPonto({

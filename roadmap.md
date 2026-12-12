@@ -176,3 +176,7 @@
 ## Migrações de ponto 82 e 83
 - [x] Aplicar as duas migrações sem alterar os arquivos originais; estruturas e bloqueio de acesso direto confirmados no Lovable Cloud, sem cargas ou mapeamentos importados.
 - [x] Validar compilação automática e 82 testes de importação, acesso, conferência, aplicação e reversão; um teste depende de planilha local ausente e foi ignorado. Não foi feita importação real nem teste da interface.
+
+## Migrações 85 e 86
+- [x] Corrigir o encadeamento dos registros auxiliares sem modificar o SQL original; compilação aprovada e 42 testes de carga/aplicação/reversão aprovados.
+- [ ] Aplicar a remoção corrigida dos anexos prevista na 85 junto com a 86. Aguarda permissão para exclusão de tabela; a 85 original tenta excluir uma função antes das políticas que dependem dela. Nenhuma mudança foi aplicada ao banco.

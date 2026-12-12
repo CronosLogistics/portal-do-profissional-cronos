@@ -132,7 +132,7 @@ export function resolverPortalUrl(args: {
     throw new Error('Use --destino producao (único destino suportado).');
   }
   const env = args.env ?? {};
-  const raw = args.portalUrlArg?.trim() || env.PORTAL_URL_PRODUCAO?.trim() || "";
+  const raw = args.portalUrlArg?.trim() || env["PORTAL_URL_PRODUCAO"]?.trim() || "";
   if (!raw) {
     throw new Error(
       "Destino produção exige --portal-url ou a variável PORTAL_URL_PRODUCAO (nunca há padrão).",
@@ -157,7 +157,7 @@ export function resolverAuthUrl(args: {
   const env = args.env ?? {};
   const raw =
     args.authUrlArg?.trim() ||
-    env.PORTAL_URL_AUTH?.trim() ||
+    env["PORTAL_URL_AUTH"]?.trim() ||
     args.portalUrl;
   return exigirUrlPortalHospedado(raw, "A URL de autenticação Entra");
 }

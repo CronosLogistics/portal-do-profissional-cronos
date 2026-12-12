@@ -18,7 +18,7 @@ export default defineConfig({
     // IDs estáveis só para ponto-mapeamento.functions.ts — habilita o CLI local
     // sem relaxar CSRF. Demais server functions continuam com hash padrão.
     serverFns: {
-      generateFunctionId: ({ filename, functionName }) => {
+      generateFunctionId: ({ filename, functionName }: { filename: string; functionName: string }) => {
         if (!arquivoEhPontoMapeamentoFunctions(filename)) return undefined;
         return idServerFnPontoCarga(functionName);
       },
