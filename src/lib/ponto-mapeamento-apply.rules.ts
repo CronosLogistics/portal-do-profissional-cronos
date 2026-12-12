@@ -69,16 +69,24 @@ export function erroAmigavelPontoApply(erro: unknown): Error {
   if (m.includes("check constraint") || m.includes("23514") || m.includes("participa_id")) {
     return new Error("Há inconsistência de participação/ID ao gravar o mapeamento definitivo.");
   }
-  if (m.includes("row-level security") || m.includes("rls")) {
+  if (
+    m.includes("row-level security") ||
+    m.includes("segurança em nível de linha") ||
+    m.includes("seguranca em nivel de linha") ||
+    /\brls\b/.test(m)
+  ) {
     return new Error("A gravação no mapeamento definitivo foi bloqueada por segurança (RLS).");
   }
+  if (m.includes("must be owner") || m.includes("deve ser o dono") || m.includes("must be owner of")) {
+    return new Error("Sem permissão de dono da tabela para concluir a aplicação da carga.");
+  }
   if (m.includes("could not find the function") || (m.includes("function") && m.includes("does not exist"))) {
-    return new Error("A função de aplicação da carga não está disponível no banco. Publique a migration 0086.");
+    return new Error("A função de aplicação da carga não está disponível no banco. Publique a migration 0088.");
   }
   if (m.includes("statement timeout") || m.includes("57014") || m.includes("canceling statement")) {
     return new Error("A aplicação excedeu o tempo limite do banco. Tente novamente.");
   }
-  if (m.includes("permission denied") || m.includes("42501")) {
+  if (m.includes("permission denied") || m.includes("permissão negada") || m.includes("permissao negada") || m.includes("42501")) {
     return new Error("Sem permissão no banco para concluir a aplicação da carga.");
   }
   if (m.includes("não foi possível concluir a aplicação")) {
@@ -89,11 +97,43 @@ export function erroAmigavelPontoApply(erro: unknown): Error {
     erro && typeof erro === "object" && "code" in erro
       ? String((erro as { code: unknown }).code ?? "").trim()
       : "";
-  console.error("[ponto-apply] falha operacional", code ? { code } : undefined);
+  const detalhe = sanitizarDetalheApply(bruto);
+  console.error("[ponto-apply] falha operacional", code || detalhe ? { code, detalhe } : undefined);
+  const sufixo = [code, detalhe].filter(Boolean).join(": ");
   return new Error(
-    code
-      ? `Não foi possível concluir a operação no mapeamento definitivo (${code}). Tente novamente.`
+    sufixo
+      ? `Não foi possível concluir a operação no mapeamento definitivo (${sufixo}). Tente novamente.`
       : "Não foi possível concluir a operação no mapeamento definitivo. Tente novamente.",
+  );
+}
+
+/** Recorte curto da falha SQL, sem IDs Tangerino nem e-mails. */
+export function sanitizarDetalheApply(bruto: string): string {
+  let t = String(bruto ?? "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/\b\d{6,}\b/g, "[id]")
+    .replace(/tangerino[_ ]?id\s*[:=]\s*\S+/gi, "tangerino_id=[redigido]")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (t.length > 180) t = `${t.slice(0, 177)}...`;
+  return t;
+}
+
+export function mensagemApplyJaAmigavel(mensagem: string): boolean {
+  const m = mensagem.trim();
+  return (
+    m.startsWith("A carga precisa") ||
+    m.startsWith("Substituição total") ||
+    m.startsWith("Carga não encontrada") ||
+    m.startsWith("Acesso") ||
+    m.startsWith("Não foi possível concluir") ||
+    m.startsWith("A carga não passou") ||
+    m.startsWith("Há conflito") ||
+    m.startsWith("Há inconsistência") ||
+    m.startsWith("A gravação") ||
+    m.startsWith("A função de aplicação") ||
+    m.startsWith("A aplicação excedeu") ||
+    m.startsWith("Sem permissão")
   );
 }
 

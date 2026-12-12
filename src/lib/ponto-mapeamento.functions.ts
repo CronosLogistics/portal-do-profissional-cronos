@@ -12,6 +12,7 @@ import {
 import {
   erroAmigavelPontoApply,
   garantirRespostaApplySegura,
+  mensagemApplyJaAmigavel,
   validarUuidCargaPonto,
   type ResultadoAplicacaoCargaPonto,
   type ResultadoReversaoCargaPonto,
@@ -216,15 +217,7 @@ export const aplicarCargaImportacaoPonto = createServerFn({ method: "POST" })
       const { aplicarCargaPontoNoBanco } = await import("@/lib/ponto-mapeamento-apply.server");
       return garantirRespostaApplySegura(await aplicarCargaPontoNoBanco(data.cargaId));
     } catch (e) {
-      if (
-        e instanceof Error &&
-        (e.message.startsWith("A carga precisa") ||
-          e.message.startsWith("Substituição total") ||
-          e.message.startsWith("Carga não encontrada") ||
-          e.message.startsWith("Acesso") ||
-          e.message.startsWith("Não foi possível concluir a aplicação") ||
-          e.message.startsWith("A carga não passou"))
-      ) {
+      if (e instanceof Error && mensagemApplyJaAmigavel(e.message)) {
         throw e;
       }
       throw erroAmigavelPontoApply(e);

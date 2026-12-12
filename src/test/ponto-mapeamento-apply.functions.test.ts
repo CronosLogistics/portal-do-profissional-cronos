@@ -129,6 +129,15 @@ describe("regras apply/revert", () => {
     expect(erroAmigavelPontoApply({ message: "Carga não está pronta para apply (status=dry_run)" }).message).toMatch(
       /pronta/i,
     );
+    expect(
+      erroAmigavelPontoApply({
+        message: "must be owner of table ponto_mapeamento",
+        code: "42501",
+      }).message,
+    ).toMatch(/dono da tabela/i);
+    expect(
+      erroAmigavelPontoApply({ message: "erro interno xyz tangerino_id=999999", code: "XX000" }).message,
+    ).not.toContain("999999");
   });
 });
 
