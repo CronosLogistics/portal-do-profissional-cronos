@@ -610,6 +610,13 @@
       "when": 1797200000000,
       "tag": "0086_ponto_mapeamento_apply_robusto",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797200000001,
+      "tag": "0087_remover_anexos_avisos_ordem_dependencias",
+      "breakpoints": true
     }
   ]
 }

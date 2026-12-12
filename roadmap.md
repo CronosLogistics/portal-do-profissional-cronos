@@ -179,4 +179,5 @@
 
 ## Migrações 85 e 86
 - [x] Corrigir o encadeamento dos registros auxiliares sem modificar o SQL original; compilação aprovada e 42 testes de carga/aplicação/reversão aprovados.
-- [ ] Aplicar a remoção corrigida dos anexos prevista na 85 junto com a 86. Aguarda permissão para exclusão de tabela; a 85 original tenta excluir uma função antes das políticas que dependem dela. Nenhuma mudança foi aplicada ao banco.
+- [x] Aplicar a 86 e a remoção corrigida dos anexos prevista na 85, por migração auxiliar 87; tabela/funções/políticas de anexos removidas e retorno/permissões de apply/revert confirmados no banco. 61 testes aprovados e compilação automática OK; nenhuma carga real aplicada e interface não exercitada.
+- [ ] Remover o bucket privado vazio dos antigos PDFs. A exclusão foi bloqueada pela proteção do Storage; aguarda ferramenta de exclusão via Storage API ou remoção no painel de Storage. Nenhum arquivo armazenado; políticas de acesso removidas.
