@@ -64,6 +64,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("drizzle/migrations/0083_ponto_mapeamento_staging.sql", "utf8"));
   await db.exec(readFileSync("drizzle/migrations/0086_ponto_mapeamento_apply_robusto.sql", "utf8"));
   await db.exec(readFileSync("drizzle/migrations/0088_ponto_mapeamento_apply_sem_alter_trigger.sql", "utf8"));
+  await db.exec(readFileSync("drizzle/migrations/0090_ponto_mapeamento_delete_com_where.sql", "utf8"));
   await db.exec(`
     GRANT ALL ON TABLE public.ponto_mapeamento, public.ponto_mapeamento_cargas, public.ponto_mapeamento_carga_linhas TO service_role;
     GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;

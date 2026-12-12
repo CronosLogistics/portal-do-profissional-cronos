@@ -631,6 +631,13 @@
       "when": 1797300000001,
       "tag": "0089_aplicar_pendente_ponto_88",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0090_ponto_mapeamento_delete_com_where",
+      "breakpoints": true
     }
   ]
 }
