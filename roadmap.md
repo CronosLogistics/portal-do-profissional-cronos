@@ -184,3 +184,6 @@
 
 ## Migração de ponto 90
 - [x] Aplicar a única migração pendente, 90, sem modificar seu SQL; registro auxiliar 91 acionou a execução. Funções e execução restrita ao serviço confirmadas no banco, 13 testes de aplicação/reversão aprovados e compilação automática OK. Nenhuma carga real importada ou revertida; interface não exercitada.
+
+## Migração de Ponto 92
+- [x] Aplicar a 92 sem alterar seu conteúdo, acionada pelo registro auxiliar 93; histórico confirmado, 20 testes de permissões e bloqueios aprovados e compilação automática OK. Nenhuma carga de ponto importada e menu não exercitado em sessão autenticada nesta verificação.
