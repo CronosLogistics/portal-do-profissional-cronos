@@ -16,6 +16,9 @@ export function permissoesDepartamento(f: Record<string, unknown>, nivel: NivelD
   const escolhas = valores(f[COLUNAS[nivel]]);
   const codigos = escolhas.flatMap(p => MAPA[p] ? [MAPA[p]] : []);
   if (nivel !== "liderado" && escolhas.some(p => p === "Visualizar pendências" || p === "Visualizar pendências dos liderados")) codigos.push("pendencias.liderados");
+  if (nivel === "lider" || nivel === "coordenador" || nivel === "supervisor") {
+    if (escolhas.some(p => p === "Consultar ponto dos liderados")) codigos.push("ponto.liderados");
+  }
   return [...new Set(codigos)];
 }
 export type SnapshotDepartamentos = {

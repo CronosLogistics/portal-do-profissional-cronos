@@ -12,9 +12,13 @@ describe("perfis de acesso", () => {
   });
   it("perfil Administrador tem todas as permissões", () => {
     expect(permissoesEfetivas(true, [adm])).toContain("admin.perfis");
-    expect(permissoesEfetivas(true, [adm])).toHaveLength(11);
+    expect(permissoesEfetivas(true, [adm])).toHaveLength(12);
     expect(permissoesEfetivas(true, [adm])).toContain("avisos.confirmacao");
     expect(permissoesEfetivas(true, [adm])).toContain("formularios.gerenciar");
+    expect(permissoesEfetivas(true, [adm])).toContain("ponto.liderados");
+  });
+  it("administrador departamental não recebe ponto.liderados só por admin.*", () => {
+    expect(permissoesEfetivas(true, [{ id: "dept-admin", nome: "TI — Coordenador/Gerente", ativo: true, sistema: false, permissoes: ["admin.usuarios", "admin.perfis"] }])).toEqual([]);
   });
   it("profissional inativo perde o efeito de todos os perfis", () => {
     expect(permissoesEfetivas(false, [adm, gp])).toEqual([]);

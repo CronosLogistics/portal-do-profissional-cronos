@@ -36,6 +36,14 @@ describe("setores e hierarquia do SharePoint", () => {
     expect(permissoesDepartamento({ Permiss_x00f5_esdosLiderados: ["Permitir interação em avisos"] }, "liderado")).toEqual(["avisos.interacao"]);
     expect(permissoesDepartamento({ Permiss_x00f5_esdosLiderados: ["Permitir interação em avisos"] }, "supervisor")).toEqual([]);
   });
+  it("consulta de ponto dos liderados vale só para líder, coordenador e supervisor", () => {
+    const opcao = ["Consultar ponto dos liderados"];
+    expect(permissoesDepartamento({ Permiss_x00f5_esdoL_x00ed_der: opcao }, "lider")).toEqual(["ponto.liderados"]);
+    expect(permissoesDepartamento({ Permiss_x00e3_odoCoordenador: opcao }, "coordenador")).toEqual(["ponto.liderados"]);
+    expect(permissoesDepartamento({ Permiss_x00f5_esdoSupervisor: opcao }, "supervisor")).toEqual(["ponto.liderados"]);
+    expect(permissoesDepartamento({ Permiss_x00f5_esdosLiderados: opcao }, "liderado")).toEqual([]);
+    expect(permissoesDepartamento({ Permiss_x00e3_odoCoordenador: ["Visualizar pendências"] }, "coordenador")).toEqual(["pendencias.liderados"]);
+  });
   it("usa departamento atual em vez do departamento de contratação", () => {
     const novo = { id: "31", fields: { ...departamento.fields, Title: "Departamento atual" } };
     const p = { ...profissional, fields: { ...profissional.fields, DEPARTAMENTOATUALLookupId: "31" } };

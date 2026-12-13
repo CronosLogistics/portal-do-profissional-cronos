@@ -645,6 +645,13 @@
       "when": 1797400000001,
       "tag": "0091_aplicar_pendente_ponto_90",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0092_ponto_liderados_permissao",
+      "breakpoints": true
     }
   ]
 }

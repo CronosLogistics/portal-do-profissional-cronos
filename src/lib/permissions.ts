@@ -14,6 +14,7 @@ export const PERMISSOES = [
   { codigo: "documentos.gerenciar", nome: "Gerenciar documentos", descricao: "Incluir, editar e remover links na página Documentos." },
   { codigo: "formularios.gerenciar", nome: "Gerenciar formulários", descricao: "Gerenciar links, criar questionários internos e consultar resultados respeitando o anonimato." },
   { codigo: "pendencias.liderados", nome: "Visualizar pendências dos liderados", descricao: "Consultar pendências dos níveis abaixo na hierarquia do departamento, conforme o SharePoint." },
+  { codigo: "ponto.liderados", nome: "Consultar ponto dos liderados", descricao: "Consultar registros de ponto dos liderados da própria hierarquia, conforme o SharePoint. Não concede o controle de ponto de outros departamentos." },
 ] as const;
 
 /** "acessos.relatorios" is derived (admins, individual grants, Gestão de Pessoas/Qualidade departments), not assignable to profiles. */

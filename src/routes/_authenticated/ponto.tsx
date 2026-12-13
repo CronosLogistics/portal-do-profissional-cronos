@@ -15,7 +15,7 @@ import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/p
 export const Route = createFileRoute("/_authenticated/ponto")({
   beforeLoad: async ({ context }) => {
     const me = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (!me?.isAdmin) throw redirect({ to: "/" });
+    if (!me?.can("ponto.liderados")) throw redirect({ to: "/" });
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(escopoPontoQuery),
   pendingComponent: () => (

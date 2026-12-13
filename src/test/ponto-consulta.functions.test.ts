@@ -34,8 +34,14 @@ import { consultarBatidasLideradoPonto, listarEscopoConsultaPonto } from "@/lib/
 
 type Handler = (args: {
   data?: unknown;
-  context: { userId: string; supabase: unknown };
+  context: { userId: string; supabase: { rpc: ReturnType<typeof vi.fn> } };
 }) => Promise<unknown>;
+
+function supabaseComPermissao(permitido: boolean) {
+  return {
+    rpc: vi.fn(async () => ({ data: permitido, error: null })),
+  };
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -53,9 +59,11 @@ describe("listarEscopoConsultaPonto", () => {
       ],
       erro: null,
     });
+    const supabase = supabaseComPermissao(true);
     const out = await (listarEscopoConsultaPonto as unknown as Handler)({
-      context: { userId: "user-1", supabase: {} },
+      context: { userId: "user-1", supabase },
     });
+    expect(supabase.rpc).toHaveBeenCalledWith("tem_permissao", { _permissao: "ponto.liderados" });
     expect(listarEscopoConsultaPontoNoBanco).toHaveBeenCalledWith("user-1");
     expect(out).toEqual({
       temLiderados: true,
@@ -78,9 +86,18 @@ describe("listarEscopoConsultaPonto", () => {
     });
     await expect(
       (listarEscopoConsultaPonto as unknown as Handler)({
-        context: { userId: "user-1", supabase: {} },
+        context: { userId: "user-1", supabase: supabaseComPermissao(true) },
       }),
     ).rejects.toThrow(/escopo de ponto/i);
+  });
+
+  it("recusa usuário sem ponto.liderados antes de ler o escopo", async () => {
+    await expect(
+      (listarEscopoConsultaPonto as unknown as Handler)({
+        context: { userId: "user-1", supabase: supabaseComPermissao(false) },
+      }),
+    ).rejects.toThrow("Acesso negado.");
+    expect(listarEscopoConsultaPontoNoBanco).not.toHaveBeenCalled();
   });
 });
 
@@ -108,10 +125,12 @@ describe("consultarBatidasLideradoPonto", () => {
       dataInicio: "2026-03-01",
       dataFim: "2026-03-07",
     };
+    const supabase = supabaseComPermissao(true);
     const out = await (consultarBatidasLideradoPonto as unknown as Handler)({
       data,
-      context: { userId: "user-1", supabase: {} },
+      context: { userId: "user-1", supabase },
     });
+    expect(supabase.rpc).toHaveBeenCalledWith("tem_permissao", { _permissao: "ponto.liderados" });
     expect(consultarBatidasDoLideradoNoServidor).toHaveBeenCalledWith("user-1", data);
     expect(respostaContemCampoTangerino(out)).toBe(false);
     expect(JSON.stringify(out)).not.toMatch(/employeeId|tangerino/i);
@@ -124,6 +143,16 @@ describe("consultarBatidasLideradoPonto", () => {
     expect(() =>
       validator!({ email: "x", dataInicio: "2026-03-01", dataFim: "2026-03-01" }),
     ).toThrow(/ponto deste profissional/i);
+    expect(consultarBatidasDoLideradoNoServidor).not.toHaveBeenCalled();
+  });
+
+  it("chamada direta sem permissão é bloqueada antes do servidor de consulta", async () => {
+    await expect(
+      (consultarBatidasLideradoPonto as unknown as Handler)({
+        data: { email: "clt@cronos.test", dataInicio: "2026-03-01", dataFim: "2026-03-07" },
+        context: { userId: "admin-1", supabase: supabaseComPermissao(false) },
+      }),
+    ).rejects.toThrow("Acesso negado.");
     expect(consultarBatidasDoLideradoNoServidor).not.toHaveBeenCalled();
   });
 });
