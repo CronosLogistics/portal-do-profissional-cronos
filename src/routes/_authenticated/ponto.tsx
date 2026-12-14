@@ -6,8 +6,8 @@ import { Clock, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MeuPontoPainel } from "@/components/portal/MeuPontoPainel";
+import { TabelaRegistrosPonto } from "@/components/portal/TabelaRegistrosPonto";
 import { currentUserQuery, useCurrentUser } from "@/hooks/useAuth";
 import { consultarBatidasLideradoPonto } from "@/lib/ponto-consulta.functions";
 import { cargoLiderancaPontoQuery, escopoPontoQuery, meuPontoQuery } from "@/lib/ponto-consulta-query";
@@ -64,29 +64,6 @@ function formatarDataCivil(data: string | null): string {
   if (!data) return "—";
   if (/^\d{4}-\d{2}-\d{2}$/.test(data)) return data.split("-").reverse().join("/");
   return data;
-}
-
-function formatarHoraIso(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "—";
-  return d.toLocaleTimeString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function rotuloStatus(status: string | null): string {
-  if (!status) return "—";
-  const mapa: Record<string, string> = {
-    APPROVED: "Aprovado",
-    PENDING: "Pendente",
-    REJECTED: "Rejeitado",
-    REPROVED: "Reprovado",
-    CANCELLED: "Cancelado",
-  };
-  return mapa[status] ?? status;
 }
 
 function PontoPage() {
@@ -377,28 +354,7 @@ function ListaBatidas({
           <p className="text-sm">Nenhum registro de ponto neste período.</p>
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Data</TableHead>
-              <TableHead>Entrada</TableHead>
-              <TableHead>Saída</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Nome</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {batidas.map((b, i) => (
-              <TableRow key={b.id ?? `${b.date}-${b.entradaIso}-${i}`}>
-                <TableCell className="whitespace-nowrap">{formatarDataCivil(b.date)}</TableCell>
-                <TableCell className="whitespace-nowrap">{formatarHoraIso(b.entradaIso)}</TableCell>
-                <TableCell className="whitespace-nowrap">{formatarHoraIso(b.saidaIso)}</TableCell>
-                <TableCell className="whitespace-nowrap">{rotuloStatus(b.status)}</TableCell>
-                <TableCell className="min-w-40">{b.nome ?? "—"}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <TabelaRegistrosPonto batidas={batidas} />
       )}
     </section>
   );
