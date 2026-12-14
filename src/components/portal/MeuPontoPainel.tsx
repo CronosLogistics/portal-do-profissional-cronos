@@ -108,6 +108,7 @@ export function MeuPontoPainel({
         <Indicador titulo="Última batida" valor={formatarHoraMeuPonto(resultado.ultimaBatidaIso)} />
         <Indicador
           titulo="Saída prevista"
+          detalhe="Horário original da escala"
           valor={
             escalaHistoricaIndisponivel
               ? "Sem escala histórica"
@@ -121,7 +122,17 @@ export function MeuPontoPainel({
           }
         />
         <Indicador
+          titulo="Saída real"
+          detalhe="Ajustada pela primeira entrada"
+          valor={
+            resultado.saidaRealDisponivel
+              ? formatarHoraMeuPonto(resultado.saidaRealIso)
+              : "Indisponível"
+          }
+        />
+        <Indicador
           titulo="Tempo restante"
+          detalhe="Calculado pela saída prevista"
           valor={
             resultado.situacao === "encerrado"
               ? "0h 00min"
@@ -147,6 +158,10 @@ export function MeuPontoPainel({
         resultado.motivoPrevisao && (
           <p className="text-sm text-muted-foreground">{resultado.motivoPrevisao}</p>
         )}
+
+      {!resultado.saidaRealDisponivel && resultado.motivoSaidaReal && !escalaHistoricaIndisponivel && (
+        <p className="text-sm text-muted-foreground">{resultado.motivoSaidaReal}</p>
+      )}
 
       {resultado.avisos.filter((aviso) => aviso !== resultado.motivoPrevisao).length > 0 && (
         <ul className="space-y-1 text-sm text-muted-foreground">
@@ -195,11 +210,20 @@ export function MeuPontoPainel({
   );
 }
 
-function Indicador({ titulo, valor }: { titulo: string; valor: string }) {
+function Indicador({
+  titulo,
+  valor,
+  detalhe,
+}: {
+  titulo: string;
+  valor: string;
+  detalhe?: string;
+}) {
   return (
     <div className="rounded-lg border bg-card p-3">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className="mt-1 text-sm font-medium text-foreground">{valor}</p>
+      {detalhe ? <p className="mt-1 text-xs text-muted-foreground">{detalhe}</p> : null}
     </div>
   );
 }

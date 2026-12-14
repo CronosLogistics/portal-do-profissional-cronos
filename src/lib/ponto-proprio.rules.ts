@@ -67,6 +67,10 @@ export type ResultadoMeuPonto = {
   ultimaBatidaIso: string | null;
   previstoSaidaIso: string | null;
   previsaoDisponivel: boolean;
+  previstoEntradaIso: string | null;
+  saidaRealIso: string | null;
+  saidaRealDisponivel: boolean;
+  motivoSaidaReal: string | null;
   motivoPrevisao: string | null;
   codigoPrevisao: CodigoPrevisaoMeuPonto;
   tempoRestanteMs: number | null;
@@ -271,6 +275,10 @@ export function resultadoMeuPontoInelegivel(
     ultimaBatidaIso: null,
     previstoSaidaIso: null,
     previsaoDisponivel: false,
+    previstoEntradaIso: null,
+    saidaRealIso: null,
+    saidaRealDisponivel: false,
+    motivoSaidaReal: null,
     motivoPrevisao: null,
     codigoPrevisao: null,
     tempoRestanteMs: null,
@@ -382,6 +390,8 @@ export function previsaoEscalaHistoricaIndisponivel(): PrevisaoSaida {
     disponivel: false,
     previstoSaidaIso: null,
     previstoSaidaMs: null,
+    previstoEntradaIso: null,
+    previstoEntradaMs: null,
     jornadaNoturna: false,
     jornadaPrevistaMs: null,
     folga: false,
@@ -542,6 +552,8 @@ export type PrevisaoSaida = {
   disponivel: boolean;
   previstoSaidaIso: string | null;
   previstoSaidaMs: number | null;
+  previstoEntradaIso: string | null;
+  previstoEntradaMs: number | null;
   jornadaNoturna: boolean;
   jornadaPrevistaMs: number | null;
   folga: boolean;
@@ -561,6 +573,8 @@ export function calcularPrevisaoSaida(args: {
     disponivel: false,
     previstoSaidaIso: null,
     previstoSaidaMs: null,
+    previstoEntradaIso: null,
+    previstoEntradaMs: null,
     jornadaNoturna: false,
     jornadaPrevistaMs: null,
     folga: false,
@@ -590,6 +604,8 @@ export function calcularPrevisaoSaida(args: {
       disponivel: true,
       previstoSaidaIso: null,
       previstoSaidaMs: null,
+      previstoEntradaIso: null,
+      previstoEntradaMs: null,
       jornadaNoturna: false,
       jornadaPrevistaMs: null,
       folga: true,
@@ -606,6 +622,8 @@ export function calcularPrevisaoSaida(args: {
       disponivel: true,
       previstoSaidaIso: null,
       previstoSaidaMs: null,
+      previstoEntradaIso: null,
+      previstoEntradaMs: null,
       jornadaNoturna: false,
       jornadaPrevistaMs: null,
       folga: true,
@@ -636,12 +654,74 @@ export function calcularPrevisaoSaida(args: {
     disponivel: true,
     previstoSaidaIso: new Date(fimMs).toISOString(),
     previstoSaidaMs: fimMs,
+    previstoEntradaIso: inicioMs == null ? null : new Date(inicioMs).toISOString(),
+    previstoEntradaMs: inicioMs,
     jornadaNoturna,
     jornadaPrevistaMs: jornadaPrevistaDoTurno(turno),
     folga: false,
     feriado: false,
     motivo: null,
     codigo: null,
+  };
+}
+
+export const MOTIVO_SAIDA_REAL_HISTORICA =
+  "A saída real não é calculada para datas passadas, porque a escala histórica não está disponível.";
+
+export const MOTIVO_SAIDA_REAL_INDISPONIVEL =
+  "Não há escala, entrada prevista, saída prevista ou primeira entrada confiável para calcular a saída real.";
+
+export type SaidaReal = {
+  disponivel: boolean;
+  saidaRealIso: string | null;
+  saidaRealMs: number | null;
+  motivo: string | null;
+};
+
+/**
+ * Saída real = saída prevista + (primeira entrada real - entrada prevista).
+ * O atraso soma à saída prevista; a antecipação reduz o horário. A saída prevista original não muda.
+ */
+export function calcularSaidaReal(args: {
+  dataCivil: string;
+  agora?: Date;
+  primeiraEntradaIso: string | null;
+  previstoEntradaMs: number | null;
+  previstoSaidaMs: number | null;
+  previsaoDisponivel: boolean;
+  codigoPrevisao: CodigoPrevisaoMeuPonto;
+}): SaidaReal {
+  const indisponivel = (motivo: string): SaidaReal => ({
+    disponivel: false,
+    saidaRealIso: null,
+    saidaRealMs: null,
+    motivo,
+  });
+  const agora = args.agora ?? new Date();
+  if (
+    args.codigoPrevisao === CODIGO_ESCALA_HISTORICA_INDISPONIVEL ||
+    args.dataCivil < dataCivilNoFuso(agora)
+  ) {
+    return indisponivel(MOTIVO_SAIDA_REAL_HISTORICA);
+  }
+  if (
+    !args.previsaoDisponivel ||
+    args.previstoEntradaMs == null ||
+    args.previstoSaidaMs == null ||
+    !Number.isFinite(args.previstoEntradaMs) ||
+    !Number.isFinite(args.previstoSaidaMs)
+  ) {
+    return indisponivel(MOTIVO_SAIDA_REAL_INDISPONIVEL);
+  }
+  const primeiraMs = millisDeIso(args.primeiraEntradaIso);
+  if (primeiraMs == null) return indisponivel(MOTIVO_SAIDA_REAL_INDISPONIVEL);
+  const saidaRealMs = args.previstoSaidaMs + (primeiraMs - args.previstoEntradaMs);
+  if (!Number.isFinite(saidaRealMs)) return indisponivel(MOTIVO_SAIDA_REAL_INDISPONIVEL);
+  return {
+    disponivel: true,
+    saidaRealIso: new Date(saidaRealMs).toISOString(),
+    saidaRealMs,
+    motivo: null,
   };
 }
 
@@ -864,14 +944,30 @@ export function classificarMeuPonto(args: {
     const validas = marcas.filter((n): n is number => n != null);
     return validas.length ? Math.max(...validas) : null;
   })();
+  const primeiraEntradaIso = primeira?.entradaMs != null ? isoDeMillis(primeira.entradaMs) : null;
+  const previsaoDisponivel =
+    args.previsao.disponivel && !args.previsao.folga && args.previsao.previstoSaidaIso != null;
+  const saidaReal = calcularSaidaReal({
+    dataCivil: args.dataCivil,
+    agora,
+    primeiraEntradaIso,
+    previstoEntradaMs: args.previsao.previstoEntradaMs,
+    previstoSaidaMs: args.previsao.previstoSaidaMs,
+    previsaoDisponivel,
+    codigoPrevisao: args.previsao.codigo,
+  });
 
   return {
     data: args.dataCivil,
     situacao,
-    primeiraEntradaIso: primeira?.entradaMs != null ? isoDeMillis(primeira.entradaMs) : null,
+    primeiraEntradaIso,
     ultimaBatidaIso: isoDeMillis(ultimaBatidaMs),
     previstoSaidaIso: args.previsao.previstoSaidaIso,
-    previsaoDisponivel: args.previsao.disponivel && !args.previsao.folga && args.previsao.previstoSaidaIso != null,
+    previsaoDisponivel,
+    previstoEntradaIso: args.previsao.previstoEntradaIso,
+    saidaRealIso: saidaReal.saidaRealIso,
+    saidaRealDisponivel: saidaReal.disponivel,
+    motivoSaidaReal: saidaReal.motivo,
     motivoPrevisao: args.previsao.motivo,
     codigoPrevisao: args.previsao.codigo,
     tempoRestanteMs: args.previsao.disponivel

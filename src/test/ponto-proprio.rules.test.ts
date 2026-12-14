@@ -3,6 +3,7 @@ import {
   avaliarFeriadoDoDia,
   batidaPertenceAoDia,
   calcularPrevisaoSaida,
+  calcularSaidaReal,
   classificarMeuPonto,
   CODIGO_ESCALA_HISTORICA_INDISPONIVEL,
   dataCivilNoFuso,
@@ -504,6 +505,8 @@ describe("ponto-proprio.rules — escala histórica e feriados", () => {
     expect(out.codigoPrevisao).toBe(CODIGO_ESCALA_HISTORICA_INDISPONIVEL);
     expect(out.previsaoDisponivel).toBe(false);
     expect(out.previstoSaidaIso).toBeNull();
+    expect(out.saidaRealDisponivel).toBe(false);
+    expect(out.saidaRealIso).toBeNull();
     expect(out.batidas).toHaveLength(1);
     expect(out.motivoPrevisao).toMatch(/batidas históricas/i);
   });
@@ -609,6 +612,228 @@ describe("ponto-proprio.rules — previsão", () => {
     });
     expect(out.disponivel).toBe(false);
     expect(out.previstoSaidaIso).toBeNull();
+  });
+
+  it("soma o atraso da primeira entrada à saída prevista", () => {
+    const inicio = instanteDoOffsetEscala(DIA, 36_000_000);
+    const saida = instanteDoOffsetEscala(DIA, 72_000_000);
+    const umMinuto = calcularSaidaReal({
+      dataCivil: DIA,
+      agora: agoraMeioDia,
+      primeiraEntradaIso: new Date((inicio ?? 0) + 60_000).toISOString(),
+      previstoEntradaMs: inicio,
+      previstoSaidaMs: saida,
+      previsaoDisponivel: true,
+      codigoPrevisao: null,
+    });
+    expect(inicio).not.toBeNull();
+    expect(saida).not.toBeNull();
+    expect(umMinuto.saidaRealIso).toBe(new Date((saida ?? 0) + 60_000).toISOString());
+    expect(dataCivilNoFuso(new Date(umMinuto.saidaRealIso!))).toBe(DIA);
+
+    const saida18 = instanteDoOffsetEscala(DIA, 75_600_000);
+    const atraso = calcularSaidaReal({
+      dataCivil: DIA,
+      agora: agoraMeioDia,
+      primeiraEntradaIso: new Date((inicio ?? 0) + 41 * 60_000).toISOString(),
+      previstoEntradaMs: inicio,
+      previstoSaidaMs: saida18,
+      previsaoDisponivel: true,
+      codigoPrevisao: null,
+    });
+    expect(atraso.saidaRealIso).toBe(new Date((saida18 ?? 0) + 41 * 60_000).toISOString());
+    expect(
+      new Date(atraso.saidaRealIso!).toLocaleTimeString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    ).toBe("18:41");
+  });
+
+  it("antecipa a saída real quando a primeira entrada ocorre antes do previsto", () => {
+    const inicio = instanteDoOffsetEscala(DIA, 36_000_000)!;
+    const saida = instanteDoOffsetEscala(DIA, 72_000_000)!;
+    const out = calcularSaidaReal({
+      dataCivil: DIA,
+      agora: agoraMeioDia,
+      primeiraEntradaIso: new Date(inicio - 10 * 60_000).toISOString(),
+      previstoEntradaMs: inicio,
+      previstoSaidaMs: saida,
+      previsaoDisponivel: true,
+      codigoPrevisao: null,
+    });
+    expect(out.saidaRealIso).toBe(new Date(saida - 10 * 60_000).toISOString());
+  });
+
+  it("não inventa saída real sem primeira entrada, escala ou início confiável", () => {
+    const inicio = instanteDoOffsetEscala(DIA, 36_000_000);
+    const saida = instanteDoOffsetEscala(DIA, 72_000_000);
+    expect(
+      calcularSaidaReal({
+        dataCivil: DIA,
+        agora: agoraMeioDia,
+        primeiraEntradaIso: null,
+        previstoEntradaMs: inicio,
+        previstoSaidaMs: saida,
+        previsaoDisponivel: true,
+        codigoPrevisao: null,
+      }).disponivel,
+    ).toBe(false);
+    expect(
+      calcularSaidaReal({
+        dataCivil: DIA,
+        agora: agoraMeioDia,
+        primeiraEntradaIso: new Date(inicio!).toISOString(),
+        previstoEntradaMs: null,
+        previstoSaidaMs: saida,
+        previsaoDisponivel: true,
+        codigoPrevisao: null,
+      }).saidaRealIso,
+    ).toBeNull();
+    expect(
+      calcularSaidaReal({
+        dataCivil: DIA,
+        agora: agoraMeioDia,
+        primeiraEntradaIso: new Date(inicio!).toISOString(),
+        previstoEntradaMs: inicio,
+        previstoSaidaMs: null,
+        previsaoDisponivel: false,
+        codigoPrevisao: null,
+      }).disponivel,
+    ).toBe(false);
+  });
+
+  it("usa o início do primeiro período e o fim do último em jornada com intervalo", () => {
+    const previsao = calcularPrevisaoSaida({
+      dataCivil: DIA,
+      escala: escalaPadrao({
+        timetable: [
+          {
+            day: 3,
+            startShift1: 36_000_000,
+            endShift1: 54_000_000,
+            startShift2: 57_600_000,
+            endShift2: 75_600_000,
+            startShift3: null,
+            endShift3: null,
+            startShift4: null,
+            endShift4: null,
+            startShift5: null,
+            endShift5: null,
+            startShift6: null,
+            endShift6: null,
+          },
+        ],
+      }),
+      calendarios: [],
+      falhaEscala: false,
+      falhaCalendario: false,
+    });
+    const primeira = new Date(previsao.previstoEntradaMs! + 41 * 60_000).toISOString();
+    const out = classificarMeuPonto({
+      dataCivil: DIA,
+      batidas: [
+        {
+          id: "1",
+          nome: "Ana",
+          status: "APPROVED",
+          date: DIA,
+          entradaIso: primeira,
+          saidaIso: new Date(previsao.previstoEntradaMs! + 5 * 3_600_000).toISOString(),
+        },
+        {
+          id: "2",
+          nome: "Ana",
+          status: "APPROVED",
+          date: DIA,
+          entradaIso: new Date(previsao.previstoEntradaMs! + 6 * 3_600_000).toISOString(),
+          saidaIso: null,
+        },
+      ],
+      previsao,
+      agora: agoraMeioDia,
+    });
+    expect(previsao.previstoEntradaIso).toBe(new Date(instanteDoOffsetEscala(DIA, 36_000_000)!).toISOString());
+    expect(out.previstoSaidaIso).toBe(previsao.previstoSaidaIso);
+    expect(out.saidaRealIso).toBe(new Date(previsao.previstoSaidaMs! + 41 * 60_000).toISOString());
+  });
+
+  it("não calcula saída real em data histórica e preserva a saída prevista", () => {
+    const historica = classificarMeuPonto({
+      dataCivil: "2026-03-09",
+      batidas: [
+        {
+          id: "1",
+          nome: "Ana",
+          status: "APPROVED",
+          date: "2026-03-09",
+          entradaIso: "2026-03-09T10:01:00.000Z",
+          saidaIso: "2026-03-09T20:00:00.000Z",
+        },
+      ],
+      previsao: previsaoEscalaHistoricaIndisponivel(),
+      agora: agoraMeioDia,
+    });
+    expect(historica.saidaRealDisponivel).toBe(false);
+    expect(historica.saidaRealIso).toBeNull();
+    expect(historica.previstoSaidaIso).toBeNull();
+
+    const prevista = calcularPrevisaoSaida({
+      dataCivil: DIA,
+      escala: escalaPadrao(),
+      calendarios: [],
+      falhaEscala: false,
+      falhaCalendario: false,
+    });
+    const atual = classificarMeuPonto({
+      dataCivil: DIA,
+      batidas: [batida("08:01", "12:00")],
+      previsao: prevista,
+      agora: agoraMeioDia,
+    });
+    expect(atual.previstoSaidaIso).toBe(prevista.previstoSaidaIso);
+    expect(atual.saidaRealIso).not.toBe(atual.previstoSaidaIso);
+  });
+
+  it("mantém a saída real no dia civil seguinte quando a jornada noturna atravessa a meia-noite", () => {
+    const previsao = calcularPrevisaoSaida({
+      dataCivil: DIA,
+      escala: escalaPadrao({
+        timetable: [
+          {
+            day: 3,
+            startShift1: 90_000_000,
+            endShift1: 118_800_000,
+            startShift2: null,
+            endShift2: null,
+            startShift3: null,
+            endShift3: null,
+            startShift4: null,
+            endShift4: null,
+            startShift5: null,
+            endShift5: null,
+            startShift6: null,
+            endShift6: null,
+          },
+        ],
+      }),
+      calendarios: [],
+      falhaEscala: false,
+      falhaCalendario: false,
+    });
+    const out = calcularSaidaReal({
+      dataCivil: DIA,
+      agora: agoraMeioDia,
+      primeiraEntradaIso: new Date(previsao.previstoEntradaMs! + 15 * 60_000).toISOString(),
+      previstoEntradaMs: previsao.previstoEntradaMs,
+      previstoSaidaMs: previsao.previstoSaidaMs,
+      previsaoDisponivel: true,
+      codigoPrevisao: null,
+    });
+    expect(previsao.previstoSaidaIso).toBe("2026-03-11T09:00:00.000Z");
+    expect(out.saidaRealIso).toBe("2026-03-11T09:15:00.000Z");
+    expect(dataCivilNoFuso(new Date(out.saidaRealIso!))).toBe("2026-03-11");
   });
 
   it("bloqueia DTO com identificador Tangerino", () => {

@@ -157,6 +157,9 @@ function MeuPontoHojeConteudo({
             <div className="grid gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-end">
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">{tituloDestaque}</p>
+                {!encerrado && (
+                  <p className="text-xs text-muted-foreground">Calculado pela saída prevista</p>
+                )}
                 <p className="text-3xl font-semibold tracking-tight text-foreground">{valorDestaque}</p>
                 <Progress
                   value={percentual}
@@ -166,8 +169,21 @@ function MeuPontoHojeConteudo({
                   aria-valuenow={percentual}
                 />
               </div>
-              <dl className="grid gap-3 sm:grid-cols-3">
-                <Dado titulo="Saída prevista" valor={saidaPrevista(resultado)} />
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <Dado
+                  titulo="Saída prevista"
+                  detalhe="Horário original da escala"
+                  valor={saidaPrevista(resultado)}
+                />
+                <Dado
+                  titulo="Saída real"
+                  detalhe="Ajustada pela primeira entrada"
+                  valor={
+                    resultado.saidaRealDisponivel
+                      ? formatarHoraMeuPonto(resultado.saidaRealIso)
+                      : "Indisponível"
+                  }
+                />
                 <Dado titulo="Primeira entrada" valor={formatarHoraMeuPonto(resultado.primeiraEntradaIso)} />
                 <Dado
                   titulo={
@@ -221,11 +237,20 @@ function MeuPontoHojeConteudo({
   );
 }
 
-function Dado({ titulo, valor }: { titulo: string; valor: string }) {
+function Dado({
+  titulo,
+  valor,
+  detalhe,
+}: {
+  titulo: string;
+  valor: string;
+  detalhe?: string;
+}) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{titulo}</dt>
       <dd className="mt-1 text-sm font-medium text-foreground">{valor}</dd>
+      {detalhe ? <p className="mt-1 text-xs text-muted-foreground">{detalhe}</p> : null}
     </div>
   );
 }

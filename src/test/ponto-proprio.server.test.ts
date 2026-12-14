@@ -403,6 +403,8 @@ describe("ponto-proprio.server", () => {
     expect(out.batidas).toHaveLength(1);
     expect(out.previsaoDisponivel).toBe(false);
     expect(out.previstoSaidaIso).toBeNull();
+    expect(out.saidaRealDisponivel).toBe(false);
+    expect(out.saidaRealIso).toBeNull();
     expect(out.codigoPrevisao).toBe("escala_historica_indisponivel");
     expect(out.motivoPrevisao).toMatch(/batidas históricas/i);
     expect(JSON.stringify(out)).not.toContain("4242");

@@ -21,6 +21,10 @@ function resultado(over: Partial<ResultadoMeuPonto> = {}): ResultadoMeuPonto {
     ultimaBatidaIso: "2026-03-10T11:00:00.000Z",
     previstoSaidaIso: "2026-03-10T21:00:00.000Z",
     previsaoDisponivel: true,
+    previstoEntradaIso: "2026-03-10T11:00:00.000Z",
+    saidaRealIso: "2026-03-10T21:00:00.000Z",
+    saidaRealDisponivel: true,
+    motivoSaidaReal: null,
     motivoPrevisao: null,
     codigoPrevisao: null,
     tempoRestanteMs: 3_600_000,
@@ -64,6 +68,9 @@ describe("interface Meu ponto", () => {
     );
     expect(screen.getByText("Expediente em andamento")).toBeInTheDocument();
     expect(screen.getByText("Primeira entrada")).toBeInTheDocument();
+    expect(screen.getByText("Saída prevista")).toBeInTheDocument();
+    expect(screen.getByText("Saída real")).toBeInTheDocument();
+    expect(screen.getByText("Calculado pela saída prevista")).toBeInTheDocument();
     expect(screen.getByText("Horas trabalhadas (parcial)")).toBeInTheDocument();
     expect(screen.queryByText("Ponto dos liderados")).not.toBeInTheDocument();
   });
@@ -110,6 +117,10 @@ describe("interface Meu ponto", () => {
           previsaoDisponivel: false,
           previstoSaidaIso: null,
           codigoPrevisao: "escala_historica_indisponivel",
+          saidaRealIso: null,
+          saidaRealDisponivel: false,
+          motivoSaidaReal:
+            "A saída real não é calculada para datas passadas, porque a escala histórica não está disponível.",
           motivoPrevisao:
             "As batidas históricas estão disponíveis, mas não há informação suficiente para confirmar a escala vigente naquela data.",
           tempoRestanteMs: null,
