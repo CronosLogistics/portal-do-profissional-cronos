@@ -5,10 +5,13 @@ import type { Questionario } from "@/lib/questionarios.rules";
 import { chaveRascunhoRespostaLocal } from "@/lib/questionarios-resposta-local";
 
 const usuarioId = "10000000-0000-0000-0000-000000000099";
-const { responder } = vi.hoisted(() => ({ responder: vi.fn().mockResolvedValue({ registrado: true }) }));
+const { responder, importar } = vi.hoisted(() => ({
+  responder: vi.fn().mockResolvedValue({ registrado: true }),
+  importar: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/questionarios.functions", () => ({ criarQuestionario: vi.fn(), editarQuestionario: vi.fn(), responderQuestionario: responder }));
-vi.mock("@/lib/questionarios-rascunhos.functions", () => ({ excluirRascunhoQuestionario: vi.fn(), importarQuestionarioForms: vi.fn(), salvarRascunhoQuestionario: vi.fn() }));
+vi.mock("@/lib/questionarios-rascunhos.functions", () => ({ excluirRascunhoQuestionario: vi.fn(), importarQuestionarioForms: importar, salvarRascunhoQuestionario: vi.fn() }));
 vi.mock("@/lib/avisos-client", () => ({ avisosKey: ["avisos"] }));
 vi.mock("@/components/portal/EditorTexto", () => ({ EditorTexto: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useCurrentUser: () => ({ data: { id: "10000000-0000-0000-0000-000000000099" } }) }));
@@ -85,6 +88,31 @@ it("salva o progresso no localStorage e restaura ao reabrir", async () => {
   await waitFor(() => expect(screen.getByRole("checkbox", { name: "Amei!" })).toBeChecked());
   expect(screen.getByRole("radio", { name: "Sim" })).toBeChecked();
   expect(screen.getByRole("textbox")).toHaveValue("Parcial");
+});
+
+const perguntasImportadas = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, tipo: "texto" as const, enunciado: `Pergunta ${i + 1}?`, obrigatoria: true }));
+
+async function importarTexto(n: number) {
+  importar.mockResolvedValue({ titulo: "Pesquisa importada", descricao: "", perguntas: perguntasImportadas(n) });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><QuestionarioModal onClose={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Importar do Microsoft Forms" }));
+  fireEvent.change(screen.getByLabelText("Ou cole o texto"), { target: { value: "Formulário de teste" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ler perguntas" }));
+}
+
+it("recusa importação com IA abaixo de 15 perguntas e informa o novo mínimo", async () => {
+  await importarTexto(14);
+  expect(await screen.findByText("Formulário com poucas perguntas")).toBeInTheDocument();
+  expect(screen.getByText(/no mínimo 15 perguntas/)).toBeInTheDocument();
+  expect(screen.getByText(/Foram encontradas 14 pergunta/)).toBeInTheDocument();
+  expect(screen.queryByDisplayValue("Pergunta 1?")).not.toBeInTheDocument();
+});
+
+it("aceita importação com IA a partir de 15 perguntas", async () => {
+  await importarTexto(15);
+  await waitFor(() => expect(screen.getByDisplayValue("Pergunta 1?")).toBeInTheDocument());
+  expect(screen.queryByText("Formulário com poucas perguntas")).not.toBeInTheDocument();
+  expect(screen.getByDisplayValue("Pesquisa importada")).toBeInTheDocument();
 });
 
 it("remove o rascunho local após enviar a resposta", async () => {
