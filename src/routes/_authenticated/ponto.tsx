@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MeuPontoPainel } from "@/components/portal/MeuPontoPainel";
 import { currentUserQuery, useCurrentUser } from "@/hooks/useAuth";
 import { consultarBatidasLideradoPonto } from "@/lib/ponto-consulta.functions";
-import { escopoPontoQuery, meuPontoQuery } from "@/lib/ponto-consulta-query";
+import { cargoLiderancaPontoQuery, escopoPontoQuery, meuPontoQuery } from "@/lib/ponto-consulta-query";
 import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/ponto-consulta.rules";
 import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 
@@ -22,7 +22,10 @@ export const Route = createFileRoute("/_authenticated/ponto")({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(meuPontoQuery());
     const me = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (deveCarregarEscopoPontoLiderados(!!me?.can("ponto.liderados"))) {
+    const temCargoLideranca = me?.id
+      ? await context.queryClient.ensureQueryData(cargoLiderancaPontoQuery(me.id))
+      : false;
+    if (deveCarregarEscopoPontoLiderados(!!me?.can("ponto.liderados"), temCargoLideranca)) {
       await context.queryClient.ensureQueryData(escopoPontoQuery);
     }
   },
@@ -88,7 +91,11 @@ function rotuloStatus(status: string | null): string {
 
 function PontoPage() {
   const me = useCurrentUser();
-  const podeLiderados = deveCarregarEscopoPontoLiderados(!!me.data?.can("ponto.liderados"));
+  const cargoLideranca = useQuery(cargoLiderancaPontoQuery(me.data?.id));
+  const podeLiderados = deveCarregarEscopoPontoLiderados(
+    !!me.data?.can("ponto.liderados"),
+    cargoLideranca.data === true,
+  );
   const [dataMeuPonto, setDataMeuPonto] = useState(hojeBrasil);
   const meuPonto = useQuery(meuPontoQuery(dataMeuPonto));
 
@@ -97,7 +104,9 @@ function PontoPage() {
       <header className="mb-6">
         <h1 className="text-3xl font-bold text-foreground">Consulta de Ponto</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Acompanhe o seu expediente e, se autorizado, consulte o ponto dos liderados.
+          {podeLiderados
+            ? "Acompanhe o seu expediente e consulte o ponto dos liderados."
+            : "Acompanhe o seu expediente."}
         </p>
       </header>
 

@@ -50,8 +50,9 @@ function resultado(over: Partial<ResultadoMeuPonto> = {}): ResultadoMeuPonto {
 }
 
 describe("interface Meu ponto", () => {
-  it("usuário sem ponto.liderados não carrega escopo de liderados", () => {
-    expect(deveCarregarEscopoPontoLiderados(false)).toBe(false);
+  it("usuário sem ponto.liderados ou sem cargo de liderança não carrega escopo de liderados", () => {
+    expect(deveCarregarEscopoPontoLiderados(false, true)).toBe(false);
+    expect(deveCarregarEscopoPontoLiderados(true, false)).toBe(false);
   });
 
   it("mostra Meu ponto em andamento sem valores fictícios", () => {

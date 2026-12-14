@@ -13,7 +13,10 @@ import {
   tempoRestanteAteSaida,
   validarInputConsultaMeuPonto,
 } from "@/lib/ponto-proprio.rules";
-import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
+import {
+  deveCarregarEscopoPontoLiderados,
+  temCargoLiderancaPonto,
+} from "@/lib/ponto-proprio-acesso";
 import type { CalendarioFeriadoTangerino, EscalaTangerino } from "@/lib/tangerino.rules";
 
 const DIA = "2026-03-10"; // terça
@@ -83,9 +86,28 @@ describe("ponto-proprio.rules — fuso e acesso", () => {
     expect(oito).toBe(Date.parse("2026-03-10T11:00:00.000Z"));
   });
 
-  it("não carrega escopo de liderados sem a permissão", () => {
-    expect(deveCarregarEscopoPontoLiderados(false)).toBe(false);
-    expect(deveCarregarEscopoPontoLiderados(true)).toBe(true);
+  it("não carrega escopo de liderados sem a permissão ou sem cargo de liderança", () => {
+    expect(deveCarregarEscopoPontoLiderados(false, true)).toBe(false);
+    expect(deveCarregarEscopoPontoLiderados(true, false)).toBe(false);
+    expect(deveCarregarEscopoPontoLiderados(true, true)).toBe(true);
+  });
+
+  it("reconhece cargo de liderança só em perfil departamental ativo", () => {
+    expect(
+      temCargoLiderancaPonto([
+        { nivel: "liderado", ativo: true, departamentoId: "10", sistema: false },
+      ]),
+    ).toBe(false);
+    expect(
+      temCargoLiderancaPonto([
+        { nivel: "coordenador", ativo: true, departamentoId: "10", sistema: false },
+      ]),
+    ).toBe(true);
+    expect(
+      temCargoLiderancaPonto([
+        { nivel: "lider", ativo: true, departamentoId: null, sistema: true },
+      ]),
+    ).toBe(false);
   });
 
   it("rejeita identidade enviada pelo cliente", () => {
