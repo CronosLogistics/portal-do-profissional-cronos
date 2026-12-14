@@ -34,7 +34,7 @@ import { consultarMeuPonto } from "@/lib/ponto-proprio.functions";
 
 type Handler = (args: {
   data?: unknown;
-  context: { userId: string };
+  context: { userId: string; supabase: { rpc: ReturnType<typeof vi.fn> } };
 }) => Promise<unknown>;
 
 afterEach(() => {
@@ -42,6 +42,14 @@ afterEach(() => {
 });
 
 describe("consultarMeuPonto", () => {
+  it("recusa não-admin antes de consultar o próprio ponto", async () => {
+    await expect((consultarMeuPonto as unknown as Handler)({
+      data: {},
+      context: { userId: "user-1", supabase: { rpc: vi.fn(async () => ({ data: false, error: null })) } },
+    })).rejects.toThrow("Acesso restrito a administradores.");
+    expect(consultarMeuPontoNoServidor).not.toHaveBeenCalled();
+  });
+
   it("exige autenticação no módulo da server function", () => {
     const fonte = readFileSync(path.join(process.cwd(), "src/lib/ponto-proprio.functions.ts"), "utf8");
     expect(fonte).toContain("requireSupabaseAuth");
@@ -60,7 +68,7 @@ describe("consultarMeuPonto", () => {
     });
     const out = await (consultarMeuPonto as unknown as Handler)({
       data: { data: "2026-03-10" },
-      context: { userId: "user-1" },
+      context: { userId: "user-1", supabase: { rpc: vi.fn(async () => ({ data: true, error: null })) } },
     });
     expect(consultarMeuPontoNoServidor).toHaveBeenCalledWith("user-1", { data: "2026-03-10" });
     expect(respostaContemCampoTangerino(out)).toBe(false);
@@ -83,7 +91,7 @@ describe("consultarMeuPonto", () => {
     await expect(
       (consultarMeuPonto as unknown as Handler)({
         data: {},
-        context: { userId: "user-1" },
+        context: { userId: "user-1", supabase: { rpc: vi.fn(async () => ({ data: true, error: null })) } },
       }),
     ).rejects.toThrow(/próprio ponto/i);
   });

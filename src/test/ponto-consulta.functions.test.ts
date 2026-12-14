@@ -37,9 +37,9 @@ type Handler = (args: {
   context: { userId: string; supabase: { rpc: ReturnType<typeof vi.fn> } };
 }) => Promise<unknown>;
 
-function supabaseComPermissao(permitido: boolean) {
+function supabaseComPermissao(permitido: boolean, admin = true) {
   return {
-    rpc: vi.fn(async () => ({ data: permitido, error: null })),
+    rpc: vi.fn(async (fn: string) => ({ data: fn === "has_role" ? admin : permitido, error: null })),
   };
 }
 
@@ -50,6 +50,13 @@ afterEach(() => {
 });
 
 describe("listarEscopoConsultaPonto", () => {
+  it("recusa não-admin mesmo com ponto.liderados antes de ler o escopo", async () => {
+    await expect((listarEscopoConsultaPonto as unknown as Handler)({
+      context: { userId: "user-1", supabase: supabaseComPermissao(true, false) },
+    })).rejects.toThrow("Acesso restrito a administradores.");
+    expect(listarEscopoConsultaPontoNoBanco).not.toHaveBeenCalled();
+  });
+
   it("devolve escopo sanitizado do usuário autenticado", async () => {
     listarEscopoConsultaPontoNoBanco.mockResolvedValue({
       temLiderados: true,
@@ -102,6 +109,14 @@ describe("listarEscopoConsultaPonto", () => {
 });
 
 describe("consultarBatidasLideradoPonto", () => {
+  it("recusa não-admin mesmo com ponto.liderados antes de consultar batidas", async () => {
+    await expect((consultarBatidasLideradoPonto as unknown as Handler)({
+      data: { email: "clt@cronos.test", dataInicio: "2026-03-01", dataFim: "2026-03-07" },
+      context: { userId: "user-1", supabase: supabaseComPermissao(true, false) },
+    })).rejects.toThrow("Acesso restrito a administradores.");
+    expect(consultarBatidasDoLideradoNoServidor).not.toHaveBeenCalled();
+  });
+
   it("valida input e consulta batidas sanitizadas", async () => {
     consultarBatidasDoLideradoNoServidor.mockResolvedValue({
       email: "clt@cronos.test",

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, RefreshCw, Search } from "lucide-react";
@@ -15,6 +15,10 @@ import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/p
 import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 
 export const Route = createFileRoute("/_authenticated/ponto")({
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(currentUserQuery);
+    if (!me?.isAdmin) throw redirect({ to: "/" });
+  },
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(meuPontoQuery());
     const me = await context.queryClient.ensureQueryData(currentUserQuery);

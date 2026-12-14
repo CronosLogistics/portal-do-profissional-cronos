@@ -5,13 +5,14 @@ import { exigirPermissaoPontoLiderados } from "@/lib/ponto-consulta-acesso";
 import { visibleModules } from "@/lib/portal-modules";
 
 describe("autorização independente de ponto.liderados", () => {
-  it("usuário sem a permissão não consulta liderados, mas o módulo Ponto permanece visível", async () => {
+  it("Ponto fica visível somente para administradores durante a liberação temporária", async () => {
     await expect(
       exigirPermissaoPontoLiderados({
         rpc: async () => ({ data: false, error: null }),
       }),
     ).rejects.toThrow("Acesso negado.");
-    expect(visibleModules(["funcionario"]).some((m) => m.to === "/ponto")).toBe(true);
+    expect(visibleModules(["funcionario"]).some((m) => m.to === "/ponto")).toBe(false);
+    expect(visibleModules(["rh"]).some((m) => m.to === "/ponto")).toBe(false);
     expect(visibleModules(["admin"]).some((m) => m.to === "/ponto")).toBe(true);
   });
 

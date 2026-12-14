@@ -35,7 +35,7 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/pendencias", label: "Pendências" },
   { to: "/solicitar-ferias", label: "Solicitar Férias", group: "feriasAusencias" },
   { to: "/solicitar-ausencia", label: "Solicitar Ausência", group: "feriasAusencias" },
-  { to: "/ponto", label: "Consulta de Ponto", menuLabel: "Ponto", group: "feriasAusencias" },
+  { to: "/ponto", label: "Consulta de Ponto", menuLabel: "Ponto", group: "feriasAusencias", roles: ["admin"] },
   { to: "/mural", label: "Conexões e Celebrações" },
   { to: "/beneficios", label: "Benefícios", group: "beneficios" },
   { to: "/parceiros", label: "Parceiros e descontos", menuLabel: "Parceiros", group: "beneficios" },
