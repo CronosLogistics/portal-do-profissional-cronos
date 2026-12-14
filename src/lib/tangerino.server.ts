@@ -9,10 +9,16 @@ import {
 } from "./tangerino.config";
 import {
   erroAmigavelTangerino,
+  parseCalendariosFeriadoTangerino,
+  parseColaboradorEscalaTangerino,
+  parseEscalaTangerino,
   parsePaginaBatidasTangerino,
   periodoConsultaParaMillis,
   validarEmployeeIdTangerino,
   validarPaginacaoTangerino,
+  type CalendarioFeriadoTangerino,
+  type ColaboradorEscalaTangerino,
+  type EscalaTangerino,
   type PaginaBatidasTangerino,
 } from "./tangerino.rules";
 
@@ -23,6 +29,9 @@ export type ConsultaBatidasTangerinoArgs = {
   page?: number;
   size?: number;
   status?: string;
+  /** Quando informado, substitui a conversão padrão das datas civis. */
+  startDateInMillis?: number;
+  endDateInMillis?: number;
 };
 
 type FetchLike = typeof fetch;
@@ -114,10 +123,16 @@ export async function consultarBatidasTangerino(
   const fetchImpl = opts?.fetchImpl ?? fetch;
 
   const employeeId = validarEmployeeIdTangerino(args.employeeId);
-  const { startDateInMillis, endDateInMillis } = periodoConsultaParaMillis(
-    args.dataInicio,
-    args.dataFim,
-  );
+  const periodoPadrao = periodoConsultaParaMillis(args.dataInicio, args.dataFim);
+  const startDateInMillis = args.startDateInMillis ?? periodoPadrao.startDateInMillis;
+  const endDateInMillis = args.endDateInMillis ?? periodoPadrao.endDateInMillis;
+  if (
+    !Number.isFinite(startDateInMillis) ||
+    !Number.isFinite(endDateInMillis) ||
+    startDateInMillis > endDateInMillis
+  ) {
+    throw new Error("Informe um período de datas válido para consultar o ponto.");
+  }
   const { page, size } = validarPaginacaoTangerino(args.page, args.size);
 
   const url = new URL(`${config.punchBaseUrl}/`);
@@ -145,6 +160,95 @@ export async function consultarBatidasTangerino(
 
   try {
     return parsePaginaBatidasTangerino(json);
+  } catch (e) {
+    throw erroAmigavelTangerino(e);
+  }
+}
+
+async function lerJsonTangerino(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+}
+
+function idNumericoTangerino(employeeId: string): string {
+  const id = validarEmployeeIdTangerino(employeeId);
+  if (!/^\d+$/.test(id)) {
+    throw new Error("Não foi possível consultar o Tangerino. Tente novamente.");
+  }
+  return id;
+}
+
+/** GET {employer}/employee/find?tangerinoId= — escala atual embutida no cadastro. */
+export async function consultarColaboradorTangerino(
+  employeeId: string,
+  opts?: { config?: ConfigTangerino; fetchImpl?: FetchLike },
+): Promise<ColaboradorEscalaTangerino> {
+  const config = opts?.config ?? carregarConfigTangerino();
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const id = idNumericoTangerino(employeeId);
+  const url = new URL(`${config.employerBaseUrl}/employee/find`);
+  url.searchParams.set("tangerinoId", id);
+
+  const res = await fetchTangerino(url.toString(), config, fetchImpl);
+  if (!res.ok) {
+    await lerCorpoSeguro(res);
+    throw falhaHttp(res.status, "employee-find");
+  }
+  try {
+    return parseColaboradorEscalaTangerino(await lerJsonTangerino(res));
+  } catch (e) {
+    throw erroAmigavelTangerino(e);
+  }
+}
+
+/**
+ * GET {employer}/employee-work-schedule/{id}
+ * O swagger marca `date` como inteiro opcional, sem unidade. A consulta própria não envia `date`.
+ */
+export async function consultarEscalaDoColaboradorTangerino(
+  employeeId: string,
+  opts?: { config?: ConfigTangerino; fetchImpl?: FetchLike },
+): Promise<EscalaTangerino> {
+  const config = opts?.config ?? carregarConfigTangerino();
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const id = idNumericoTangerino(employeeId);
+  const url = `${config.employerBaseUrl}/employee-work-schedule/${id}`;
+
+  const res = await fetchTangerino(url, config, fetchImpl);
+  if (!res.ok) {
+    await lerCorpoSeguro(res);
+    throw falhaHttp(res.status, "employee-work-schedule");
+  }
+  try {
+    return parseEscalaTangerino(await lerJsonTangerino(res));
+  } catch (e) {
+    throw erroAmigavelTangerino(e);
+  }
+}
+
+/** GET {employer}/holiday-calendar/?year= */
+export async function consultarCalendariosFeriadoTangerino(
+  year: number,
+  opts?: { config?: ConfigTangerino; fetchImpl?: FetchLike },
+): Promise<CalendarioFeriadoTangerino[]> {
+  const config = opts?.config ?? carregarConfigTangerino();
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    throw new Error("Não foi possível consultar o Tangerino. Tente novamente.");
+  }
+  const url = new URL(`${config.employerBaseUrl}/holiday-calendar/`);
+  url.searchParams.set("year", String(year));
+
+  const res = await fetchTangerino(url.toString(), config, fetchImpl);
+  if (!res.ok) {
+    await lerCorpoSeguro(res);
+    throw falhaHttp(res.status, "holiday-calendar");
+  }
+  try {
+    return parseCalendariosFeriadoTangerino(await lerJsonTangerino(res));
   } catch (e) {
     throw erroAmigavelTangerino(e);
   }

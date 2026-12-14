@@ -8,7 +8,13 @@ import {
   TANGERINO_EMPLOYER_BASE_DEFAULT,
   TANGERINO_PUNCH_BASE_DEFAULT,
 } from "@/lib/tangerino.config";
-import { consultarBatidasTangerino, testarConexaoTangerino } from "@/lib/tangerino.server";
+import {
+  consultarBatidasTangerino,
+  consultarCalendariosFeriadoTangerino,
+  consultarColaboradorTangerino,
+  consultarEscalaDoColaboradorTangerino,
+  testarConexaoTangerino,
+} from "@/lib/tangerino.server";
 
 /** Injeta TANGERINO_* do .env em process.env (Vitest não expõe vars sem VITE_ por padrão). */
 function carregarEnvTangerinoLocal() {
@@ -158,6 +164,66 @@ describe("tangerino.server — mocks", () => {
     await expect(
       testarConexaoTangerino({ config: configBase(), fetchImpl: fetchImpl as typeof fetch }),
     ).rejects.toThrow(/tempo limite/i);
+  });
+
+  it("consulta escala do colaborador sem enviar date e sem vazar token", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(url).toBe(`${TANGERINO_EMPLOYER_BASE_DEFAULT}/employee-work-schedule/42`);
+      expect(url).not.toContain("date=");
+      return new Response(
+        JSON.stringify({
+          id: 7,
+          name: "Comercial",
+          ignoreHoliday: false,
+          inactive: false,
+          workScheduleTimetableList: [{ day: 3, startShift1: 39600000, endShift2: 75600000 }],
+        }),
+        { status: 200 },
+      );
+    });
+    const escala = await consultarEscalaDoColaboradorTangerino("42", {
+      config: configBase(),
+      fetchImpl: fetchImpl as typeof fetch,
+    });
+    expect(escala.timetable[0]?.day).toBe(3);
+    expect(JSON.stringify(escala)).not.toContain(TOKEN);
+  });
+
+  it("consulta colaborador por tangerinoId e calendário de feriados", async () => {
+    const fetchColab = vi.fn(async (url: string) => {
+      const u = new URL(url);
+      expect(u.pathname).toBe("/employee/find");
+      expect(u.searchParams.get("tangerinoId")).toBe("42");
+      return new Response(
+        JSON.stringify({
+          id: 42,
+          currentWorkSchedule: { id: 7, ignoreHoliday: true, workScheduleTimetableList: [] },
+        }),
+        { status: 200 },
+      );
+    });
+    const colab = await consultarColaboradorTangerino("42", {
+      config: configBase(),
+      fetchImpl: fetchColab as typeof fetch,
+    });
+    expect(colab.currentWorkSchedule?.ignoreHoliday).toBe(true);
+
+    const fetchFeriado = vi.fn(async (url: string) => {
+      const u = new URL(url);
+      expect(u.pathname).toBe("/holiday-calendar/");
+      expect(u.searchParams.get("year")).toBe("2026");
+      return new Response(
+        JSON.stringify({
+          list: [{ id: 1, name: "Nacional", year: 2026, holidays: [{ date: "2026-12-25" }] }],
+        }),
+        { status: 200 },
+      );
+    });
+    const calendarios = await consultarCalendariosFeriadoTangerino(2026, {
+      config: configBase(),
+      fetchImpl: fetchFeriado as typeof fetch,
+    });
+    expect(calendarios[0]?.holidays[0]?.date).toBe("2026-12-25");
   });
 
   it("rejeita resposta punch sem content", async () => {

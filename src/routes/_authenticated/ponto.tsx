@@ -1,23 +1,27 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { currentUserQuery } from "@/hooks/useAuth";
+import { MeuPontoPainel } from "@/components/portal/MeuPontoPainel";
+import { currentUserQuery, useCurrentUser } from "@/hooks/useAuth";
 import { consultarBatidasLideradoPonto } from "@/lib/ponto-consulta.functions";
-import { escopoPontoQuery } from "@/lib/ponto-consulta-query";
+import { escopoPontoQuery, meuPontoQuery } from "@/lib/ponto-consulta-query";
 import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/ponto-consulta.rules";
+import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 
 export const Route = createFileRoute("/_authenticated/ponto")({
-  beforeLoad: async ({ context }) => {
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(meuPontoQuery());
     const me = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (!me?.can("ponto.liderados")) throw redirect({ to: "/" });
+    if (deveCarregarEscopoPontoLiderados(!!me?.can("ponto.liderados"))) {
+      await context.queryClient.ensureQueryData(escopoPontoQuery);
+    }
   },
-  loader: ({ context }) => context.queryClient.ensureQueryData(escopoPontoQuery),
   pendingComponent: () => (
     <p className="p-8 text-sm text-muted-foreground">Carregando consulta de ponto…</p>
   ),
@@ -26,12 +30,12 @@ export const Route = createFileRoute("/_authenticated/ponto")({
       { title: "Consulta de Ponto | Portal do Profissional Cronos" },
       {
         name: "description",
-        content: "Consulta dos registros de ponto dos liderados na Cronos Logistics.",
+        content: "Consulta do próprio ponto e, quando autorizado, dos registros dos liderados.",
       },
       { property: "og:title", content: "Consulta de Ponto | Portal do Profissional Cronos" },
       {
         property: "og:description",
-        content: "Registros de ponto dos profissionais da sua equipe.",
+        content: "Expediente do profissional autenticado e consulta da equipe, quando autorizada.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -72,12 +76,75 @@ function rotuloStatus(status: string | null): string {
     APPROVED: "Aprovado",
     PENDING: "Pendente",
     REJECTED: "Rejeitado",
+    REPROVED: "Reprovado",
     CANCELLED: "Cancelado",
   };
   return mapa[status] ?? status;
 }
 
 function PontoPage() {
+  const me = useCurrentUser();
+  const podeLiderados = deveCarregarEscopoPontoLiderados(!!me.data?.can("ponto.liderados"));
+  const [dataMeuPonto, setDataMeuPonto] = useState(hojeBrasil);
+  const meuPonto = useQuery(meuPontoQuery(dataMeuPonto));
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold text-foreground">Consulta de Ponto</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Acompanhe o seu expediente e, se autorizado, consulte o ponto dos liderados.
+        </p>
+      </header>
+
+      <section aria-labelledby="titulo-meu-ponto" className="mb-10">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="titulo-meu-ponto" className="text-xl font-semibold text-foreground">
+              Meu ponto
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Batidas do dia, situação do expediente e previsão de saída.
+            </p>
+          </div>
+          <div className="flex items-end gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="data-meu-ponto">Dia</Label>
+              <Input
+                id="data-meu-ponto"
+                type="date"
+                value={dataMeuPonto}
+                max={hojeBrasil()}
+                onChange={(e) => setDataMeuPonto(e.target.value || hojeBrasil())}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              title="Atualizar meu ponto"
+              aria-label="Atualizar meu ponto"
+              disabled={meuPonto.isFetching}
+              onClick={() => {
+                void meuPonto.refetch();
+              }}
+            >
+              <RefreshCw className={meuPonto.isFetching ? "animate-spin" : ""} />
+            </Button>
+          </div>
+        </div>
+        <MeuPontoPainel
+          resultado={meuPonto.data ?? null}
+          carregando={meuPonto.isPending}
+          erro={meuPonto.error instanceof Error ? meuPonto.error.message : null}
+        />
+      </section>
+
+      {podeLiderados ? <PontoLiderados /> : null}
+    </main>
+  );
+}
+
+function PontoLiderados() {
   const escopo = useSuspenseQuery(escopoPontoQuery);
   const consultarFn = useServerFn(consultarBatidasLideradoPonto);
 
@@ -125,11 +192,13 @@ function PontoPage() {
   const semConsultaveis = escopo.data.temLiderados && consultaveis.length === 0;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
+    <section aria-labelledby="titulo-ponto-liderados">
+      <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Consulta de Ponto</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 id="titulo-ponto-liderados" className="text-xl font-semibold text-foreground">
+            Ponto dos liderados
+          </h2>
+          <p className="text-sm text-muted-foreground">
             Consulte os registros de ponto dos profissionais da sua equipe no período informado.
           </p>
         </div>
@@ -147,7 +216,7 @@ function PontoPage() {
         >
           <RefreshCw className={escopo.isFetching ? "animate-spin" : ""} />
         </Button>
-      </header>
+      </div>
 
       {escopo.data.erro ? (
         <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">
@@ -249,7 +318,7 @@ function PontoPage() {
           )}
         </>
       )}
-    </main>
+    </section>
   );
 }
 

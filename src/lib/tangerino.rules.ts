@@ -20,6 +20,8 @@ export type BatidaTangerino = {
   dateInMillis: number | null;
   dateOutMillis: number | null;
   date: string | null;
+  /** Presente quando a API informa ajuste/edição. Ausente não significa batida original. */
+  ajuste?: boolean | null;
 };
 
 export type PaginaBatidasTangerino = {
@@ -146,8 +148,15 @@ function millisOuNulo(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim() !== "") {
     const n = Number(v);
-    return Number.isFinite(n) ? n : null;
+    if (Number.isFinite(n)) return n;
+    const iso = Date.parse(v);
+    return Number.isFinite(iso) ? iso : null;
   }
+  return null;
+}
+
+function booleanoOuNulo(v: unknown): boolean | null {
+  if (typeof v === "boolean") return v;
   return null;
 }
 
@@ -161,10 +170,153 @@ export function normalizarBatidaTangerino(raw: unknown): BatidaTangerino {
     employeeId: textoOuNulo(o["employeeId"] ?? o["employee_id"]),
     employeeName: textoOuNulo(o["employeeName"] ?? o["employee_name"]),
     status: textoOuNulo(o["status"]),
-    dateInMillis: millisOuNulo(o["dateIn"] ?? o["date_in"]),
-    dateOutMillis: millisOuNulo(o["dateOut"] ?? o["date_out"]),
+    dateInMillis: millisOuNulo(o["dateIn"] ?? o["date_in"] ?? o["dateInFull"] ?? o["date_in_full"]),
+    dateOutMillis: millisOuNulo(o["dateOut"] ?? o["date_out"] ?? o["dateOutFull"] ?? o["date_out_full"]),
     date: textoOuNulo(o["date"]),
+    ajuste: booleanoOuNulo(o["adjust"] ?? o["ajuste"] ?? o["edited"]),
   };
+}
+
+export type TurnoEscalaTangerino = {
+  day: number;
+  startShift1: number | null;
+  endShift1: number | null;
+  startShift2: number | null;
+  endShift2: number | null;
+  startShift3: number | null;
+  endShift3: number | null;
+  startShift4: number | null;
+  endShift4: number | null;
+  startShift5: number | null;
+  endShift5: number | null;
+  startShift6: number | null;
+  endShift6: number | null;
+};
+
+export type EscalaTangerino = {
+  id: string | null;
+  name: string | null;
+  ignoreHoliday: boolean | null;
+  inactive: boolean | null;
+  timetable: TurnoEscalaTangerino[];
+};
+
+export type ColaboradorEscalaTangerino = {
+  id: string | null;
+  currentWorkSchedule: EscalaTangerino | null;
+};
+
+export type FeriadoTangerino = {
+  date: string | null;
+  description: string | null;
+};
+
+export type CalendarioFeriadoTangerino = {
+  id: string | null;
+  name: string | null;
+  year: number | null;
+  holidays: FeriadoTangerino[];
+};
+
+function numeroOuNulo(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+export function parseEscalaTangerino(raw: unknown): EscalaTangerino {
+  if (!raw || typeof raw !== "object") {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+  const o = raw as Record<string, unknown>;
+  const lista = o["workScheduleTimetableList"];
+  const timetable: TurnoEscalaTangerino[] = [];
+  if (lista != null && !Array.isArray(lista)) {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+  for (const item of Array.isArray(lista) ? lista : []) {
+    if (!item || typeof item !== "object") {
+      throw new Error("A resposta da API Tangerino está em formato inesperado.");
+    }
+    const t = item as Record<string, unknown>;
+    const day = numeroOuNulo(t["day"]);
+    if (day == null) continue;
+    timetable.push({
+      day,
+      startShift1: numeroOuNulo(t["startShift1"]),
+      endShift1: numeroOuNulo(t["endShift1"]),
+      startShift2: numeroOuNulo(t["startShift2"]),
+      endShift2: numeroOuNulo(t["endShift2"]),
+      startShift3: numeroOuNulo(t["startShift3"]),
+      endShift3: numeroOuNulo(t["endShift3"]),
+      startShift4: numeroOuNulo(t["startShift4"]),
+      endShift4: numeroOuNulo(t["endShift4"]),
+      startShift5: numeroOuNulo(t["startShift5"]),
+      endShift5: numeroOuNulo(t["endShift5"]),
+      startShift6: numeroOuNulo(t["startShift6"]),
+      endShift6: numeroOuNulo(t["endShift6"]),
+    });
+  }
+  return {
+    id: textoOuNulo(o["id"]),
+    name: textoOuNulo(o["name"]),
+    ignoreHoliday: booleanoOuNulo(o["ignoreHoliday"]),
+    inactive: booleanoOuNulo(o["inactive"]),
+    timetable,
+  };
+}
+
+export function parseColaboradorEscalaTangerino(raw: unknown): ColaboradorEscalaTangerino {
+  if (!raw || typeof raw !== "object") {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+  const o = raw as Record<string, unknown>;
+  const escalaBruta = o["currentWorkSchedule"];
+  return {
+    id: textoOuNulo(o["id"]),
+    currentWorkSchedule:
+      escalaBruta && typeof escalaBruta === "object" ? parseEscalaTangerino(escalaBruta) : null,
+  };
+}
+
+export function parseCalendariosFeriadoTangerino(raw: unknown): CalendarioFeriadoTangerino[] {
+  if (!raw || typeof raw !== "object") {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+  const o = raw as Record<string, unknown>;
+  const lista = Array.isArray(o["list"]) ? o["list"] : Array.isArray(o["item"]) ? o["item"] : null;
+  if (!lista) {
+    throw new Error("A resposta da API Tangerino está em formato inesperado.");
+  }
+  return lista.map((item) => {
+    if (!item || typeof item !== "object") {
+      throw new Error("A resposta da API Tangerino está em formato inesperado.");
+    }
+    const c = item as Record<string, unknown>;
+    const holidaysRaw = c["holidays"];
+    if (holidaysRaw != null && !Array.isArray(holidaysRaw)) {
+      throw new Error("A resposta da API Tangerino está em formato inesperado.");
+    }
+    const holidays: FeriadoTangerino[] = (Array.isArray(holidaysRaw) ? holidaysRaw : []).map((h) => {
+      if (!h || typeof h !== "object") {
+        throw new Error("A resposta da API Tangerino está em formato inesperado.");
+      }
+      const f = h as Record<string, unknown>;
+      return {
+        date: textoOuNulo(f["date"]),
+        description: textoOuNulo(f["description"]),
+      };
+    });
+    return {
+      id: textoOuNulo(c["id"]),
+      name: textoOuNulo(c["name"]),
+      year: numeroOuNulo(c["year"]),
+      holidays,
+    };
+  });
 }
 
 /**

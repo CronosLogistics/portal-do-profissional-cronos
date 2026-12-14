@@ -213,7 +213,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const humor = useQuery({ queryKey: ["felizometro-acesso", me.data?.id], queryFn: acessoFelizometro, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const ocultar: PortalModule["to"][] = inventario.data?.permitido ? [] : ["/inventario-brindes"];
   if (!me.data?.can("acessos.relatorios")) ocultar.push("/relatorios-acessos");
-  if (!me.data?.can("ponto.liderados")) ocultar.push("/ponto");
   if (!humor.data) ocultar.push("/relatorios-humor");
   ocultar.push(...secoesOcultas(perfilTreinamento));
   if (!acessoTreinamentos) ocultar.push("/treinamentos/meus", "/treinamentos/gerenciar", "/treinamentos/gestao", "/treinamentos/como-funciona");

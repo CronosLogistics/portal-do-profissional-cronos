@@ -69,6 +69,7 @@ describe("tangerino.rules — parse", () => {
       dateInMillis: 1_710_057_600_000,
       dateOutMillis: 1_710_086_400_000,
       date: "2024-03-10",
+      ajuste: null,
     });
     expect(pagina.page).toBe(0);
     expect(pagina.totalElements).toBe(1);
@@ -89,6 +90,7 @@ describe("tangerino.rules — parse", () => {
       dateInMillis: null,
       dateOutMillis: null,
       date: null,
+      ajuste: null,
     });
   });
 });
