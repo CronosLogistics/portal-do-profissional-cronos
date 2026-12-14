@@ -2,18 +2,27 @@ import { describe, expect, it } from "vitest";
 import { permissoesEfetivas } from "@/lib/permissions";
 import { montarEscopoConsultaPonto } from "@/lib/ponto-consulta.rules";
 import { exigirPermissaoPontoLiderados } from "@/lib/ponto-consulta-acesso";
-import { visibleModules } from "@/lib/portal-modules";
+import { ajustarMenuPonto, principalNav, visibleModules } from "@/lib/portal-modules";
+import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 
 describe("autorização independente de ponto.liderados", () => {
-  it("Ponto fica visível somente para administradores durante a liberação temporária", async () => {
+  it("esconde Ponto no menu sem liderança e separa Meu ponto e Ponto da equipe para líderes", async () => {
     await expect(
       exigirPermissaoPontoLiderados({
         rpc: async () => ({ data: false, error: null }),
       }),
     ).rejects.toThrow("Acesso negado.");
-    expect(visibleModules(["funcionario"]).some((m) => m.to === "/ponto")).toBe(false);
-    expect(visibleModules(["rh"]).some((m) => m.to === "/ponto")).toBe(false);
-    expect(visibleModules(["admin"]).some((m) => m.to === "/ponto")).toBe(true);
+    expect(visibleModules(["funcionario"]).some((m) => m.to === "/ponto")).toBe(true);
+    const base = principalNav(["funcionario"]);
+    const semMenu = ajustarMenuPonto(base, deveCarregarEscopoPontoLiderados(true, false));
+    const grupoSemMenu = semMenu.find((e) => e.type === "group" && e.id === "feriasAusencias");
+    expect(grupoSemMenu?.type === "group" && grupoSemMenu.children.some((c) => c.to === "/ponto")).toBe(false);
+    const comMenu = ajustarMenuPonto(base, deveCarregarEscopoPontoLiderados(true, true));
+    const grupoComMenu = comMenu.find((e) => e.type === "group" && e.id === "feriasAusencias");
+    expect(grupoComMenu?.type === "group" ? grupoComMenu.children.filter((c) => c.to === "/ponto").map((c) => c.label) : []).toEqual([
+      "Meu ponto",
+      "Ponto da equipe",
+    ]);
   });
 
   it("usuário com a permissão consulta somente os próprios liderados", () => {

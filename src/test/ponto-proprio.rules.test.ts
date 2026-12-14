@@ -9,6 +9,7 @@ import {
   diaSemanaTangerino,
   garantirRespostaMeuPontoSegura,
   instanteDoOffsetEscala,
+  jornadaPrevistaDoTurno,
   previsaoEscalaHistoricaIndisponivel,
   tempoRestanteAteSaida,
   validarInputConsultaMeuPonto,
@@ -69,6 +70,11 @@ function escalaPadrao(over: Partial<EscalaTangerino> = {}): EscalaTangerino {
     ...over,
   };
 }
+
+it("soma a jornada prevista pelos turnos da escala", () => {
+  expect(jornadaPrevistaDoTurno(escalaPadrao().timetable[0]!)).toBe(9 * 3_600_000);
+  expect(previsaoOk.jornadaPrevistaMs).toBe(9 * 3_600_000);
+});
 
 const previsaoOk = calcularPrevisaoSaida({
   dataCivil: DIA,

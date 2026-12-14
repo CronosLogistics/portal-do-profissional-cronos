@@ -35,7 +35,7 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/pendencias", label: "Pendências" },
   { to: "/solicitar-ferias", label: "Solicitar Férias", group: "feriasAusencias" },
   { to: "/solicitar-ausencia", label: "Solicitar Ausência", group: "feriasAusencias" },
-  { to: "/ponto", label: "Consulta de Ponto", menuLabel: "Ponto", group: "feriasAusencias", roles: ["admin"] },
+  { to: "/ponto", label: "Consulta de Ponto", menuLabel: "Ponto", group: "feriasAusencias" },
   { to: "/mural", label: "Conexões e Celebrações" },
   { to: "/beneficios", label: "Benefícios", group: "beneficios" },
   { to: "/parceiros", label: "Parceiros e descontos", menuLabel: "Parceiros", group: "beneficios" },
@@ -68,7 +68,33 @@ export type PrincipalNavChild = {
   label: string;
   /** Nome do menu e nome completo da página, para a busca da barra lateral. */
   busca: string;
+  hash?: string;
 };
+
+export const HASH_PONTO_EQUIPE = "ponto-equipe";
+
+export function ajustarMenuPonto(
+  entries: PrincipalNavEntry[],
+  mostrarMenuPonto: boolean,
+): PrincipalNavEntry[] {
+  return entries.flatMap((entry) => {
+    if (entry.type !== "group" || entry.id !== "feriasAusencias") return [entry];
+    const children = entry.children.flatMap((child) => {
+      if (child.to !== "/ponto") return [child];
+      if (!mostrarMenuPonto) return [];
+      return [
+        { ...child, label: "Meu ponto", busca: "Meu ponto Ponto" },
+        {
+          ...child,
+          label: "Ponto da equipe",
+          busca: "Ponto da equipe Ponto",
+          hash: HASH_PONTO_EQUIPE,
+        },
+      ];
+    });
+    return children.length ? [{ ...entry, children }] : [];
+  });
+}
 
 export type PrincipalNavGroup = {
   type: "group";

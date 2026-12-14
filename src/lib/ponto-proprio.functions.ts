@@ -1,6 +1,6 @@
 /**
  * Server function da consulta do próprio ponto.
- * Liberação temporária apenas para admins. Não aceita identidade do cliente nem exige ponto.liderados.
+ * Não aceita identidade do cliente nem exige ponto.liderados.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -10,13 +10,10 @@ import {
   type ResultadoMeuPonto,
 } from "./ponto-proprio.rules";
 import { erroAmigavelTangerino } from "./tangerino.rules";
-import { exigirAdminPonto } from "./ponto-consulta-acesso";
-
 export const consultarMeuPonto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => validarInputConsultaMeuPonto(input ?? {}))
   .handler(async ({ data, context }): Promise<ResultadoMeuPonto> => {
-    await exigirAdminPonto(context);
     try {
       const { consultarMeuPontoNoServidor } = await import("./ponto-proprio.server");
       return garantirRespostaMeuPontoSegura(

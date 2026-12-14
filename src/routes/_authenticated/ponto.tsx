@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, RefreshCw, Search } from "lucide-react";
@@ -15,10 +15,6 @@ import type { BatidaConsultaPonto, ResultadoConsultaBatidasPonto } from "@/lib/p
 import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 
 export const Route = createFileRoute("/_authenticated/ponto")({
-  beforeLoad: async ({ context }) => {
-    const me = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (!me?.isAdmin) throw redirect({ to: "/" });
-  },
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(meuPontoQuery());
     const me = await context.queryClient.ensureQueryData(currentUserQuery);
@@ -75,6 +71,12 @@ function PontoPage() {
   );
   const [dataMeuPonto, setDataMeuPonto] = useState(hojeBrasil);
   const meuPonto = useQuery(meuPontoQuery(dataMeuPonto));
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash !== "ponto-equipe" && hash !== "#ponto-equipe") return;
+    document.getElementById("ponto-equipe")?.scrollIntoView({ block: "start" });
+  }, [hash, podeLiderados]);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
@@ -87,7 +89,7 @@ function PontoPage() {
         </p>
       </header>
 
-      <section aria-labelledby="titulo-meu-ponto" className="mb-10">
+      <section id="meu-ponto" aria-labelledby="titulo-meu-ponto" className="mb-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="titulo-meu-ponto" className="text-xl font-semibold text-foreground">
@@ -182,11 +184,11 @@ function PontoLiderados() {
   const semConsultaveis = escopo.data.temLiderados && consultaveis.length === 0;
 
   return (
-    <section aria-labelledby="titulo-ponto-liderados">
+    <section id="ponto-equipe" aria-labelledby="titulo-ponto-liderados">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 id="titulo-ponto-liderados" className="text-xl font-semibold text-foreground">
-            Ponto dos liderados
+            Ponto da equipe
           </h2>
           <p className="text-sm text-muted-foreground">
             Consulte os registros de ponto dos profissionais da sua equipe no período informado.

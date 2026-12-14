@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { useNaoLidos } from "@/hooks/useAvisos";
 import { HomeCarrossel } from "@/components/portal/HomeCarrossel";
+import { MeuPontoHoje } from "@/components/portal/MeuPontoHoje";
 import { LINKS } from "@/components/treinamentos/content";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -40,6 +41,7 @@ function Home() {
       <h1>{firstName ? `Olá, ${firstName}!` : "Olá!"}</h1>
       <p>O que deseja fazer agora?</p>
     </header>
+    <MeuPontoHoje />
     <HomeCarrossel />
     <div className="portal-action-grid">
       {actions.map(action => {

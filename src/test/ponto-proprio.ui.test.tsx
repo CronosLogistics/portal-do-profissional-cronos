@@ -28,6 +28,7 @@ function resultado(over: Partial<ResultadoMeuPonto> = {}): ResultadoMeuPonto {
     horasParciais: true,
     horasDefinitivas: false,
     jornadaNoturna: false,
+    jornadaPrevistaMs: 8 * 3_600_000,
     folga: false,
     feriado: false,
     batidas: [
@@ -176,7 +177,8 @@ describe("interface Meu ponto", () => {
       fs.readFileSync(`${process.cwd()}/src/routes/_authenticated/ponto.tsx`, "utf8"),
     );
     expect(fonte).toContain("Meu ponto");
-    expect(fonte).toContain("Ponto dos liderados");
+    expect(fonte).toContain("Ponto da equipe");
+    expect(fonte).not.toContain("isAdmin");
     expect(fonte).toContain("deveCarregarEscopoPontoLiderados");
     expect(fonte).not.toContain('can("ponto.liderados")) throw redirect');
   });

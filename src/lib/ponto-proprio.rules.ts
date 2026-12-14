@@ -74,6 +74,7 @@ export type ResultadoMeuPonto = {
   horasParciais: boolean;
   horasDefinitivas: boolean;
   jornadaNoturna: boolean;
+  jornadaPrevistaMs: number | null;
   folga: boolean;
   feriado: boolean;
   batidas: BatidaMeuPonto[];
@@ -277,6 +278,7 @@ export function resultadoMeuPontoInelegivel(
     horasParciais: false,
     horasDefinitivas: false,
     jornadaNoturna: false,
+    jornadaPrevistaMs: null,
     folga: false,
     feriado: false,
     batidas: [],
@@ -381,11 +383,44 @@ export function previsaoEscalaHistoricaIndisponivel(): PrevisaoSaida {
     previstoSaidaIso: null,
     previstoSaidaMs: null,
     jornadaNoturna: false,
+    jornadaPrevistaMs: null,
     folga: false,
     feriado: false,
     motivo: MOTIVO_ESCALA_HISTORICA_INDISPONIVEL,
     codigo: CODIGO_ESCALA_HISTORICA_INDISPONIVEL,
   };
+}
+
+export function jornadaPrevistaDoTurno(turno: TurnoEscalaTangerino): number | null {
+  let total = 0;
+  let pares = 0;
+  const inicios = [
+    turno.startShift1,
+    turno.startShift2,
+    turno.startShift3,
+    turno.startShift4,
+    turno.startShift5,
+    turno.startShift6,
+  ];
+  const fins = [
+    turno.endShift1,
+    turno.endShift2,
+    turno.endShift3,
+    turno.endShift4,
+    turno.endShift5,
+    turno.endShift6,
+  ];
+  for (let i = 0; i < inicios.length; i++) {
+    const inicio = inicios[i];
+    const fim = fins[i];
+    if (inicio == null || fim == null || !Number.isFinite(inicio) || !Number.isFinite(fim)) continue;
+    let duracao = fim - inicio;
+    if (duracao < 0) duracao += 48 * 3_600_000;
+    if (duracao <= 0) continue;
+    total += duracao;
+    pares += 1;
+  }
+  return pares > 0 ? total : null;
 }
 
 function fimUltimoTurno(turno: TurnoEscalaTangerino): number | null {
@@ -508,6 +543,7 @@ export type PrevisaoSaida = {
   previstoSaidaIso: string | null;
   previstoSaidaMs: number | null;
   jornadaNoturna: boolean;
+  jornadaPrevistaMs: number | null;
   folga: boolean;
   feriado: boolean;
   motivo: string | null;
@@ -526,6 +562,7 @@ export function calcularPrevisaoSaida(args: {
     previstoSaidaIso: null,
     previstoSaidaMs: null,
     jornadaNoturna: false,
+    jornadaPrevistaMs: null,
     folga: false,
     feriado: false,
     motivo,
@@ -554,6 +591,7 @@ export function calcularPrevisaoSaida(args: {
       previstoSaidaIso: null,
       previstoSaidaMs: null,
       jornadaNoturna: false,
+      jornadaPrevistaMs: null,
       folga: true,
       feriado: true,
       motivo: "Feriado sem expediente previsto nesta escala.",
@@ -569,6 +607,7 @@ export function calcularPrevisaoSaida(args: {
       previstoSaidaIso: null,
       previstoSaidaMs: null,
       jornadaNoturna: false,
+      jornadaPrevistaMs: null,
       folga: true,
       feriado: false,
       motivo: "Não há turno previsto para este dia.",
@@ -598,6 +637,7 @@ export function calcularPrevisaoSaida(args: {
     previstoSaidaIso: new Date(fimMs).toISOString(),
     previstoSaidaMs: fimMs,
     jornadaNoturna,
+    jornadaPrevistaMs: jornadaPrevistaDoTurno(turno),
     folga: false,
     feriado: false,
     motivo: null,
@@ -841,6 +881,7 @@ export function classificarMeuPonto(args: {
     horasParciais,
     horasDefinitivas,
     jornadaNoturna: args.previsao.jornadaNoturna,
+    jornadaPrevistaMs: args.previsao.jornadaPrevistaMs,
     folga: args.previsao.folga,
     feriado: args.previsao.feriado,
     batidas,

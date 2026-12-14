@@ -24,7 +24,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCurrentUser, useMeuDepartamento, useSignOut } from "@/hooks/useAuth";
-import { filtrarNav, principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
+import { ajustarMenuPonto, filtrarNav, HASH_PONTO_EQUIPE, principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
+import { cargoLiderancaPontoQuery } from "@/lib/ponto-consulta-query";
+import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 import { useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import { acessoInventario } from "@/lib/inventario.functions";
@@ -201,7 +203,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   useAlertaPendenciasLogin(me.data?.id, totalPendencias, pendenciasProntas);
   useAvisosAoVivo(me.data?.id, naoLidos);
   const { office } = useOffice();
-  const { pathname: pathnameReal } = useLocation();
+  const { pathname: pathnameReal, hash } = useLocation();
   // As telas de ação (confirmar presença, vídeo aula, avaliação) ficam sob "Meus treinamentos" no menu.
   const pathname = rotaDeMenuTreinamentos(pathnameReal);
   const acessoTreinamentos = useAcessoTreinamentos(me.data?.id).data === true;
@@ -216,8 +218,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   if (!humor.data) ocultar.push("/relatorios-humor");
   ocultar.push(...secoesOcultas(perfilTreinamento));
   if (!acessoTreinamentos) ocultar.push("/treinamentos/meus", "/treinamentos/gerenciar", "/treinamentos/gestao", "/treinamentos/como-funciona");
+  const cargoLideranca = useQuery(cargoLiderancaPontoQuery(me.data?.id));
+  const mostrarMenuPonto = deveCarregarEscopoPontoLiderados(
+    !!me.data?.can("ponto.liderados"),
+    cargoLideranca.data === true,
+  );
   const modules = visibleModules(roles, ocultar);
-  const entries = principalNav(roles, ocultar);
+  const entries = ajustarMenuPonto(principalNav(roles, ocultar), mostrarMenuPonto);
   const relatorios = entries.find(entry => entry.type === "group" && entry.id === "relatorios");
   const iconOnly = collapsed && !mobileOpen;
   const termoBusca = iconOnly ? "" : buscaMenu;
@@ -244,14 +251,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const confirmarBusca = () => {
     if (!buscando) return;
     const principal = menuPrincipal[0];
+    const filho = principal?.type === "group" ? principal.children[0] : undefined;
     const alvo =
       principal?.type === "link" ? principal.to
-      : principal?.type === "group" ? principal.children[0]?.to
-      : relatoriosVisivel?.children[0]?.to
-        ?? adminVisivel?.children[0]?.to
-        ?? (adminVisivel ? "/admin" as const : undefined);
+      : filho?.to
+      ?? relatoriosVisivel?.children[0]?.to
+      ?? adminVisivel?.children[0]?.to
+      ?? (adminVisivel ? "/admin" as const : undefined);
     if (!alvo) return;
-    void navigate({ to: alvo });
+    void navigate(filho?.hash ? { to: alvo, hash: filho.hash } : { to: alvo });
     setBuscaMenu("");
     setMobileOpen(false);
   };
@@ -319,12 +327,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     : 0
                 }
               >
-                {entry.children.map((child) => (
+                {entry.children.map((child) => {
+                  const ativo = child.to === "/ponto"
+                    ? pathname === "/ponto" && (child.hash === HASH_PONTO_EQUIPE
+                      ? hash === HASH_PONTO_EQUIPE || hash === `#${HASH_PONTO_EQUIPE}`
+                      : hash !== HASH_PONTO_EQUIPE && hash !== `#${HASH_PONTO_EQUIPE}`)
+                    : matchesPath(pathname, child.to);
+                  return (
                   <Link
-                    key={child.to}
+                    key={`${child.to}-${child.hash ?? child.label}`}
                     to={child.to}
-                    className={`portal-subnav ${matchesPath(pathname, child.to) ? "is-active" : ""}`}
-                    aria-current={matchesPath(pathname, child.to) ? "page" : undefined}
+                    {...(child.hash ? { hash: child.hash } : {})}
+                    className={`portal-subnav ${ativo ? "is-active" : ""}`}
+                    aria-current={ativo ? "page" : undefined}
                     onClick={closeMobile}
                   >
                     <span className="min-w-0">{child.label}</span>
@@ -332,7 +347,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     {child.to === "/formularios-internos" && <ContadorNav valor={pesquisasPendentes} />}
                     {child.to === "/treinamentos/meus" && <ContadorNav valor={pendenciasTreinamento} />}
                   </Link>
-                ))}
+                  );
+                })}
               </SidebarBranch>
             );
           })}

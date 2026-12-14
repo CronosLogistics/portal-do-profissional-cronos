@@ -1,10 +1,10 @@
 /**
  * Server functions de consulta de ponto (escopo do gestor + batidas).
- * Exigem autenticação, admin na liberação temporária e ponto.liderados antes das consultas.
+ * Exigem autenticação e ponto.liderados antes das consultas.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { exigirAdminPonto, exigirPermissaoPontoLiderados, MENSAGEM_ACESSO_PONTO_LIDERADOS } from "./ponto-consulta-acesso";
+import { exigirPermissaoPontoLiderados, MENSAGEM_ACESSO_PONTO_LIDERADOS } from "./ponto-consulta-acesso";
 import {
   garantirRespostaConsultaPontoSegura,
   garantirRespostaEscopoPontoSegura,
@@ -21,7 +21,6 @@ import { erroAmigavelTangerino } from "./tangerino.rules";
 export const listarEscopoConsultaPonto = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<EscopoConsultaPontoServidor> => {
-    await exigirAdminPonto(context);
     await exigirPermissaoPontoLiderados(context.supabase);
     const { listarEscopoConsultaPontoNoBanco } = await import("./ponto-consulta.server");
     return garantirRespostaEscopoPontoSegura(
@@ -37,7 +36,6 @@ export const consultarBatidasLideradoPonto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => validarInputConsultaBatidasPonto(input))
   .handler(async ({ data, context }): Promise<ResultadoConsultaBatidasPonto> => {
-    await exigirAdminPonto(context);
     try {
       await exigirPermissaoPontoLiderados(context.supabase);
       const { consultarBatidasDoLideradoNoServidor } = await import("./ponto-consulta.server");

@@ -42,12 +42,22 @@ afterEach(() => {
 });
 
 describe("consultarMeuPonto", () => {
-  it("recusa não-admin antes de consultar o próprio ponto", async () => {
-    await expect((consultarMeuPonto as unknown as Handler)({
+  it("consulta o próprio ponto do usuário autenticado sem exigir administrador", async () => {
+    consultarMeuPontoNoServidor.mockResolvedValue({
+      data: "2026-03-10",
+      elegivel: true,
+      situacao: "em_andamento",
+      batidas: [],
+      avisos: [],
+      erro: null,
+    });
+    const rpc = vi.fn(async () => ({ data: false, error: null }));
+    await (consultarMeuPonto as unknown as Handler)({
       data: {},
-      context: { userId: "user-1", supabase: { rpc: vi.fn(async () => ({ data: false, error: null })) } },
-    })).rejects.toThrow("Acesso restrito a administradores.");
-    expect(consultarMeuPontoNoServidor).not.toHaveBeenCalled();
+      context: { userId: "user-1", supabase: { rpc } },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(consultarMeuPontoNoServidor).toHaveBeenCalledWith("user-1", {});
   });
 
   it("exige autenticação no módulo da server function", () => {

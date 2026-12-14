@@ -85,6 +85,7 @@ describe("Solicitação de férias", () => {
       children: [
         { to: "/solicitar-ferias", label: "Solicitar Férias" },
         { to: "/solicitar-ausencia", label: "Solicitar Ausência" },
+        { to: "/ponto", label: "Ponto" },
       ],
     });
   });

@@ -50,11 +50,19 @@ afterEach(() => {
 });
 
 describe("listarEscopoConsultaPonto", () => {
-  it("recusa não-admin mesmo com ponto.liderados antes de ler o escopo", async () => {
-    await expect((listarEscopoConsultaPonto as unknown as Handler)({
-      context: { userId: "user-1", supabase: supabaseComPermissao(true, false) },
-    })).rejects.toThrow("Acesso restrito a administradores.");
-    expect(listarEscopoConsultaPontoNoBanco).not.toHaveBeenCalled();
+  it("lê o escopo do líder autenticado sem exigir administrador", async () => {
+    listarEscopoConsultaPontoNoBanco.mockResolvedValue({
+      temLiderados: false,
+      consultaveis: 0,
+      profissionais: [],
+      erro: null,
+    });
+    const supabase = supabaseComPermissao(true, false);
+    await (listarEscopoConsultaPonto as unknown as Handler)({
+      context: { userId: "user-1", supabase },
+    });
+    expect(supabase.rpc).toHaveBeenCalledWith("tem_permissao", { _permissao: "ponto.liderados" });
+    expect(listarEscopoConsultaPontoNoBanco).toHaveBeenCalledWith("user-1");
   });
 
   it("devolve escopo sanitizado do usuário autenticado", async () => {
@@ -109,12 +117,20 @@ describe("listarEscopoConsultaPonto", () => {
 });
 
 describe("consultarBatidasLideradoPonto", () => {
-  it("recusa não-admin mesmo com ponto.liderados antes de consultar batidas", async () => {
-    await expect((consultarBatidasLideradoPonto as unknown as Handler)({
+  it("consulta batidas do liderado sem exigir administrador quando há ponto.liderados", async () => {
+    consultarBatidasDoLideradoNoServidor.mockResolvedValue({
+      email: "clt@cronos.test",
+      dataInicio: "2026-03-01",
+      dataFim: "2026-03-07",
+      batidas: [],
+      truncado: false,
+      erro: null,
+    });
+    await (consultarBatidasLideradoPonto as unknown as Handler)({
       data: { email: "clt@cronos.test", dataInicio: "2026-03-01", dataFim: "2026-03-07" },
       context: { userId: "user-1", supabase: supabaseComPermissao(true, false) },
-    })).rejects.toThrow("Acesso restrito a administradores.");
-    expect(consultarBatidasDoLideradoNoServidor).not.toHaveBeenCalled();
+    });
+    expect(consultarBatidasDoLideradoNoServidor).toHaveBeenCalled();
   });
 
   it("valida input e consulta batidas sanitizadas", async () => {

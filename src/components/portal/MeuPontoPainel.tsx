@@ -4,62 +4,23 @@ import {
   CODIGO_ESCALA_HISTORICA_INDISPONIVEL,
   MOTIVO_ESCALA_HISTORICA_INDISPONIVEL,
   type ResultadoMeuPonto,
-  type SituacaoMeuPonto,
 } from "@/lib/ponto-proprio.rules";
+import {
+  formatarDuracaoMeuPonto,
+  formatarHoraMeuPonto,
+  ROTULO_SITUACAO_MEU_PONTO,
+  ROTULO_TIPO_MEU_PONTO,
+  rotuloStatusMeuPonto,
+  tempoRestanteExibidoMeuPonto,
+} from "@/lib/ponto-proprio-exibicao";
 
-const ROTULO_SITUACAO: Record<SituacaoMeuPonto, string> = {
-  inelegivel: "Você não participa do controle de ponto",
-  sem_batidas: "Sem batidas",
-  nao_iniciado: "Expediente ainda não iniciado",
-  em_andamento: "Expediente em andamento",
-  em_intervalo: "Em intervalo",
-  encerrado: "Expediente encerrado",
-  saida_registrada: "Saída registrada",
-  inconsistente: "Dados incompletos ou inconsistentes",
-  erro: "Erro temporário na integração",
-};
-
-const ROTULO_TIPO: Record<string, string> = {
+const ROTULO_TIPO_DETALHE: Record<string, string> = {
+  ...ROTULO_TIPO_MEU_PONTO,
   entrada: "Primeira entrada",
   retorno: "Retorno do intervalo",
-  saida_intervalo: "Saída para intervalo",
   saida_final: "Saída final",
   saida_registrada: "Saída registrada",
-  aberto: "Em aberto",
-  ignorada: "Não contabilizada",
-  inconsistente: "Inconsistente",
 };
-
-function formatarHoraIso(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "—";
-  return d.toLocaleTimeString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function formatarDuracao(ms: number | null): string {
-  if (ms == null || !Number.isFinite(ms)) return "—";
-  const totalMin = Math.floor(Math.max(0, ms) / 60_000);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return `${h}h ${String(m).padStart(2, "0")}min`;
-}
-
-function rotuloStatus(status: string | null): string {
-  if (!status) return "—";
-  const mapa: Record<string, string> = {
-    APPROVED: "Aprovado",
-    PENDING: "Pendente",
-    REJECTED: "Rejeitado",
-    REPROVED: "Reprovado",
-    CANCELLED: "Cancelado",
-  };
-  return mapa[status] ?? status;
-}
 
 export function MeuPontoPainel({
   resultado,
@@ -93,12 +54,8 @@ export function MeuPontoPainel({
   }, [precisaTimer, resultado?.previstoSaidaIso, resultado?.data, resultado?.situacao]);
 
   const restanteMs = useMemo(() => {
-    if (!resultado?.previstoSaidaIso || resultado.situacao === "encerrado") {
-      return resultado?.situacao === "encerrado" ? 0 : null;
-    }
-    const previsto = Date.parse(resultado.previstoSaidaIso);
-    if (!Number.isFinite(previsto)) return null;
-    return Math.max(0, previsto - Date.now());
+    if (!resultado) return null;
+    return tempoRestanteExibidoMeuPonto(resultado, agora);
   }, [agora, resultado]);
 
   if (carregando) {
@@ -146,9 +103,9 @@ export function MeuPontoPainel({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Indicador titulo="Situação" valor={ROTULO_SITUACAO[resultado.situacao]} />
-        <Indicador titulo="Primeira entrada" valor={formatarHoraIso(resultado.primeiraEntradaIso)} />
-        <Indicador titulo="Última batida" valor={formatarHoraIso(resultado.ultimaBatidaIso)} />
+        <Indicador titulo="Situação" valor={ROTULO_SITUACAO_MEU_PONTO[resultado.situacao]} />
+        <Indicador titulo="Primeira entrada" valor={formatarHoraMeuPonto(resultado.primeiraEntradaIso)} />
+        <Indicador titulo="Última batida" valor={formatarHoraMeuPonto(resultado.ultimaBatidaIso)} />
         <Indicador
           titulo="Saída prevista"
           valor={
@@ -159,7 +116,7 @@ export function MeuPontoPainel({
                   ? "Feriado"
                   : "Folga"
                 : resultado.previsaoDisponivel
-                  ? formatarHoraIso(resultado.previstoSaidaIso)
+                  ? formatarHoraMeuPonto(resultado.previstoSaidaIso)
                   : "Escala indisponível"
           }
         />
@@ -169,13 +126,13 @@ export function MeuPontoPainel({
             resultado.situacao === "encerrado"
               ? "0h 00min"
               : resultado.previsaoDisponivel
-                ? formatarDuracao(restanteMs)
+                ? formatarDuracaoMeuPonto(restanteMs)
                 : "—"
           }
         />
         <Indicador
           titulo={resultado.horasParciais || !resultado.horasDefinitivas ? "Horas trabalhadas (parcial)" : "Horas trabalhadas"}
-          valor={formatarDuracao(resultado.horasTrabalhadasMs)}
+          valor={formatarDuracaoMeuPonto(resultado.horasTrabalhadasMs)}
         />
       </div>
 
@@ -219,14 +176,14 @@ export function MeuPontoPainel({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  {formatarHoraIso(b.entradaIso)}
-                  {b.tipoEntrada ? ` · ${ROTULO_TIPO[b.tipoEntrada] ?? b.tipoEntrada}` : ""}
+                  {formatarHoraMeuPonto(b.entradaIso)}
+                  {b.tipoEntrada ? ` · ${ROTULO_TIPO_DETALHE[b.tipoEntrada] ?? b.tipoEntrada}` : ""}
                 </span>
-                <span className="text-muted-foreground">{rotuloStatus(b.status)}</span>
+                <span className="text-muted-foreground">{rotuloStatusMeuPonto(b.status)}</span>
               </div>
               <div className="mt-1 text-muted-foreground">
                 {b.saidaIso
-                  ? `${formatarHoraIso(b.saidaIso)}${b.tipoSaida ? ` · ${ROTULO_TIPO[b.tipoSaida] ?? b.tipoSaida}` : ""}`
+                  ? `${formatarHoraMeuPonto(b.saidaIso)}${b.tipoSaida ? ` · ${ROTULO_TIPO_DETALHE[b.tipoSaida] ?? b.tipoSaida}` : ""}`
                   : "Saída ainda não registrada"}
                 {b.ajuste ? " · Ajuste manual" : ""}
               </div>
