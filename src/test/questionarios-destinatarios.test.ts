@@ -33,6 +33,7 @@ beforeAll(async () => {
   await db.exec(sql("0044_questionarios_prazo_resposta"));
   await db.exec(sql("0045_questionarios_prazo_opcional_rpc"));
   await db.exec(sql("0094_questionarios_destinatarios_departamentos"));
+  await db.exec(sql("0096_questionarios_destinatarios_pessoas"));
   await usuario(gestor);
   pesquisaQualidade = (await db.query<{ id: string }>(
     "SELECT criar_questionario_com_prazo('Clima Qualidade','',false,$1::jsonb,NULL,ARRAY['24']) AS id",
@@ -98,4 +99,35 @@ it("departamento atual sincronizado determina acesso após transferência", asyn
   expect((await db.query("SELECT * FROM notificacoes_questionarios() WHERE id=$1", [pesquisaQualidade])).rows).toHaveLength(0);
   await db.query("UPDATE profissional_departamento SET departamento_id='24' WHERE usuario_id=$1", [qualidade]);
   expect((await db.query("SELECT * FROM notificacoes_questionarios() WHERE id=$1", [pesquisaQualidade])).rows).toHaveLength(1);
+});
+
+it("pessoa selecionada recebe a pesquisa mesmo fora do departamento", async () => {
+  await usuario(gestor);
+  const id = (await db.query<{ id: string }>(
+    "SELECT criar_questionario_com_prazo('Só Tecnologia','',false,$1::jsonb,NULL,'{}',ARRAY[$2::uuid]) AS id",
+    [perguntas, tecnologia],
+  )).rows[0]?.id ?? "";
+  await usuario(tecnologia);
+  expect((await db.query<{ v: boolean }>("SELECT questionario_para_usuario($1,$2) AS v", [id, tecnologia])).rows[0]?.v).toBe(true);
+  expect((await db.query("SELECT * FROM notificacoes_questionarios() WHERE id=$1", [id])).rows).toHaveLength(1);
+  await usuario(qualidade);
+  expect((await db.query<{ v: boolean }>("SELECT questionario_para_usuario($1,$2) AS v", [id, qualidade])).rows[0]?.v).toBe(false);
+  await usuario(gestor);
+  const gestao = (await db.query<{ dados: { total: number; pessoasPendentes: { email: string }[] } }>(
+    "SELECT gestao_questionario($1) AS dados",
+    [id],
+  )).rows[0]?.dados;
+  expect(gestao?.total).toBe(1);
+  expect(gestao?.pessoasPendentes?.map((p) => p.email)).toEqual(["t@test"]);
+});
+
+it("união de pessoa e departamento inclui ambos os públicos", async () => {
+  await usuario(gestor);
+  const id = (await db.query<{ id: string }>(
+    "SELECT criar_questionario_com_prazo('Misto','',false,$1::jsonb,NULL,ARRAY['24'],ARRAY[$2::uuid]) AS id",
+    [perguntas, tecnologia],
+  )).rows[0]?.id ?? "";
+  expect((await db.query<{ v: boolean }>("SELECT questionario_para_usuario($1,$2) AS v", [id, qualidade])).rows[0]?.v).toBe(true);
+  expect((await db.query<{ v: boolean }>("SELECT questionario_para_usuario($1,$2) AS v", [id, tecnologia])).rows[0]?.v).toBe(true);
+  expect((await db.query<{ v: boolean }>("SELECT questionario_para_usuario($1,$2) AS v", [id, gestor])).rows[0]?.v).toBe(false);
 });

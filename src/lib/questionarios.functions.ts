@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { novoQuestionarioSchema, editarQuestionarioSchema, respostaQuestionarioSchema, idQuestionarioSchema, normalizarPerguntas, type Questionario, type GestaoQuestionario, type PerguntaQuestionario } from "./questionarios.rules";
+import { novoQuestionarioSchema, editarQuestionarioSchema, respostaQuestionarioSchema, idQuestionarioSchema, normalizarPerguntas, type Questionario, type GestaoQuestionario, type PerguntaQuestionario, type DestinatarioQuestionario } from "./questionarios.rules";
 
 function projetarQuestionario(raw: Questionario): Questionario {
   return { ...raw, perguntas: normalizarPerguntas(raw.perguntas) };
@@ -16,11 +17,24 @@ export const contarQuestionariosPendentes = createServerFn({ method: "GET" }).mi
   if (result.error) throw new Error("Não foi possível consultar as pesquisas pendentes.");
   return Number(result.data ?? 0);
 });
-export const departamentosDestinatariosQuestionarios = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<{ id: string; nome: string }[]> => {
-  const result = await context.supabase.rpc("departamentos_destinatarios_questionarios");
-  if (result.error) throw new Error("Não foi possível consultar os departamentos.");
-  return (result.data ?? []) as { id: string; nome: string }[];
-});
+export const resolverDestinatariosQuestionario = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({
+    departamentos_ids: z.array(z.string().trim().min(1).max(80)).max(200).default([]),
+    usuarios_ids: z.array(z.string().uuid()).max(500).default([]),
+  }).parse(input))
+  .handler(async ({ data, context }): Promise<DestinatarioQuestionario[]> => {
+    const result = await context.supabase.rpc("resolver_destinatarios_questionario", {
+      _departamentos_ids: data.departamentos_ids,
+      _usuarios_ids: data.usuarios_ids,
+    });
+    if (result.error) throw new Error("Não foi possível consultar os destinatários.");
+    return ((result.data ?? []) as { tipo: string; id: string; nome: string }[]).map((d) => ({
+      tipo: d.tipo === "departamento" ? "departamento" : "pessoa",
+      id: d.id,
+      nome: d.nome,
+    }));
+  });
 export const criarQuestionario = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(input => novoQuestionarioSchema.parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc("criar_questionario_com_prazo", {
     _titulo: data.titulo,
@@ -28,9 +42,13 @@ export const criarQuestionario = createServerFn({ method: "POST" }).middleware([
     _anonimo: data.anonimo,
     _perguntas: data.perguntas,
     _departamentos_ids: data.departamentos_ids,
+    _usuarios_ids: data.usuarios_ids,
     ...(data.expira_em ? { _expira_em: data.expira_em } : {}),
   });
-  if (result.error || !result.data) throw new Error(result.error?.message?.includes("departamentos") ? result.error.message : "Não foi possível criar o formulário. Confira sua permissão e os campos.");
+  if (result.error || !result.data) {
+    const msg = result.error?.message ?? "";
+    throw new Error(/departamento|profissional|destinat/i.test(msg) ? msg : "Não foi possível criar o formulário. Confira sua permissão e os campos.");
+  }
   let registrado = true;
   try { const { registrarQuestionarioSharePoint } = await import("./questionarios.server"); await registrarQuestionarioSharePoint(result.data); } catch { registrado = false; }
   return { id: result.data, registrado };
