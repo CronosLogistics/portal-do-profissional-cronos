@@ -70,7 +70,7 @@ describe("interface Meu ponto", () => {
     expect(screen.getByText("Primeira entrada")).toBeInTheDocument();
     expect(screen.getByText("Saída prevista")).toBeInTheDocument();
     expect(screen.getByText("Saída real")).toBeInTheDocument();
-    expect(screen.getByText("Calculado pela saída prevista")).toBeInTheDocument();
+    expect(screen.getByText("Calculado pela saída real")).toBeInTheDocument();
     expect(screen.getByText("Horas trabalhadas (parcial)")).toBeInTheDocument();
     expect(screen.queryByText("Ponto dos liderados")).not.toBeInTheDocument();
   });

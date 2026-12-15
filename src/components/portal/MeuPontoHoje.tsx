@@ -120,7 +120,7 @@ function MeuPontoHojeConteudo({
   const tituloDestaque = encerrado ? "Total trabalhado hoje" : "Tempo restante";
   const valorDestaque = encerrado
     ? formatarDuracaoMeuPonto(horas)
-    : resultado.previsaoDisponivel || resultado.situacao === "em_intervalo"
+    : resultado.saidaRealDisponivel || resultado.situacao === "em_intervalo"
       ? formatarDuracaoMeuPonto(restante)
       : "—";
 
@@ -158,7 +158,7 @@ function MeuPontoHojeConteudo({
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">{tituloDestaque}</p>
                 {!encerrado && (
-                  <p className="text-xs text-muted-foreground">Calculado pela saída prevista</p>
+                  <p className="text-xs text-muted-foreground">Calculado pela saída real</p>
                 )}
                 <p className="text-3xl font-semibold tracking-tight text-foreground">{valorDestaque}</p>
                 <Progress

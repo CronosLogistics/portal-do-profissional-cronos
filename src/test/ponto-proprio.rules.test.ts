@@ -757,6 +757,42 @@ describe("ponto-proprio.rules — previsão", () => {
     expect(previsao.previstoEntradaIso).toBe(new Date(instanteDoOffsetEscala(DIA, 36_000_000)!).toISOString());
     expect(out.previstoSaidaIso).toBe(previsao.previstoSaidaIso);
     expect(out.saidaRealIso).toBe(new Date(previsao.previstoSaidaMs! + 41 * 60_000).toISOString());
+    expect(out.tempoRestanteMs).toBe(
+      tempoRestanteAteSaida(out.saidaRealIso ? Date.parse(out.saidaRealIso) : null, agoraMeioDia.getTime(), false),
+    );
+    expect(out.tempoRestanteMs).not.toBe(
+      tempoRestanteAteSaida(previsao.previstoSaidaMs, agoraMeioDia.getTime(), false),
+    );
+  });
+
+  it("calcula o tempo restante pela saída real e não pela prevista", () => {
+    const previsao = calcularPrevisaoSaida({
+      dataCivil: DIA,
+      escala: escalaPadrao(),
+      calendarios: [],
+      falhaEscala: false,
+      falhaCalendario: false,
+    });
+    const atrasoMs = 41 * 60_000;
+    const out = classificarMeuPonto({
+      dataCivil: DIA,
+      batidas: [batida("08:41", null)],
+      previsao,
+      agora: agoraMeioDia,
+    });
+    const previstoRestante = tempoRestanteAteSaida(
+      previsao.previstoSaidaMs,
+      agoraMeioDia.getTime(),
+      false,
+    );
+    const realRestante = tempoRestanteAteSaida(
+      (previsao.previstoSaidaMs ?? 0) + atrasoMs,
+      agoraMeioDia.getTime(),
+      false,
+    );
+    expect(out.saidaRealDisponivel).toBe(true);
+    expect(out.tempoRestanteMs).toBe(realRestante);
+    expect(out.tempoRestanteMs).not.toBe(previstoRestante);
   });
 
   it("não calcula saída real em data histórica e preserva a saída prevista", () => {

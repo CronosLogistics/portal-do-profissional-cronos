@@ -33,8 +33,8 @@ export function MeuPontoPainel({
 }) {
   const [agora, setAgora] = useState(() => Date.now());
   const precisaTimer =
-    !!resultado?.previsaoDisponivel &&
-    !!resultado.previstoSaidaIso &&
+    !!resultado?.saidaRealDisponivel &&
+    !!resultado.saidaRealIso &&
     resultado.situacao !== "encerrado" &&
     resultado.situacao !== "inelegivel";
   const escalaHistoricaIndisponivel =
@@ -51,7 +51,7 @@ export function MeuPontoPainel({
       ativo = false;
       window.clearInterval(id);
     };
-  }, [precisaTimer, resultado?.previstoSaidaIso, resultado?.data, resultado?.situacao]);
+  }, [precisaTimer, resultado?.saidaRealIso, resultado?.data, resultado?.situacao]);
 
   const restanteMs = useMemo(() => {
     if (!resultado) return null;
@@ -132,11 +132,11 @@ export function MeuPontoPainel({
         />
         <Indicador
           titulo="Tempo restante"
-          detalhe="Calculado pela saída prevista"
+          detalhe="Calculado pela saída real"
           valor={
             resultado.situacao === "encerrado"
               ? "0h 00min"
-              : resultado.previsaoDisponivel
+              : resultado.saidaRealDisponivel
                 ? formatarDuracaoMeuPonto(restanteMs)
                 : "—"
           }

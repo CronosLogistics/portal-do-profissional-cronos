@@ -970,9 +970,11 @@ export function classificarMeuPonto(args: {
     motivoSaidaReal: saidaReal.motivo,
     motivoPrevisao: args.previsao.motivo,
     codigoPrevisao: args.previsao.codigo,
-    tempoRestanteMs: args.previsao.disponivel
-      ? tempoRestanteAteSaida(args.previsao.previstoSaidaMs, agoraMs, expedienteEncerrado || args.previsao.folga)
-      : null,
+    tempoRestanteMs: saidaReal.disponivel
+      ? tempoRestanteAteSaida(saidaReal.saidaRealMs, agoraMs, expedienteEncerrado || args.previsao.folga)
+      : expedienteEncerrado || args.previsao.folga
+        ? 0
+        : null,
     horasTrabalhadasMs: aprovadosOrdenados.length || horasParciais ? horas : doDia.length ? horas : null,
     horasParciais,
     horasDefinitivas,

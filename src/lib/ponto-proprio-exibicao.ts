@@ -65,16 +65,16 @@ export function expedienteEncerradoMeuPonto(situacao: SituacaoMeuPonto): boolean
 export function tempoRestanteExibidoMeuPonto(
   resultado: Pick<
     ResultadoMeuPonto,
-    "situacao" | "previstoSaidaIso" | "previsaoDisponivel" | "tempoRestanteMs"
+    "situacao" | "saidaRealIso" | "saidaRealDisponivel" | "tempoRestanteMs"
   >,
   agoraMs: number,
 ): number | null {
   if (expedienteEncerradoMeuPonto(resultado.situacao)) return 0;
   if (resultado.situacao === "em_intervalo") return resultado.tempoRestanteMs;
-  if (!resultado.previsaoDisponivel || !resultado.previstoSaidaIso) return null;
-  const previsto = Date.parse(resultado.previstoSaidaIso);
-  if (!Number.isFinite(previsto)) return null;
-  return tempoRestanteAteSaida(previsto, agoraMs, false);
+  if (!resultado.saidaRealDisponivel || !resultado.saidaRealIso) return null;
+  const saidaReal = Date.parse(resultado.saidaRealIso);
+  if (!Number.isFinite(saidaReal)) return null;
+  return tempoRestanteAteSaida(saidaReal, agoraMs, false);
 }
 
 export function horasTrabalhadasAoVivoMeuPonto(
