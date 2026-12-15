@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Plus, Trash2, Send, Save, FileUp, Sparkles, FileText, Eye, PencilLine, User } from "lucide-react";
+import { Plus, Trash2, Send, Save, FileUp, Sparkles, FileText, Eye, PencilLine } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DestinatariosSelecaoLista } from "@/components/portal/DestinatariosSelecaoLista";
 import { EditorTexto } from "@/components/portal/EditorTexto";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { avisosKey } from "@/lib/avisos-client";
@@ -343,41 +344,17 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
                         <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="selecionados" />Selecionar pessoas ou departamentos</label>
                       </RadioGroup>
                       {destino === "selecionados" && (
-                        <div className="grid gap-2 rounded-md border p-3">
-                          <Input
-                            aria-label="Buscar pessoa ou departamento"
-                            placeholder="Buscar pessoa ou departamento"
-                            value={buscaDestinatario}
-                            onChange={(e) => setBuscaDestinatario(e.target.value)}
-                            disabled={salvar.isPending}
-                          />
-                          {catalogoDestinatarios.isError ? (
-                            <p role="alert" className="text-sm text-destructive">{catalogoDestinatarios.error.message}</p>
-                          ) : catalogoDestinatarios.isLoading ? (
-                            <p className="text-sm text-muted-foreground">Carregando destinatários...</p>
-                          ) : (
-                            <div className="grid max-h-52 gap-2 overflow-y-auto">
-                              {(catalogoDestinatarios.data ?? []).map((d) => {
-                                const marcado = selecionados.some((s) => s.tipo === d.tipo && s.id === d.id);
-                                return (
-                                  <label key={`${d.tipo}:${d.id}`} className="flex items-start gap-2 text-sm">
-                                    <Checkbox
-                                      className="mt-0.5 shrink-0"
-                                      checked={marcado}
-                                      disabled={salvar.isPending}
-                                      onCheckedChange={(v) => alternarDestinatario(d, v === true)}
-                                    />
-                                    {d.tipo === "pessoa" ? <User className="mt-0.5 size-3.5 shrink-0 text-accent" /> : <Building2 className="mt-0.5 size-3.5 shrink-0 text-accent" />}
-                                    <span className="min-w-0 break-words">{d.nome}</span>
-                                    {d.tipo === "departamento" && <span className="ml-auto shrink-0 text-xs text-muted-foreground">Departamento</span>}
-                                  </label>
-                                );
-                              })}
-                              {!catalogoDestinatarios.data?.length && <p className="text-sm text-muted-foreground">Nenhuma pessoa ou departamento encontrado.</p>}
-                            </div>
-                          )}
-                          <p className="text-xs text-muted-foreground">{selecionados.length} destinatário(s) selecionado(s)</p>
-                        </div>
+                        <DestinatariosSelecaoLista
+                          itens={catalogoDestinatarios.data ?? []}
+                          selecionados={selecionados}
+                          onToggle={alternarDestinatario}
+                          busca={buscaDestinatario}
+                          onBuscaChange={setBuscaDestinatario}
+                          isLoading={catalogoDestinatarios.isLoading}
+                          isError={catalogoDestinatarios.isError}
+                          errorMessage={catalogoDestinatarios.error?.message}
+                          disabled={salvar.isPending}
+                        />
                       )}
                     </>
                   )}
