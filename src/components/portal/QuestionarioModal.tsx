@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Plus, Trash2, Send, Save, FileUp, Sparkles, FileText, Eye, PencilLine, User, X } from "lucide-react";
+import { Building2, Plus, Trash2, Send, Save, FileUp, Sparkles, FileText, Eye, PencilLine, User } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EditorTexto } from "@/components/portal/EditorTexto";
-import { MencaoPicker } from "@/components/portal/MencaoPicker";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { avisosKey } from "@/lib/avisos-client";
-import { criarQuestionario, editarQuestionario, resolverDestinatariosQuestionario, responderQuestionario } from "@/lib/questionarios.functions";
+import { criarQuestionario, editarQuestionario, listarDestinatariosSelecaoQuestionarios, resolverDestinatariosQuestionario, responderQuestionario } from "@/lib/questionarios.functions";
 import { criarIdCliente } from "@/lib/client-id";
 import { excluirRascunhoQuestionario, importarQuestionarioForms, salvarRascunhoQuestionario } from "@/lib/questionarios-rascunhos.functions";
 import { LIMITE_PDF_BYTES, MINIMO_PERGUNTAS_IA, contarPerguntasImportadas, importacaoTemPerguntasSuficientes, type RascunhoQuestionario } from "@/lib/questionarios-importacao.rules";
@@ -42,7 +41,6 @@ import {
   type TipoPergunta,
 } from "@/lib/questionarios.rules";
 import { limparTextoFormatado, textoParaEditor } from "@/lib/rich-text";
-import type { Mencionavel } from "@/lib/mencoes";
 
 const novaPergunta = (tipo: TipoPergunta = "texto") => perguntaPadrao(tipo, criarIdCliente());
 
@@ -66,6 +64,7 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
   const usuarioId = me.data?.id;
   const criar = useServerFn(criarQuestionario), responder = useServerFn(responderQuestionario), editar = useServerFn(editarQuestionario);
   const resolverDestinatarios = useServerFn(resolverDestinatariosQuestionario);
+  const listarDestinatarios = useServerFn(listarDestinatariosSelecaoQuestionarios);
   const respondendo = Boolean(questionario && !edicao);
   const criando = !questionario;
   const departamentosIniciais = edicao ? questionario?.departamentos_ids ?? [] : rascunho?.departamentos_ids ?? [];
@@ -78,11 +77,17 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
     departamentosIniciais.length || usuariosIniciais.length ? "selecionados" : "todos",
   );
   const [selecionados, setSelecionados] = useState<DestinatarioQuestionario[]>(destinatariosIniciais);
+  const [buscaDestinatario, setBuscaDestinatario] = useState("");
+  const [buscaDebounce, setBuscaDebounce] = useState("");
   const prazoInicial = edicao ? questionario?.expira_em ?? null : rascunho?.expira_em ?? null;
   const [temPrazo, setTemPrazo] = useState(Boolean(prazoInicial));
   const [prazo, setPrazo] = useState(prazoInicial ?? "");
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    const t = window.setTimeout(() => setBuscaDebounce(buscaDestinatario.trim()), 200);
+    return () => window.clearTimeout(t);
+  }, [buscaDestinatario]);
   const expirado = respondendo && questionario ? questionarioExpirado(questionario, agora) : false;
   const prazoInvalido = temPrazo && (!prazo || (prazo < hojeQuestionarioBrasil(agora) && !(edicao && prazo === prazoInicial)));
   const [perguntas, setPerguntas] = useState<PerguntaQuestionario[]>(edicao ? questionario?.perguntas ?? [novaPergunta()] : rascunho?.perguntas?.length ? rascunho.perguntas : [novaPergunta()]);
@@ -104,14 +109,21 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
   useEffect(() => {
     if (destinatariosResolvidos.data?.length) setSelecionados(destinatariosResolvidos.data);
   }, [destinatariosResolvidos.data]);
+  const catalogoDestinatarios = useQuery({
+    queryKey: ["questionarios", "selecao-destinatarios", buscaDebounce],
+    queryFn: () => listarDestinatarios({ data: { busca: buscaDebounce } }),
+    enabled: !respondendo && !edicao && destino === "selecionados",
+  });
   const departamentosSelecionados = destino === "todos" ? [] : selecionados.filter((d) => d.tipo === "departamento").map((d) => d.id);
   const usuariosSelecionados = destino === "todos" ? [] : selecionados.filter((d) => d.tipo === "pessoa").map((d) => d.id);
-  const destinoInvalido = !respondendo && !edicao && destino === "selecionados" && selecionados.length === 0;
+  const destinoInvalido = !respondendo && !edicao && destino === "selecionados" && (selecionados.length === 0 || catalogoDestinatarios.isError);
   const rotuloDestino = destino === "todos"
     ? "Todos os profissionais ativos"
     : selecionados.map((d) => d.nome).join(", ") || `${selecionados.length} destinatário(s)`;
-  const adicionarDestinatario = (m: Mencionavel) => {
-    setSelecionados((atual) => atual.some((d) => d.tipo === m.tipo && d.id === m.id) ? atual : [...atual, m]);
+  const alternarDestinatario = (item: DestinatarioQuestionario, marcado: boolean) => {
+    setSelecionados((atual) => marcado
+      ? (atual.some((d) => d.tipo === item.tipo && d.id === item.id) ? atual : [...atual, item])
+      : atual.filter((d) => !(d.tipo === item.tipo && d.id === item.id)));
   };
   const leitura = useMutation({
     mutationFn: async () => {
@@ -331,33 +343,40 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
                         <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="selecionados" />Selecionar pessoas ou departamentos</label>
                       </RadioGroup>
                       {destino === "selecionados" && (
-                        <div className="grid gap-3 rounded-md border p-3">
-                          <div className="flex items-center gap-2">
-                            <MencaoPicker onSelect={adicionarDestinatario} />
-                            <p className="text-sm text-muted-foreground">Busque como nas menções @ — pessoa ou departamento.</p>
-                          </div>
-                          {selecionados.length > 0 ? (
-                            <ul className="flex flex-wrap gap-2">
-                              {selecionados.map((d) => (
-                                <li key={`${d.tipo}:${d.id}`} className="flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-sm">
-                                  {d.tipo === "pessoa" ? <User className="size-3.5 shrink-0 text-accent" /> : <Building2 className="size-3.5 shrink-0 text-accent" />}
-                                  <span className="min-w-0 truncate">{d.nome}</span>
-                                  <button
-                                    type="button"
-                                    className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                                    aria-label={`Remover ${d.nome}`}
-                                    disabled={salvar.isPending}
-                                    onClick={() => setSelecionados((atual) => atual.filter((x) => !(x.tipo === d.tipo && x.id === d.id)))}
-                                  >
-                                    <X className="size-3.5" />
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
+                        <div className="grid gap-2 rounded-md border p-3">
+                          <Input
+                            aria-label="Buscar pessoa ou departamento"
+                            placeholder="Buscar pessoa ou departamento"
+                            value={buscaDestinatario}
+                            onChange={(e) => setBuscaDestinatario(e.target.value)}
+                            disabled={salvar.isPending}
+                          />
+                          {catalogoDestinatarios.isError ? (
+                            <p role="alert" className="text-sm text-destructive">{catalogoDestinatarios.error.message}</p>
+                          ) : catalogoDestinatarios.isLoading ? (
+                            <p className="text-sm text-muted-foreground">Carregando destinatários...</p>
                           ) : (
-                            <p className="text-sm text-muted-foreground">Nenhuma pessoa ou departamento selecionado.</p>
+                            <div className="grid max-h-52 gap-2 overflow-y-auto">
+                              {(catalogoDestinatarios.data ?? []).map((d) => {
+                                const marcado = selecionados.some((s) => s.tipo === d.tipo && s.id === d.id);
+                                return (
+                                  <label key={`${d.tipo}:${d.id}`} className="flex items-start gap-2 text-sm">
+                                    <Checkbox
+                                      className="mt-0.5 shrink-0"
+                                      checked={marcado}
+                                      disabled={salvar.isPending}
+                                      onCheckedChange={(v) => alternarDestinatario(d, v === true)}
+                                    />
+                                    {d.tipo === "pessoa" ? <User className="mt-0.5 size-3.5 shrink-0 text-accent" /> : <Building2 className="mt-0.5 size-3.5 shrink-0 text-accent" />}
+                                    <span className="min-w-0 break-words">{d.nome}</span>
+                                    {d.tipo === "departamento" && <span className="ml-auto shrink-0 text-xs text-muted-foreground">Departamento</span>}
+                                  </label>
+                                );
+                              })}
+                              {!catalogoDestinatarios.data?.length && <p className="text-sm text-muted-foreground">Nenhuma pessoa ou departamento encontrado.</p>}
+                            </div>
                           )}
-                          <p className="text-xs text-muted-foreground">{selecionados.length} destinatário(s)</p>
+                          <p className="text-xs text-muted-foreground">{selecionados.length} destinatário(s) selecionado(s)</p>
                         </div>
                       )}
                     </>

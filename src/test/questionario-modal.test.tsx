@@ -15,9 +15,8 @@ vi.mock("@/lib/questionarios.functions", () => ({
   editarQuestionario: vi.fn(),
   responderQuestionario: responder,
   resolverDestinatariosQuestionario: vi.fn().mockResolvedValue([]),
+  listarDestinatariosSelecaoQuestionarios: vi.fn().mockResolvedValue([]),
 }));
-vi.mock("@/components/portal/MencaoPicker", () => ({ MencaoPicker: () => null }));
-vi.mock("@/lib/mencoes", () => ({ buscarMencionaveis: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/lib/questionarios-rascunhos.functions", () => ({ excluirRascunhoQuestionario: vi.fn(), importarQuestionarioForms: importar, salvarRascunhoQuestionario: vi.fn() }));
 vi.mock("@/lib/avisos-client", () => ({ avisosKey: ["avisos"] }));
 vi.mock("@/components/portal/EditorTexto", () => ({ EditorTexto: () => null }));

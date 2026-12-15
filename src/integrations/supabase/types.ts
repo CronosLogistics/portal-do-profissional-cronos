@@ -2206,6 +2206,14 @@ export type Database = {
         }
         Returns: string
       }
+      destinatarios_selecao_questionarios: {
+        Args: { _busca?: string }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
+        }[]
+      }
       resolver_destinatarios_questionario: {
         Args: {
           _departamentos_ids?: string[]

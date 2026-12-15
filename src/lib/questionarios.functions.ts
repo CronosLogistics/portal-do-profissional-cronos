@@ -17,6 +17,17 @@ export const contarQuestionariosPendentes = createServerFn({ method: "GET" }).mi
   if (result.error) throw new Error("Não foi possível consultar as pesquisas pendentes.");
   return Number(result.data ?? 0);
 });
+function projetarDestinatario(d: { tipo: string; id: string; nome: string }): DestinatarioQuestionario {
+  return { tipo: d.tipo === "departamento" ? "departamento" : "pessoa", id: d.id, nome: d.nome };
+}
+export const listarDestinatariosSelecaoQuestionarios = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ busca: z.string().max(120).default("") }).parse(input))
+  .handler(async ({ data, context }): Promise<DestinatarioQuestionario[]> => {
+    const result = await context.supabase.rpc("destinatarios_selecao_questionarios", { _busca: data.busca });
+    if (result.error) throw new Error("Não foi possível consultar pessoas e departamentos.");
+    return ((result.data ?? []) as { tipo: string; id: string; nome: string }[]).map(projetarDestinatario);
+  });
 export const resolverDestinatariosQuestionario = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(input => z.object({
@@ -29,11 +40,7 @@ export const resolverDestinatariosQuestionario = createServerFn({ method: "GET" 
       _usuarios_ids: data.usuarios_ids,
     });
     if (result.error) throw new Error("Não foi possível consultar os destinatários.");
-    return ((result.data ?? []) as { tipo: string; id: string; nome: string }[]).map((d) => ({
-      tipo: d.tipo === "departamento" ? "departamento" : "pessoa",
-      id: d.id,
-      nome: d.nome,
-    }));
+    return ((result.data ?? []) as { tipo: string; id: string; nome: string }[]).map(projetarDestinatario);
   });
 export const criarQuestionario = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(input => novoQuestionarioSchema.parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc("criar_questionario_com_prazo", {

@@ -680,6 +680,13 @@
       "when": 1797700000000,
       "tag": "0096_questionarios_destinatarios_pessoas",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0097_questionarios_destinatarios_selecao",
+      "breakpoints": true
     }
   ]
 }
