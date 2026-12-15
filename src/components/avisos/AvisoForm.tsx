@@ -1,7 +1,7 @@
 import { EditorTexto } from "@/components/portal/EditorTexto";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil } from "lucide-react";
+import { Building2, Eye, Pencil, User } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +11,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { avisoPermiteInteracao, avisosKey, departamentosDestinatarios, perfisRemetentes, salvarAviso, type AvisoEnviado } from "@/lib/avisos-client";
+import {
+  avisoPermiteInteracao,
+  avisosKey,
+  destinatariosSelecaoAvisos,
+  perfisRemetentes,
+  resolverDestinatariosAviso,
+  salvarAviso,
+  type AvisoEnviado,
+  type DestinatarioAviso,
+} from "@/lib/avisos-client";
 import { brasiliaParaUtc, statusAviso, TITULO_MAX, utcParaBrasilia } from "@/lib/avisos-rules";
 import { AvisoEtiqueta } from "./AvisoEtiqueta";
 import { AvisoHtml } from "./AvisoLeitura";
@@ -20,10 +29,10 @@ import { formatarDataBrasilia } from "@/lib/avisos-rules";
 export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: () => void; aviso?: AvisoEnviado | null }) {
   const qc = useQueryClient();
   const perfis = useQuery({ queryKey: [...avisosKey, "remetentes"], queryFn: perfisRemetentes, enabled: open });
-  const departamentos = useQuery({ queryKey: [...avisosKey, "departamentos"], queryFn: departamentosDestinatarios, enabled: open });
-  const [destino, setDestino] = useState<"todos" | "departamentos">("todos");
-  const [departamentosIds, setDepartamentosIds] = useState<string[]>([]);
-  const [buscaDepartamento, setBuscaDepartamento] = useState("");
+  const [destino, setDestino] = useState<"todos" | "selecionados">("todos");
+  const [selecionados, setSelecionados] = useState<DestinatarioAviso[]>([]);
+  const [buscaDestinatario, setBuscaDestinatario] = useState("");
+  const [buscaDebounce, setBuscaDebounce] = useState("");
   const publicado = aviso ? statusAviso(aviso) !== "Agendado" : false;
   const [perfilId, setPerfilId] = useState("");
   const [titulo, setTitulo] = useState("");
@@ -49,9 +58,12 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
   useEffect(() => {
     if (!open) return;
     setPreview(false);
-    setDestino(aviso?.departamentos_ids?.length ? "departamentos" : "todos");
-    setDepartamentosIds(aviso?.departamentos_ids ?? []);
-    setBuscaDepartamento("");
+    const departamentosIds = aviso?.departamentos_ids ?? [];
+    const usuariosIds = aviso?.usuarios_ids ?? [];
+    setDestino(departamentosIds.length || usuariosIds.length ? "selecionados" : "todos");
+    setSelecionados(aviso?.destinatarios ?? []);
+    setBuscaDestinatario("");
+    setBuscaDebounce("");
     setExigeConfirmacao(aviso?.exige_confirmacao ?? false);
     setImportante(aviso?.importante ?? false);
     setPerfilId(aviso?.perfil_id ?? "");
@@ -64,15 +76,60 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
   }, [open, aviso]);
 
   useEffect(() => {
+    if (!open || !aviso) return;
+    if (aviso.destinatarios?.length) return;
+    const departamentosIds = aviso.departamentos_ids ?? [];
+    const usuariosIds = aviso.usuarios_ids ?? [];
+    if (!departamentosIds.length && !usuariosIds.length) return;
+    void resolverDestinatariosAviso(departamentosIds, usuariosIds).then(setSelecionados).catch(() => undefined);
+  }, [open, aviso]);
+
+  useEffect(() => {
     if (!aviso && !perfilId && perfis.data?.length === 1 && perfis.data[0]) setPerfilId(perfis.data[0].id);
   }, [perfis.data, perfilId, aviso]);
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setBuscaDebounce(buscaDestinatario.trim()), 200);
+    return () => window.clearTimeout(t);
+  }, [buscaDestinatario]);
+
+  const catalogo = useQuery({
+    queryKey: [...avisosKey, "selecao-destinatarios", buscaDebounce],
+    queryFn: () => destinatariosSelecaoAvisos(buscaDebounce),
+    enabled: open && destino === "selecionados" && !publicado,
+  });
+
+  const departamentosIds = destino === "todos" ? [] : selecionados.filter((d) => d.tipo === "departamento").map((d) => d.id);
+  const usuariosIds = destino === "todos" ? [] : selecionados.filter((d) => d.tipo === "pessoa").map((d) => d.id);
+  const destinoInvalido = destino === "selecionados" && (selecionados.length === 0 || (!publicado && catalogo.isError));
+  const rotuloDestino = destino === "todos"
+    ? "Todos os profissionais ativos"
+    : selecionados.map((d) => d.nome).join(", ") || `${selecionados.length} destinatário(s)`;
+
+  const alternarDestinatario = (item: DestinatarioAviso, marcado: boolean) => {
+    setSelecionados((atual) => marcado
+      ? (atual.some((d) => d.tipo === item.tipo && d.id === item.id) ? atual : [...atual, item])
+      : atual.filter((d) => !(d.tipo === item.tipo && d.id === item.id)));
+  };
+
   const salvar = useMutation({
     mutationFn: async () => {
-      if (destino === "departamentos" && departamentosIds.length === 0) throw new Error("Selecione pelo menos um departamento.");
+      if (destino === "selecionados" && selecionados.length === 0) throw new Error("Selecione pelo menos uma pessoa ou departamento.");
       if (quando === "agendar" && !agendarEm && !publicado) throw new Error("Informe a data e hora do agendamento.");
       const publicarEm = publicado && aviso ? aviso.publicar_em : quando === "agora" ? new Date().toISOString() : brasiliaParaUtc(agendarEm);
-      await salvarAviso({ perfil_id: perfilId, titulo, mensagem, publicar_em: publicarEm, expira_em: expiraEm ? brasiliaParaUtc(expiraEm) : null, tipo: aviso?.tipo ?? "comum", exige_confirmacao: exigeConfirmacao, importante, ...(permiteInteracao !== interacaoOriginal ? { permite_interacao: permiteInteracao } : {}), departamentos_ids: destino === "todos" ? [] : departamentosIds }, aviso?.id);
+      await salvarAviso({
+        perfil_id: perfilId,
+        titulo,
+        mensagem,
+        publicar_em: publicarEm,
+        expira_em: expiraEm ? brasiliaParaUtc(expiraEm) : null,
+        tipo: aviso?.tipo ?? "comum",
+        exige_confirmacao: exigeConfirmacao,
+        importante,
+        ...(permiteInteracao !== interacaoOriginal ? { permite_interacao: permiteInteracao } : {}),
+        departamentos_ids: departamentosIds,
+        usuarios_ids: usuariosIds,
+      }, aviso?.id);
     },
     onSuccess: async () => {
       toast.success(aviso ? "Aviso atualizado." : quando === "agora" ? "Aviso publicado." : "Aviso agendado.");
@@ -85,6 +142,7 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
   const nomePerfil = perfis.data?.find((p) => p.id === perfilId)?.nome ?? aviso?.perfil_nome ?? "Perfil";
   const remetentes = perfis.data ?? [];
   const remetenteFixo = publicado || (aviso && !remetentes.some((p) => p.id === aviso.perfil_id));
+  const destinoBloqueado = publicado || Boolean(aviso && aviso.tipo !== "comum");
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -101,7 +159,7 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
               {formatarDataBrasilia(quando === "agendar" && agendarEm ? brasiliaParaUtc(agendarEm) : new Date().toISOString())}
             </p>
             <AvisoHtml html={mensagem} />
-            <p className="mt-4 text-sm text-muted-foreground">Para: {destino === "todos" ? "Todos os profissionais ativos" : departamentos.data?.filter((d) => departamentosIds.includes(d.id)).map((d) => d.nome).join(", ")}</p>
+            <p className="mt-4 text-sm text-muted-foreground">Para: {rotuloDestino}</p>
           </div>
         ) : (
           <div className="grid gap-4">
@@ -165,26 +223,52 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
             </div>
             <div className="grid gap-2">
               <Label>Para</Label>
-              <RadioGroup value={destino} disabled={publicado || Boolean(aviso && aviso.tipo !== "comum")} onValueChange={(v) => setDestino(v as "todos" | "departamentos")} className="grid gap-2 sm:grid-cols-2">
-                <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="todos" />Todos os profissionais ativos</label>
-                <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="departamentos" />Selecionar departamentos</label>
-              </RadioGroup>
-              {destino === "departamentos" && (
-                <div className="grid gap-2 rounded-md border p-3">
-                  <Input aria-label="Buscar departamento" placeholder="Buscar departamento" value={buscaDepartamento} onChange={(e) => setBuscaDepartamento(e.target.value)} />
-                  {departamentos.isError ? <p role="alert" className="text-sm text-destructive">{departamentos.error.message}</p> : departamentos.isLoading ? <p className="text-sm text-muted-foreground">Carregando departamentos...</p> : (
-                    <div className="grid max-h-44 gap-2 overflow-y-auto">
-                      {departamentos.data?.filter((d) => d.nome.toLocaleLowerCase("pt-BR").includes(buscaDepartamento.toLocaleLowerCase("pt-BR"))).map((d) => (
-                        <label key={d.id} className="flex items-start gap-2 text-sm">
-                          <Checkbox className="mt-0.5 shrink-0" checked={departamentosIds.includes(d.id)} disabled={publicado} onCheckedChange={(v) => setDepartamentosIds((ids) => v === true ? [...ids, d.id] : ids.filter((id) => id !== d.id))} />
-                          <span className="min-w-0 break-words">{d.nome}</span>
-                        </label>
-                      ))}
-                      {!departamentos.data?.length && <p className="text-sm text-muted-foreground">Nenhum departamento disponível.</p>}
+              {destinoBloqueado && destino === "selecionados" ? (
+                <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Destinatários fixos após a publicação: {rotuloDestino}</p>
+              ) : (
+                <>
+                  <RadioGroup value={destino} disabled={destinoBloqueado} onValueChange={(v) => setDestino(v as "todos" | "selecionados")} className="grid gap-2 sm:grid-cols-2">
+                    <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="todos" />Todos os profissionais ativos</label>
+                    <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="selecionados" />Selecionar pessoas ou departamentos</label>
+                  </RadioGroup>
+                  {destino === "selecionados" && (
+                    <div className="grid gap-2 rounded-md border p-3">
+                      <Input
+                        aria-label="Buscar pessoa ou departamento"
+                        placeholder="Buscar pessoa ou departamento"
+                        value={buscaDestinatario}
+                        onChange={(e) => setBuscaDestinatario(e.target.value)}
+                        disabled={destinoBloqueado}
+                      />
+                      {catalogo.isError ? (
+                        <p role="alert" className="text-sm text-destructive">{catalogo.error.message}</p>
+                      ) : catalogo.isLoading ? (
+                        <p className="text-sm text-muted-foreground">Carregando destinatários...</p>
+                      ) : (
+                        <div className="grid max-h-44 gap-2 overflow-y-auto">
+                          {(catalogo.data ?? []).map((d) => {
+                            const marcado = selecionados.some((s) => s.tipo === d.tipo && s.id === d.id);
+                            return (
+                              <label key={`${d.tipo}:${d.id}`} className="flex items-start gap-2 text-sm">
+                                <Checkbox
+                                  className="mt-0.5 shrink-0"
+                                  checked={marcado}
+                                  disabled={destinoBloqueado}
+                                  onCheckedChange={(v) => alternarDestinatario(d, v === true)}
+                                />
+                                {d.tipo === "pessoa" ? <User className="mt-0.5 size-3.5 shrink-0 text-accent" /> : <Building2 className="mt-0.5 size-3.5 shrink-0 text-accent" />}
+                                <span className="min-w-0 break-words">{d.nome}</span>
+                                {d.tipo === "departamento" && <span className="ml-auto shrink-0 text-xs text-muted-foreground">Departamento</span>}
+                              </label>
+                            );
+                          })}
+                          {!catalogo.data?.length && <p className="text-sm text-muted-foreground">Nenhuma pessoa ou departamento encontrado.</p>}
+                        </div>
+                      )}
+                      <p className="text-xs text-muted-foreground">{selecionados.length} destinatário(s) selecionado(s)</p>
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">{departamentosIds.length} departamento(s) selecionado(s)</p>
-                </div>
+                </>
               )}
             </div>
           </div>
@@ -195,7 +279,7 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
           </Button>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="button" disabled={salvar.isPending || !perfilId || !titulo.trim() || (destino === "departamentos" && (!departamentosIds.length || departamentos.isError || departamentos.isLoading))} onClick={() => salvar.mutate()}>
+            <Button type="button" disabled={salvar.isPending || !perfilId || !titulo.trim() || destinoInvalido || (!publicado && destino === "selecionados" && catalogo.isLoading)} onClick={() => salvar.mutate()}>
               {salvar.isPending ? "Salvando..." : aviso ? "Salvar" : quando === "agora" ? "Publicar" : "Agendar"}
             </Button>
           </div>

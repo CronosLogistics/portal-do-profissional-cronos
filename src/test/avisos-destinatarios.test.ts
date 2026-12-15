@@ -29,6 +29,8 @@ beforeAll(async () => {
   await db.exec(sql('0006_avisos_insider'));
   await db.exec(sql('0031_avisos_confirmacao_leitura'));
   await db.exec(sql('0033_avisos_destinatarios_departamentos'));
+  await db.exec("ALTER TABLE avisos ADD COLUMN IF NOT EXISTS importante boolean NOT NULL DEFAULT false");
+  await db.exec(sql('0099_avisos_destinatarios_pessoas'));
   await usuario(admin);
   aviso = (await db.query<{id:string}>("INSERT INTO avisos(titulo,perfil_id,departamentos_ids) VALUES('Qualidade',$1,ARRAY['24']) RETURNING id",[perfil])).rows[0]?.id ?? '';
   obrigatorio = (await db.query<{id:string}>("INSERT INTO avisos(titulo,perfil_id,departamentos_ids,exige_confirmacao) VALUES('Ciência Qualidade',$1,ARRAY['24'],true) RETURNING id",[perfil])).rows[0]?.id ?? '';
@@ -79,4 +81,22 @@ it('agendamento preserva e permite editar os departamentos antes de publicar', a
   await db.query("UPDATE avisos SET departamentos_ids=ARRAY['2'] WHERE id=$1",[id]);
   const rows=(await db.query<{r:{id:string;departamentos_ids:string[]}[]}>('SELECT avisos_enviados_destinatarios() AS r')).rows[0]?.r;
   expect(rows?.find(r=>r.id===id)?.departamentos_ids).toEqual(['2']);
+});
+it('pessoa selecionada recebe o aviso mesmo fora do departamento', async () => {
+  await usuario(admin);
+  const id=(await db.query<{id:string}>("INSERT INTO avisos(titulo,perfil_id,usuarios_ids) VALUES('Pontual',$1,ARRAY[$2::uuid]) RETURNING id",[perfil,tecnologia])).rows[0]?.id ?? '';
+  await usuario(tecnologia);
+  expect((await db.query<{id:string}>('SELECT id FROM listar_avisos_confirmacao() WHERE id=$1',[id])).rows).toHaveLength(1);
+  await usuario(qualidade);
+  expect((await db.query('SELECT * FROM listar_avisos_confirmacao() WHERE id=$1',[id])).rows).toEqual([]);
+});
+it('união de pessoa e departamento inclui ambos os públicos', async () => {
+  await usuario(admin);
+  const id=(await db.query<{id:string}>("INSERT INTO avisos(titulo,perfil_id,departamentos_ids,usuarios_ids) VALUES('Misto',$1,ARRAY['24'],ARRAY[$2::uuid]) RETURNING id",[perfil,tecnologia])).rows[0]?.id ?? '';
+  expect((await db.query<{v:boolean}>('SELECT aviso_para_usuario($1,$2) AS v',[id,qualidade])).rows[0]?.v).toBe(true);
+  expect((await db.query<{v:boolean}>('SELECT aviso_para_usuario($1,$2) AS v',[id,tecnologia])).rows[0]?.v).toBe(true);
+  expect((await db.query<{v:boolean}>('SELECT aviso_para_usuario($1,$2) AS v',[id,admin])).rows[0]?.v).toBe(false);
+});
+it('usuarios_ids também ficam bloqueados após a publicação', async () => {
+  await expect(db.query("UPDATE avisos SET usuarios_ids=ARRAY[$1::uuid] WHERE id=$2",[tecnologia,aviso])).rejects.toThrow('não podem mudar');
 });

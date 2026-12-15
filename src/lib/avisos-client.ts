@@ -32,8 +32,12 @@ export function destinoNotificacao(a: { id: string; tipo: TipoAviso; mensagem?: 
   return { to: "/avisos", search: { aviso: a.id } };
 }
 
+export type DestinatarioAviso = { tipo: "pessoa" | "departamento"; id: string; nome: string };
+
 export type AvisoEnviado = {
   departamentos_ids: string[];
+  usuarios_ids?: string[];
+  destinatarios?: DestinatarioAviso[];
   id: string;
   titulo: string;
   mensagem: string;
@@ -109,7 +113,42 @@ export async function departamentosDestinatarios(): Promise<{ id: string; nome: 
   return data ?? [];
 }
 
-export type DadosAviso = { perfil_id: string; titulo: string; mensagem: string; publicar_em: string; expira_em: string | null; tipo?: TipoAviso; exige_confirmacao?: boolean; importante?: boolean; permite_interacao?: boolean; departamentos_ids?: string[] };
+export async function destinatariosSelecaoAvisos(busca = ""): Promise<DestinatarioAviso[]> {
+  const { data, error } = await supabase.rpc("destinatarios_selecao_avisos", { _busca: busca });
+  if (error) throw amigavel(error.message);
+  return ((data ?? []) as { tipo: string; id: string; nome: string }[]).map((d) => ({
+    tipo: d.tipo === "departamento" ? "departamento" : "pessoa",
+    id: d.id,
+    nome: d.nome,
+  }));
+}
+
+export async function resolverDestinatariosAviso(departamentosIds: string[], usuariosIds: string[]): Promise<DestinatarioAviso[]> {
+  const { data, error } = await supabase.rpc("resolver_destinatarios_aviso", {
+    _departamentos_ids: departamentosIds,
+    _usuarios_ids: usuariosIds,
+  });
+  if (error) throw amigavel(error.message);
+  return ((data ?? []) as { tipo: string; id: string; nome: string }[]).map((d) => ({
+    tipo: d.tipo === "departamento" ? "departamento" : "pessoa",
+    id: d.id,
+    nome: d.nome,
+  }));
+}
+
+export type DadosAviso = {
+  perfil_id: string;
+  titulo: string;
+  mensagem: string;
+  publicar_em: string;
+  expira_em: string | null;
+  tipo?: TipoAviso;
+  exige_confirmacao?: boolean;
+  importante?: boolean;
+  permite_interacao?: boolean;
+  departamentos_ids?: string[];
+  usuarios_ids?: string[];
+};
 
 export async function salvarAviso(dados: DadosAviso, id?: string) {
   const titulo = dados.titulo.trim();

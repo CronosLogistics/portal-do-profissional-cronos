@@ -694,6 +694,13 @@
       "when": 1797800000001,
       "tag": "0098_aplicar_pendentes_questionarios_96_97",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0099_avisos_destinatarios_pessoas",
+      "breakpoints": true
     }
   ]
 }
