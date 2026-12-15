@@ -19,6 +19,7 @@ export const rascunhoSchema = z.object({
   descricao: z.string().max(10000),
   anonimo: z.boolean(),
   expira_em: prazoQuestionarioSchema,
+  departamentos_ids: z.array(z.string().trim().min(1).max(80)).max(200).default([]),
   perguntas: z.array(z.object({
     id: z.string().min(1).max(80),
     tipo: z.enum(["texto", "radio", "checkbox", "bloco"]),
@@ -32,6 +33,7 @@ export type RascunhoQuestionario = {
   id: string; titulo: string; descricao: string; anonimo: boolean;
   perguntas: PerguntaQuestionario[]; atualizado_em: string;
   expira_em?: string | null;
+  departamentos_ids?: string[];
 };
 
 export type QuestionarioExtraido = {

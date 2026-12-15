@@ -33,12 +33,12 @@ function FormulariosInternos() {
   const [exclusao, setExclusao] = useState<Questionario | null>(null);
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setAgora(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
-  const pendentes = data.filter(q => !q.respondido && !q.excluindo && !questionarioExpirado(q, agora));
-  const respondidos = data.filter(q => q.respondido && !q.excluindo);
+  const pendentes = data.filter(q => q.destinado !== false && !q.respondido && !q.excluindo && !questionarioExpirado(q, agora));
+  const respondidos = data.filter(q => q.destinado !== false && q.respondido && !q.excluindo);
 
   useEffect(() => {
     if (!pesquisa || modal) return;
-    const alvo = data.find(q => q.id === pesquisa && !q.respondido && !q.excluindo && !questionarioExpirado(q));
+    const alvo = data.find(q => q.id === pesquisa && q.destinado !== false && !q.respondido && !q.excluindo && !questionarioExpirado(q));
     if (!alvo) {
       if (data.some(q => q.id === pesquisa)) void navigate({ search: {}, replace: true });
       return;

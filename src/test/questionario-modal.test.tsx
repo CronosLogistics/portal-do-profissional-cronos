@@ -10,7 +10,12 @@ const { responder, importar } = vi.hoisted(() => ({
   importar: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/questionarios.functions", () => ({ criarQuestionario: vi.fn(), editarQuestionario: vi.fn(), responderQuestionario: responder }));
+vi.mock("@/lib/questionarios.functions", () => ({
+  criarQuestionario: vi.fn(),
+  editarQuestionario: vi.fn(),
+  responderQuestionario: responder,
+  departamentosDestinatariosQuestionarios: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/lib/questionarios-rascunhos.functions", () => ({ excluirRascunhoQuestionario: vi.fn(), importarQuestionarioForms: importar, salvarRascunhoQuestionario: vi.fn() }));
 vi.mock("@/lib/avisos-client", () => ({ avisosKey: ["avisos"] }));
 vi.mock("@/components/portal/EditorTexto", () => ({ EditorTexto: () => null }));

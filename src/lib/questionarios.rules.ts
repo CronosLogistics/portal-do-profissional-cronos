@@ -55,14 +55,16 @@ const perguntasSchema = z.array(z.unknown()).min(1).max(70)
   .transform(normalizarPerguntas)
   .refine(ps => ps.some(p => p.tipo !== "bloco"), "Inclua ao menos uma pergunta respondível");
 
+export const departamentosQuestionarioSchema = z.array(z.string().trim().min(1).max(80)).max(200).default([]);
 export const novoQuestionarioSchema = z.object({
   titulo: z.string().trim().min(1).max(200),
   descricao: descricaoRica,
   anonimo: z.boolean(),
   perguntas: perguntasSchema,
   expira_em: prazoQuestionarioSchema,
+  departamentos_ids: departamentosQuestionarioSchema,
 });
-export const editarQuestionarioSchema = novoQuestionarioSchema.extend({ id: z.string().uuid() });
+export const editarQuestionarioSchema = novoQuestionarioSchema.omit({ departamentos_ids: true }).extend({ id: z.string().uuid() });
 export const idQuestionarioSchema = z.object({ id: z.string().uuid() });
 
 const respostaItemSchema = z.union([z.string(), z.array(z.string()), z.null()]);
@@ -110,6 +112,8 @@ export type Questionario = {
   excluindo?: boolean;
   expira_em?: string | null;
   expirado?: boolean;
+  departamentos_ids?: string[];
+  destinado?: boolean;
 };
 export type GestaoQuestionario = {
   total: number;
@@ -118,6 +122,7 @@ export type GestaoQuestionario = {
   pessoasPendentes: { nome: string; email: string }[] | null;
   respostas: { perguntas: PerguntaQuestionario[]; respostas: RespostaItem[]; nome: string | null; email: string | null }[];
   sharepointPendente: boolean;
+  departamentos_ids?: string[];
 };
 
 export function enunciadoPlano(p: PerguntaQuestionario | string) {

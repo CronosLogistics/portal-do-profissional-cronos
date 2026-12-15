@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2, Send, Save, FileUp, Sparkles, FileText, Eye, PencilLine } from "lucide-react";
 import { toast } from "sonner";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { EditorTexto } from "@/components/portal/EditorTexto";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { avisosKey } from "@/lib/avisos-client";
-import { criarQuestionario, editarQuestionario, responderQuestionario } from "@/lib/questionarios.functions";
+import { criarQuestionario, departamentosDestinatariosQuestionarios, editarQuestionario, responderQuestionario } from "@/lib/questionarios.functions";
 import { criarIdCliente } from "@/lib/client-id";
 import { excluirRascunhoQuestionario, importarQuestionarioForms, salvarRascunhoQuestionario } from "@/lib/questionarios-rascunhos.functions";
 import { LIMITE_PDF_BYTES, MINIMO_PERGUNTAS_IA, contarPerguntasImportadas, importacaoTemPerguntasSuficientes, type RascunhoQuestionario } from "@/lib/questionarios-importacao.rules";
@@ -62,11 +62,16 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
   const me = useCurrentUser();
   const usuarioId = me.data?.id;
   const criar = useServerFn(criarQuestionario), responder = useServerFn(responderQuestionario), editar = useServerFn(editarQuestionario);
+  const listarDepartamentos = useServerFn(departamentosDestinatariosQuestionarios);
   const respondendo = Boolean(questionario && !edicao);
   const criando = !questionario;
+  const departamentosIniciais = edicao ? questionario?.departamentos_ids ?? [] : rascunho?.departamentos_ids ?? [];
   const [titulo, setTitulo] = useState(edicao ? questionario?.titulo ?? "" : rascunho?.titulo ?? "");
   const [descricao, setDescricao] = useState(edicao ? questionario?.descricao ?? "" : rascunho?.descricao ?? "");
   const [anonimo, setAnonimo] = useState(edicao ? questionario?.anonimo ?? false : rascunho?.anonimo ?? false);
+  const [destino, setDestino] = useState<"todos" | "departamentos">(departamentosIniciais.length ? "departamentos" : "todos");
+  const [departamentosIds, setDepartamentosIds] = useState<string[]>(departamentosIniciais);
+  const [buscaDepartamento, setBuscaDepartamento] = useState("");
   const prazoInicial = edicao ? questionario?.expira_em ?? null : rascunho?.expira_em ?? null;
   const [temPrazo, setTemPrazo] = useState(Boolean(prazoInicial));
   const [prazo, setPrazo] = useState(prazoInicial ?? "");
@@ -84,6 +89,16 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
   const [poucasPerguntas, setPoucasPerguntas] = useState<number | null>(null);
   const [rascunhoLocalPronto, setRascunhoLocalPronto] = useState(!respondendo);
   const importar = useServerFn(importarQuestionarioForms), guardarRascunho = useServerFn(salvarRascunhoQuestionario), apagarRascunho = useServerFn(excluirRascunhoQuestionario);
+  const departamentos = useQuery({
+    queryKey: ["questionarios", "departamentos"],
+    queryFn: () => listarDepartamentos(),
+    enabled: !respondendo,
+  });
+  const departamentosSelecionados = destino === "todos" ? [] : departamentosIds;
+  const destinoInvalido = !respondendo && !edicao && destino === "departamentos" && (departamentosIds.length === 0 || departamentos.isError || departamentos.isLoading);
+  const rotuloDestino = destino === "todos"
+    ? "Todos os profissionais ativos"
+    : (departamentos.data ?? []).filter((d) => departamentosIds.includes(d.id)).map((d) => d.nome).join(", ") || `${departamentosIds.length} departamento(s)`;
   const leitura = useMutation({
     mutationFn: async () => {
       if (arquivo && arquivo.size > LIMITE_PDF_BYTES) throw new Error("O PDF deve ter até 8 MB.");
@@ -103,7 +118,10 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
     onError: error => toast.error(error.message),
   });
   const salvarRascunho = useMutation({
-    mutationFn: () => guardarRascunho({ data: { id: rascunhoId, titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo || null : null } }),
+    mutationFn: () => {
+      if (destino === "departamentos" && departamentosIds.length === 0) throw new Error("Selecione pelo menos um departamento.");
+      return guardarRascunho({ data: { id: rascunhoId, titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo || null : null, departamentos_ids: departamentosSelecionados } });
+    },
     onSuccess: async r => {
       setRascunhoId(r.id);
       await qc.invalidateQueries({ queryKey: ["questionarios", "rascunhos"] });
@@ -125,16 +143,19 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
     if (!respondendo || !questionario || !usuarioId || !rascunhoLocalPronto) return;
     gravarRascunhoRespostaLocal(usuarioId, questionario.id, questionario.perguntas, respostas);
   }, [respondendo, questionario, usuarioId, rascunhoLocalPronto, respostas]);
-  const dados = { titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo : null };
+  const dados = { titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo : null, departamentos_ids: departamentosSelecionados };
   const valido = respondendo
     ? !expirado && respostasCompletas(questionario?.perguntas ?? [], respostas)
-    : !prazoInvalido && novoQuestionarioSchema.safeParse(dados).success;
+    : !prazoInvalido && !destinoInvalido && (edicao ? novoQuestionarioSchema.omit({ departamentos_ids: true }).safeParse({ titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo : null }).success : novoQuestionarioSchema.safeParse(dados).success);
   const salvar = useMutation({
-    mutationFn: () => questionario
-      ? edicao
-        ? editar({ data: { ...dados, id: questionario.id } })
-        : responder({ data: { id: questionario.id, respostas } })
-      : criar({ data: dados }).then(async r => { if (rascunhoId) { try { await apagarRascunho({ data: { id: rascunhoId } }); } catch { /* draft cleanup is best-effort */ } } return r; }),
+    mutationFn: () => {
+      if (!respondendo && !edicao && destino === "departamentos" && departamentosIds.length === 0) throw new Error("Selecione pelo menos um departamento.");
+      return questionario
+        ? edicao
+          ? editar({ data: { titulo, descricao, anonimo, perguntas, expira_em: temPrazo ? prazo : null, id: questionario.id } })
+          : responder({ data: { id: questionario.id, respostas } })
+        : criar({ data: dados }).then(async r => { if (rascunhoId) { try { await apagarRascunho({ data: { id: rascunhoId } }); } catch { /* draft cleanup is best-effort */ } } return r; });
+    },
     onSuccess: async result => {
       if (respondendo && questionario && usuarioId) limparRascunhoRespostaLocal(usuarioId, questionario.id);
       await qc.invalidateQueries({ queryKey: ["questionarios"] });
@@ -189,6 +210,7 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
                 {previa && <div className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">Pré-visualização: é assim que os profissionais verão o formulário <strong>{titulo || "Sem título"}</strong> ({anonimo ? "resposta anônima" : "resposta identificada"}). As respostas aqui não são enviadas.</div>}
                 {respondendo && !previa && <p className="text-sm text-muted-foreground">Suas respostas são salvas automaticamente neste navegador até o envio.</p>}
                 <HtmlRico html={previa ? descricao : questionario?.descricao ?? ""} />
+                {previa && <p className="text-sm text-muted-foreground">Para: {rotuloDestino}</p>}
                 {(previa ? temPrazo && prazo : questionario?.expira_em) && <p className="text-sm text-muted-foreground">Respostas até {formatarPrazoQuestionario(previa ? prazo : questionario?.expira_em ?? "")} às 23:59 (Brasília).</p>}
                 {expirado && <p role="alert" className="text-sm text-destructive">O prazo de resposta desta pesquisa foi encerrado.</p>}
                 {(previa ? perguntas : questionario?.perguntas ?? []).map((p, i) => (
@@ -261,6 +283,36 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
                   <div className="flex items-center justify-between gap-3"><Label htmlFor="questionario-tem-prazo">Definir prazo para responder</Label><Switch id="questionario-tem-prazo" checked={temPrazo} onCheckedChange={setTemPrazo} disabled={salvar.isPending} /></div>
                   {temPrazo && <div className="space-y-2"><Label htmlFor="questionario-prazo">Data de expiração</Label><Input id="questionario-prazo" type="date" required min={edicao && prazo === prazoInicial ? prazo : hojeQuestionarioBrasil(agora)} value={prazo} onChange={e => setPrazo(e.target.value)} disabled={salvar.isPending} /><p className="text-xs text-muted-foreground">Respostas até 23:59 do dia escolhido, no horário de Brasília.</p>{prazoInvalido && prazo && <p role="alert" className="text-xs text-destructive">Escolha uma data a partir de hoje.</p>}</div>}
                 </div>
+                <div className="grid gap-2">
+                  <Label>Para</Label>
+                  {edicao ? (
+                    <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Destinatários fixos após a publicação: {rotuloDestino || "Todos os profissionais ativos"}</p>
+                  ) : (
+                    <>
+                      <RadioGroup value={destino} onValueChange={(v) => setDestino(v as "todos" | "departamentos")} className="grid gap-2 sm:grid-cols-2">
+                        <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="todos" />Todos os profissionais ativos</label>
+                        <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="departamentos" />Selecionar departamentos</label>
+                      </RadioGroup>
+                      {destino === "departamentos" && (
+                        <div className="grid gap-2 rounded-md border p-3">
+                          <Input aria-label="Buscar departamento" placeholder="Buscar departamento" value={buscaDepartamento} onChange={(e) => setBuscaDepartamento(e.target.value)} disabled={salvar.isPending} />
+                          {departamentos.isError ? <p role="alert" className="text-sm text-destructive">{departamentos.error.message}</p> : departamentos.isLoading ? <p className="text-sm text-muted-foreground">Carregando departamentos...</p> : (
+                            <div className="grid max-h-44 gap-2 overflow-y-auto">
+                              {departamentos.data?.filter((d) => d.nome.toLocaleLowerCase("pt-BR").includes(buscaDepartamento.toLocaleLowerCase("pt-BR"))).map((d) => (
+                                <label key={d.id} className="flex items-start gap-2 text-sm">
+                                  <Checkbox className="mt-0.5 shrink-0" checked={departamentosIds.includes(d.id)} disabled={salvar.isPending} onCheckedChange={(v) => setDepartamentosIds((ids) => v === true ? [...ids, d.id] : ids.filter((id) => id !== d.id))} />
+                                  <span className="min-w-0 break-words">{d.nome}</span>
+                                </label>
+                              ))}
+                              {!departamentos.data?.length && <p className="text-sm text-muted-foreground">Nenhum departamento disponível.</p>}
+                            </div>
+                          )}
+                          <p className="text-xs text-muted-foreground">{departamentosIds.length} departamento(s) selecionado(s)</p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
                 {perguntas.map((p, i) => (
                   <div key={p.id} className="min-w-0 space-y-3 rounded-md border p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -318,7 +370,7 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
             {!respondendo && <Button type="button" variant="ghost" disabled={salvar.isPending} onClick={() => { if (!previa) setRespostas(respostasIniciais(perguntas)); setPrevia(v => !v); }}>{previa ? <><PencilLine />Voltar à edição</> : <><Eye />Pré-visualizar</>}</Button>}
             <Button type="button" variant="outline" disabled={salvar.isPending} onClick={fecharSemEnviar}>{respondendo ? "Continuar depois" : "Cancelar"}</Button>
             {criando && <Button type="button" variant="secondary" disabled={salvar.isPending || salvarRascunho.isPending || leitura.isPending} onClick={() => salvarRascunho.mutate()}><FileText />{salvarRascunho.isPending ? "Salvando…" : "Salvar rascunho"}</Button>}
-            <Button type="submit" disabled={(respondendo ? expirado : !valido) || salvar.isPending || previa}>{edicao ? <Save /> : <Send />}{salvar.isPending ? "Salvando…" : edicao ? "Salvar alterações" : respondendo ? "Enviar resposta" : "Publicar formulário"}</Button>
+            <Button type="submit" disabled={(respondendo ? expirado : !valido || destinoInvalido) || salvar.isPending || previa}>{edicao ? <Save /> : <Send />}{salvar.isPending ? "Salvando…" : edicao ? "Salvar alterações" : respondendo ? "Enviar resposta" : "Publicar formulário"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
