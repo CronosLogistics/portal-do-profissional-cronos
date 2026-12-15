@@ -687,6 +687,13 @@
       "when": 1797800000000,
       "tag": "0097_questionarios_destinatarios_selecao",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797800000001,
+      "tag": "0098_aplicar_pendentes_questionarios_96_97",
+      "breakpoints": true
     }
   ]
 }

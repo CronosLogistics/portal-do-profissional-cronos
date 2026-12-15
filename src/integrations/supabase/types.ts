@@ -1609,6 +1609,7 @@ export type Database = {
           sharepoint_registrado: boolean
           sincronizacao_ate: string | null
           titulo: string
+          usuarios_ids: string[]
         }
         ComputedFields: never
         Insert: {
@@ -1625,6 +1626,7 @@ export type Database = {
           sharepoint_registrado?: boolean
           sincronizacao_ate?: string | null
           titulo: string
+          usuarios_ids?: string[]
         }
         Update: {
           anonimo?: boolean
@@ -1640,6 +1642,7 @@ export type Database = {
           sharepoint_registrado?: boolean
           sincronizacao_ate?: string | null
           titulo?: string
+          usuarios_ids?: string[]
         }
         Relationships: []
       }
@@ -1679,6 +1682,7 @@ export type Database = {
           id: string
           perguntas: NonNullable<Json>
           titulo: string
+          usuarios_ids: string[]
         }
         ComputedFields: never
         Insert: {
@@ -1692,6 +1696,7 @@ export type Database = {
           id?: string
           perguntas?: NonNullable<Json>
           titulo?: string
+          usuarios_ids?: string[]
         }
         Update: {
           anonimo?: boolean
@@ -1704,6 +1709,7 @@ export type Database = {
           id?: string
           perguntas?: NonNullable<Json>
           titulo?: string
+          usuarios_ids?: string[]
         }
         Relationships: []
       }
@@ -2184,6 +2190,7 @@ export type Database = {
           _descricao: string
           _perguntas: Json
           _titulo: string
+          _usuarios_ids?: string[]
         }
         Returns: string
       }
@@ -2195,6 +2202,7 @@ export type Database = {
           _expira_em?: string
           _perguntas: Json
           _titulo: string
+          _usuarios_ids?: string[]
         }
         Returns: string
       }
@@ -2210,6 +2218,14 @@ export type Database = {
         Returns: {
           id: string
           nome: string
+        }[]
+      }
+      destinatarios_selecao_questionarios: {
+        Args: { _busca?: string }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
         }[]
       }
       editar_questionario: {
@@ -2636,6 +2652,14 @@ export type Database = {
       reservar_sincronizacao: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      resolver_destinatarios_questionario: {
+        Args: { _departamentos_ids?: string[]; _usuarios_ids?: string[] }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
+        }[]
       }
       responder_felizometro: {
         Args: { _relato?: string; _sentimento: number }

@@ -193,3 +193,6 @@
 
 ## Liberação temporária do Ponto
 - [x] Restringir menu, página e todas as consultas de Ponto a administradores, preservando regras de identidade e hierarquia; 18 testes aprovados e compilação OK. Página e recarga conferidas na sessão de administradora; bloqueios de não-admins exercitados por testes, não em sessão pessoal.
+
+## Migrações de pesquisas 96 e 97
+- [x] Aplicar a 96 e a 97 sem alterar o SQL original, acionadas pelo registro auxiliar 98; colunas de pessoas destinatárias e busca unificada confirmadas no Lovable Cloud, execução negada a visitantes sem login, 1052 testes aprovados e compilação automática OK. Nenhuma pesquisa real criada ou respondida; interface não exercitada nesta verificação.
