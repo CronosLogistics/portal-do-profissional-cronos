@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useSuspenseQuery } from "@tanstack/react-que
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { feriasLiderados, minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { feriasEmpresa, feriasLiderados, minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
 import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FeriasDosLiderados } from "@/components/ferias-liderados";
+import { FeriasDaEmpresa } from "@/components/ferias-empresa";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
 const lideradosQuery = queryOptions({ queryKey: ["ferias-liderados"], queryFn: () => feriasLiderados(), staleTime: 60_000 });
+const empresaQuery = queryOptions({ queryKey: ["ferias-empresa"], queryFn: () => feriasEmpresa(), staleTime: 60_000 });
 
 export const Route = createFileRoute("/_authenticated/solicitar-ferias")({
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(feriasQuery), context.queryClient.ensureQueryData(lideradosQuery)]),
+  loader: ({ context }) => Promise.all([
+    context.queryClient.ensureQueryData(feriasQuery),
+    context.queryClient.ensureQueryData(lideradosQuery),
+    context.queryClient.ensureQueryData(empresaQuery),
+  ]),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando seus saldos de férias…</p>,
   head: () => ({ meta: [
     { title: "Solicitar Férias | Portal do Profissional Cronos" },
@@ -157,11 +163,13 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
   const equipe = useSuspenseQuery(lideradosQuery);
+  const empresa = useSuspenseQuery(empresaQuery);
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
   const bloqueio = carencia.bloqueado ? carencia.liberaEm : null;
+  const carregando = q.isFetching || equipe.isFetching || empresa.isFetching;
 
   return <main className="mx-auto w-full max-w-6xl px-2 py-8 sm:px-4 sm:py-10">
     <header className="mb-8 flex items-start justify-between gap-4">
@@ -172,8 +180,8 @@ function SolicitarFeriasPage() {
           <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e solicite o agendamento de férias à Gestão de Pessoas.</p>
         </div>
       </div>
-      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={q.isFetching || equipe.isFetching} onClick={() => { void q.refetch(); void equipe.refetch(); }}>
-        <RefreshCw className={q.isFetching || equipe.isFetching ? "animate-spin" : ""} />
+      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void equipe.refetch(); void empresa.refetch(); }}>
+        <RefreshCw className={carregando ? "animate-spin" : ""} />
       </Button>
     </header>
 
@@ -181,6 +189,7 @@ function SolicitarFeriasPage() {
       <TabsList aria-label="Saldos de férias" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
         <TabsTrigger value="meu-saldo" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Meu saldo de férias</TabsTrigger>
         {equipe.data.temLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias dos liderados</TabsTrigger>}
+        {empresa.data.permitido && <TabsTrigger value="empresa" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias da empresa</TabsTrigger>}
       </TabsList>
       <TabsContent value="meu-saldo">
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
@@ -225,6 +234,7 @@ function SolicitarFeriasPage() {
     </>}
       </TabsContent>
       {equipe.data.temLiderados && <TabsContent value="liderados"><FeriasDosLiderados dados={equipe.data} /></TabsContent>}
+      {empresa.data.permitido && <TabsContent value="empresa"><FeriasDaEmpresa dados={empresa.data} /></TabsContent>}
     </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
