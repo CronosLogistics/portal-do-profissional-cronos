@@ -1599,7 +1599,6 @@ export type Database = {
           anonimo: boolean
           criado_em: string
           criador_id: string
-          departamentos_ids: string[]
           descricao: string
           excluindo: boolean
           expira_em: string | null
@@ -1615,7 +1614,6 @@ export type Database = {
           anonimo: boolean
           criado_em?: string
           criador_id: string
-          departamentos_ids?: string[]
           descricao?: string
           excluindo?: boolean
           expira_em?: string | null
@@ -1630,7 +1628,6 @@ export type Database = {
           anonimo?: boolean
           criado_em?: string
           criador_id?: string
-          departamentos_ids?: string[]
           descricao?: string
           excluindo?: boolean
           expira_em?: string | null
@@ -1673,7 +1670,6 @@ export type Database = {
           atualizado_em: string
           autor_id: string
           criado_em: string
-          departamentos_ids: string[]
           descricao: string
           expira_em: string | null
           id: string
@@ -1686,7 +1682,6 @@ export type Database = {
           atualizado_em?: string
           autor_id?: string
           criado_em?: string
-          departamentos_ids?: string[]
           descricao?: string
           expira_em?: string | null
           id?: string
@@ -1698,7 +1693,6 @@ export type Database = {
           atualizado_em?: string
           autor_id?: string
           criado_em?: string
-          departamentos_ids?: string[]
           descricao?: string
           expira_em?: string | null
           id?: string
@@ -2180,7 +2174,6 @@ export type Database = {
       criar_questionario: {
         Args: {
           _anonimo: boolean
-          _departamentos_ids?: string[]
           _descricao: string
           _perguntas: Json
           _titulo: string
@@ -2190,7 +2183,6 @@ export type Database = {
       criar_questionario_com_prazo: {
         Args: {
           _anonimo: boolean
-          _departamentos_ids?: string[]
           _descricao: string
           _expira_em?: string
           _perguntas: Json
@@ -2204,17 +2196,6 @@ export type Database = {
           id: string
           nome: string
         }[]
-      }
-      departamentos_destinatarios_questionarios: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          id: string
-          nome: string
-        }[]
-      }
-      questionario_para_usuario: {
-        Args: { _questionario_id: string; _usuario_id: string }
-        Returns: boolean
       }
       editar_questionario: {
         Args: {
