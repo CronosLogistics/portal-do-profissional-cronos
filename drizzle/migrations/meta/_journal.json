@@ -666,6 +666,13 @@
       "when": 1797600000000,
       "tag": "0094_questionarios_destinatarios_departamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797600000001,
+      "tag": "0095_aplicar_pendente_questionarios_94",
+      "breakpoints": true
     }
   ]
 }

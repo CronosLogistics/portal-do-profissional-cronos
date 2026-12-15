@@ -1599,6 +1599,7 @@ export type Database = {
           anonimo: boolean
           criado_em: string
           criador_id: string
+          departamentos_ids: string[]
           descricao: string
           excluindo: boolean
           expira_em: string | null
@@ -1614,6 +1615,7 @@ export type Database = {
           anonimo: boolean
           criado_em?: string
           criador_id: string
+          departamentos_ids?: string[]
           descricao?: string
           excluindo?: boolean
           expira_em?: string | null
@@ -1628,6 +1630,7 @@ export type Database = {
           anonimo?: boolean
           criado_em?: string
           criador_id?: string
+          departamentos_ids?: string[]
           descricao?: string
           excluindo?: boolean
           expira_em?: string | null
@@ -1670,6 +1673,7 @@ export type Database = {
           atualizado_em: string
           autor_id: string
           criado_em: string
+          departamentos_ids: string[]
           descricao: string
           expira_em: string | null
           id: string
@@ -1682,6 +1686,7 @@ export type Database = {
           atualizado_em?: string
           autor_id?: string
           criado_em?: string
+          departamentos_ids?: string[]
           descricao?: string
           expira_em?: string | null
           id?: string
@@ -1693,6 +1698,7 @@ export type Database = {
           atualizado_em?: string
           autor_id?: string
           criado_em?: string
+          departamentos_ids?: string[]
           descricao?: string
           expira_em?: string | null
           id?: string
@@ -2174,6 +2180,7 @@ export type Database = {
       criar_questionario: {
         Args: {
           _anonimo: boolean
+          _departamentos_ids?: string[]
           _descricao: string
           _perguntas: Json
           _titulo: string
@@ -2183,6 +2190,7 @@ export type Database = {
       criar_questionario_com_prazo: {
         Args: {
           _anonimo: boolean
+          _departamentos_ids?: string[]
           _descricao: string
           _expira_em?: string
           _perguntas: Json
@@ -2191,6 +2199,13 @@ export type Database = {
         Returns: string
       }
       departamentos_destinatarios_avisos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          nome: string
+        }[]
+      }
+      departamentos_destinatarios_questionarios: {
         Args: Record<PropertyKey, never>
         Returns: {
           id: string
@@ -2508,6 +2523,22 @@ export type Database = {
           titulo: string
         }[]
       }
+      notificacoes_questionarios: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          confirmado_em: string
+          editado_em: string
+          exige_confirmacao: boolean
+          expira_em: string
+          id: string
+          lido: boolean
+          mensagem: string
+          perfil_nome: string
+          publicar_em: string
+          tipo: string
+          titulo: string
+        }[]
+      }
       painel_felizometro: {
         Args: { _fim: string; _inicio: string }
         Returns: Json
@@ -2540,6 +2571,10 @@ export type Database = {
       publicar_edicao_insider: {
         Args: { _id: string; _perfil: string; _revisao: number }
         Returns: string
+      }
+      questionario_para_usuario: {
+        Args: { _questionario_id: string; _usuario_id: string }
+        Returns: boolean
       }
       questionario_prazo_vigente: { Args: { _prazo: string }; Returns: boolean }
       receber_aviso_automatico: {

@@ -188,5 +188,8 @@
 ## Migração de Ponto 92
 - [x] Aplicar a 92 sem alterar seu conteúdo, acionada pelo registro auxiliar 93; histórico confirmado, 20 testes de permissões e bloqueios aprovados e compilação automática OK. Nenhuma carga de ponto importada e menu não exercitado em sessão autenticada nesta verificação.
 
+## Migração de pesquisas 94
+- [x] Aplicar a 94 sem alterar seu SQL original, acionada pelo registro auxiliar 95; colunas de destinatários confirmadas no Lovable Cloud, seis testes de entrega por departamento e bloqueios aprovados, tipagem regenerada e compilação automática OK. Nenhuma pesquisa real criada ou respondida; interface não exercitada nesta verificação.
+
 ## Liberação temporária do Ponto
 - [x] Restringir menu, página e todas as consultas de Ponto a administradores, preservando regras de identidade e hierarquia; 18 testes aprovados e compilação OK. Página e recarga conferidas na sessão de administradora; bloqueios de não-admins exercitados por testes, não em sessão pessoal.
