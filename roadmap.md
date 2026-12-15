@@ -196,3 +196,6 @@
 
 ## Migrações de pesquisas 96 e 97
 - [x] Aplicar a 96 e a 97 sem alterar o SQL original, acionadas pelo registro auxiliar 98; colunas de pessoas destinatárias e busca unificada confirmadas no Lovable Cloud, execução negada a visitantes sem login, 1052 testes aprovados e compilação automática OK. Nenhuma pesquisa real criada ou respondida; interface não exercitada nesta verificação.
+
+## Migração de avisos 99
+- [x] Aplicar a 99 sem alterar o SQL original, acionada pelo registro auxiliar 100; coluna de pessoas destinatárias e busca unificada confirmadas no Lovable Cloud, execução negada a visitantes. Nenhum aviso real criado ou alterado; tela de novo aviso não exercitada.

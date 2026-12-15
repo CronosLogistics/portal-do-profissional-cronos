@@ -701,6 +701,13 @@
       "when": 1797900000000,
       "tag": "0099_avisos_destinatarios_pessoas",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1797900000001,
+      "tag": "0100_aplicar_pendente_avisos_99",
+      "breakpoints": true
     }
   ]
 }

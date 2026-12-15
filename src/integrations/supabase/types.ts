@@ -72,6 +72,7 @@ export type Database = {
           publicar_em: string
           tipo: string
           titulo: string
+          usuarios_ids: string[]
         }
         ComputedFields: never
         Insert: {
@@ -91,6 +92,7 @@ export type Database = {
           publicar_em?: string
           tipo?: string
           titulo: string
+          usuarios_ids?: string[]
         }
         Update: {
           arquivado_em?: string | null
@@ -109,6 +111,7 @@ export type Database = {
           publicar_em?: string
           tipo?: string
           titulo?: string
+          usuarios_ids?: string[]
         }
         Relationships: [
           {
@@ -2220,6 +2223,14 @@ export type Database = {
           nome: string
         }[]
       }
+      destinatarios_selecao_avisos: {
+        Args: { _busca?: string }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
+        }[]
+      }
       destinatarios_selecao_questionarios: {
         Args: { _busca?: string }
         Returns: {
@@ -2652,6 +2663,14 @@ export type Database = {
       reservar_sincronizacao: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      resolver_destinatarios_aviso: {
+        Args: { _departamentos_ids?: string[]; _usuarios_ids?: string[] }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
+        }[]
       }
       resolver_destinatarios_questionario: {
         Args: { _departamentos_ids?: string[]; _usuarios_ids?: string[] }
