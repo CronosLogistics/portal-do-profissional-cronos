@@ -177,7 +177,7 @@ function SolicitarFeriasPage() {
         <CalendarDays className="hidden size-16 shrink-0 text-primary sm:block" strokeWidth={1.6} aria-hidden="true" />
         <div className="min-w-0 border-l-2 border-primary pl-5">
           <h1 className="font-bold text-foreground">Solicitar Férias</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e solicite o agendamento de férias à Gestão de Pessoas.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e, após alinhar as datas com sua liderança direta, solicite o agendamento de férias à Gestão de Pessoas.</p>
         </div>
       </div>
       <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void equipe.refetch(); void empresa.refetch(); }}>
