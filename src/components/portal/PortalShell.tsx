@@ -57,6 +57,7 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/pendencias": ListChecks,
   "/inventario-brindes": Package,
   "/organograma": FolderOpen,
+  "/calendario-2027": CalendarDays,
   "/acessos-e-sistemas": MonitorUp,
   "/solicitar-ferias": CalendarDays,
   "/solicitar-ausencia": CalendarDays,

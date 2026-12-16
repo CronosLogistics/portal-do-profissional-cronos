@@ -16,6 +16,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAcessosESistemasRouteImport } from './routes/_authenticated/acessos-e-sistemas'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAvisosRouteImport } from './routes/_authenticated/avisos'
+import { Route as AuthenticatedCalendario2027RouteImport } from './routes/_authenticated/calendario-2027'
 import { Route as AuthenticatedDocumentosRouteImport } from './routes/_authenticated/documentos'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedFeedbackGestorRouteImport } from './routes/_authenticated/feedback-gestor'
@@ -118,6 +119,12 @@ const AuthenticatedAvisosRoute = AuthenticatedAvisosRouteImport.update({
   path: '/avisos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCalendario2027Route =
+  AuthenticatedCalendario2027RouteImport.update({
+    id: '/calendario-2027',
+    path: '/calendario-2027',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDocumentosRoute = AuthenticatedDocumentosRouteImport.update({
   id: '/documentos',
   path: '/documentos',
@@ -508,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/acessos-e-sistemas': typeof AuthenticatedAcessosESistemasRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/avisos': typeof AuthenticatedAvisosRoute
+  '/calendario-2027': typeof AuthenticatedCalendario2027Route
   '/documentos': typeof AuthenticatedDocumentosRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/feedback-gestor': typeof AuthenticatedFeedbackGestorRoute
@@ -580,6 +588,7 @@ export interface FileRoutesByTo {
   '/definir-senha': typeof DefinirSenhaRoute
   '/acessos-e-sistemas': typeof AuthenticatedAcessosESistemasRoute
   '/avisos': typeof AuthenticatedAvisosRoute
+  '/calendario-2027': typeof AuthenticatedCalendario2027Route
   '/documentos': typeof AuthenticatedDocumentosRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/feedback-gestor': typeof AuthenticatedFeedbackGestorRoute
@@ -652,6 +661,7 @@ export interface FileRoutesById {
   '/_authenticated/acessos-e-sistemas': typeof AuthenticatedAcessosESistemasRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/avisos': typeof AuthenticatedAvisosRoute
+  '/_authenticated/calendario-2027': typeof AuthenticatedCalendario2027Route
   '/_authenticated/documentos': typeof AuthenticatedDocumentosRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/feedback-gestor': typeof AuthenticatedFeedbackGestorRoute
@@ -729,6 +739,7 @@ export interface FileRouteTypes {
     | '/acessos-e-sistemas'
     | '/admin'
     | '/avisos'
+    | '/calendario-2027'
     | '/documentos'
     | '/feedback'
     | '/feedback-gestor'
@@ -801,6 +812,7 @@ export interface FileRouteTypes {
     | '/definir-senha'
     | '/acessos-e-sistemas'
     | '/avisos'
+    | '/calendario-2027'
     | '/documentos'
     | '/feedback'
     | '/feedback-gestor'
@@ -872,6 +884,7 @@ export interface FileRouteTypes {
     | '/_authenticated/acessos-e-sistemas'
     | '/_authenticated/admin'
     | '/_authenticated/avisos'
+    | '/_authenticated/calendario-2027'
     | '/_authenticated/documentos'
     | '/_authenticated/feedback'
     | '/_authenticated/feedback-gestor'
@@ -1003,6 +1016,13 @@ declare module '@tanstack/react-router' {
       path: '/avisos'
       fullPath: '/avisos'
       preLoaderRoute: typeof AuthenticatedAvisosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/calendario-2027': {
+      id: '/_authenticated/calendario-2027'
+      path: '/calendario-2027'
+      fullPath: '/calendario-2027'
+      preLoaderRoute: typeof AuthenticatedCalendario2027RouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/documentos': {
@@ -1621,6 +1641,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcessosESistemasRoute: typeof AuthenticatedAcessosESistemasRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedAvisosRoute: typeof AuthenticatedAvisosRoute
+  AuthenticatedCalendario2027Route: typeof AuthenticatedCalendario2027Route
   AuthenticatedDocumentosRoute: typeof AuthenticatedDocumentosRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedFeedbackGestorRoute: typeof AuthenticatedFeedbackGestorRoute
@@ -1653,6 +1674,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcessosESistemasRoute: AuthenticatedAcessosESistemasRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedAvisosRoute: AuthenticatedAvisosRoute,
+  AuthenticatedCalendario2027Route: AuthenticatedCalendario2027Route,
   AuthenticatedDocumentosRoute: AuthenticatedDocumentosRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedFeedbackGestorRoute: AuthenticatedFeedbackGestorRoute,
