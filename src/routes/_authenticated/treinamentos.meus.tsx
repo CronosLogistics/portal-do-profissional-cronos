@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/treinamentos/meus")({
 function MeusTreinamentosLayout() {
   const { conteudo } = useConteudoTreinamentos();
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-6xl space-y-8">
       <CabecalhoTreinamentos
         secao="meus"
         acoes={
