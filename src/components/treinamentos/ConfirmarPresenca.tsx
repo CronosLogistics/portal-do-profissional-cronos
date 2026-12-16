@@ -29,14 +29,17 @@ function Cabecalho({ rotulo, titulo, subtitulo }: { rotulo: string; titulo: stri
 
 function Pergunta({
   detalhe, pergunta, textoSim, textoNao, rodape, userId,
-}: { detalhe: DetalhePresenca; pergunta: string; textoSim: string; textoNao: string; rodape: string; userId: string }) {
+}: { detalhe: DetalhePresenca; pergunta: string; textoSim: string; textoNao?: string; rodape: string; userId: string }) {
   const responder = useResponderPresenca(userId, detalhe.turmaId);
+  if (responder.isSuccess && detalhe.estado === "pendente") {
+    return <Aviso tom="sucesso" titulo="Enviado">{responder.data.mensagem}</Aviso>;
+  }
   return (
     <section className="glass-card space-y-4 rounded-lg p-6">
       <h2 className="font-display text-xl font-bold">{pergunta}</h2>
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" disabled={responder.isPending} onClick={() => responder.mutate("Sim")}>{textoSim}</Button>
-        <Button size="lg" variant="outline" disabled={responder.isPending} onClick={() => responder.mutate("Nao")}>{textoNao}</Button>
+        <Button size="lg" disabled={responder.isPending} onClick={() => responder.mutate("Sim")}>{responder.isPending ? "Enviando…" : textoSim}</Button>
+        {textoNao ? <Button size="lg" variant="outline" disabled={responder.isPending} onClick={() => responder.mutate("Nao")}>{textoNao}</Button> : null}
       </div>
       {responder.isError ? (
         <p role="alert" className="text-sm font-medium text-destructive">{responder.error instanceof Error ? responder.error.message : "Não foi possível registrar sua resposta."}</p>
@@ -46,38 +49,42 @@ function Pergunta({
   );
 }
 
-function Resultado({ detalhe, video }: { detalhe: DetalhePresenca; video: boolean }) {
+function Resultado({ detalhe }: { detalhe: DetalhePresenca }) {
+  const video = detalhe.tipo === "video";
+  if (detalhe.tipo === "online") {
+    return (
+      <Aviso titulo="Turma só online: sem assinatura">
+        Nesta turma o responsável marca quem participou e envia a lista direto à Gestão de Pessoas. Você não precisa fazer nada.
+      </Aviso>
+    );
+  }
   switch (detalhe.estado) {
     case "sim":
       return (
-        <Aviso tom="sucesso" titulo={video ? "Confirmação registrada" : "Presença confirmada"}>
-          {detalhe.respondidoQuando ? `Registrada ${detalhe.respondidoQuando}. ` : ""}Os pontos entram quando a Gestão de Pessoas finalizar o treinamento.
+        <Aviso tom="sucesso" titulo={video ? "Confirmação registrada" : "Presença assinada"}>
+          {detalhe.respondidoQuando ? `Registrada ${detalhe.respondidoQuando}. ` : ""}Os pontos entram quando a Gestão de Pessoas finalizar a turma.
         </Aviso>
       );
     case "nao":
-      return (
-        <Aviso titulo={video ? "Resposta registrada: não assisti" : "Resposta registrada: não participei"}>
-          {video ? "Sua presença nesta vídeo aula fica como Faltou." : "Sua presença nesta turma fica como Faltou."}
-        </Aviso>
-      );
+      return <Aviso titulo="Resposta registrada: não assisti">Sua presença nesta vídeo aula fica como Faltou.</Aviso>;
     case "encerrado":
-      return (
+      return video ? (
         <section className="glass-card space-y-3.5 rounded-lg p-6">
           <p className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground">Prazo encerrado em {detalhe.encerradoEm}</p>
           <h2 className="font-display text-xl font-bold">Não é mais possível responder</h2>
-          <div className="flex flex-wrap gap-3">
-            <Button size="lg" disabled>{video ? "Sim, assisti todo o vídeo" : "Sim, participei"}</Button>
-            <Button size="lg" variant="outline" disabled>{video ? "Não assisti" : "Não participei"}</Button>
-          </div>
           <p className="text-sm text-muted-foreground">
-            Você não respondeu dentro do prazo, então sua presença {video ? "nesta vídeo aula" : "nesta turma"} ficou como <strong className="text-destructive">Faltou</strong>. Pela regra, não existe confirmação fora do prazo.
+            Você não respondeu dentro do prazo, então sua presença nesta vídeo aula ficou como <strong className="text-destructive">Faltou</strong>. Pela regra, não existe confirmação fora do prazo.
           </p>
         </section>
+      ) : (
+        <Aviso tom="alerta" titulo={`Assinatura encerrada em ${detalhe.encerradoEm}`}>
+          O prazo para assinar terminou. O responsável confere a lista e decide quem participou antes de enviá-la à Gestão de Pessoas.
+        </Aviso>
       );
     case "indisponivel":
       return (
-        <Aviso tom="alerta" titulo="Ainda não é possível responder">
-          O responsável ainda não confirmou a lista desta turma, ou você não foi marcado(a) como participante. Quando for marcado(a), você recebe um aviso aqui no portal.
+        <Aviso tom="alerta" titulo="Ainda não é possível assinar">
+          A assinatura abre depois que a turma acontece e o responsável marca você como presente. Quando abrir, você recebe um aviso aqui no portal.
         </Aviso>
       );
     default:
@@ -111,7 +118,7 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
       {video ? (
         <Cabecalho rotulo="Vídeo aula" titulo={detalhe.titulo} subtitulo={`Responsável: ${detalhe.responsavel} · Assista e responda ${detalhe.prazoRotulo.charAt(0).toLowerCase()}${detalhe.prazoRotulo.slice(1)}.`} />
       ) : (
-        <Cabecalho rotulo="Confirmar presença" titulo={detalhe.titulo} />
+        <Cabecalho rotulo={detalhe.tipo === "online" ? "Presença" : "Assinar presença"} titulo={detalhe.titulo} />
       )}
 
       {video ? (
@@ -147,7 +154,7 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
       {pendente && !video ? (
         <section className="flex items-center gap-3 rounded-lg bg-amber-100 px-4 py-3.5 text-sm text-amber-950">
           <Clock className="h-5 w-5 shrink-0" aria-hidden />
-          <p><strong>{detalhe.prazoRotulo}.</strong> São 24 horas úteis a partir do fim da turma, sem contar fim de semana e feriados.</p>
+          <p><strong>{detalhe.prazoRotulo}.</strong> A assinatura fica aberta até o fim do próximo dia útil depois da turma.</p>
         </section>
       ) : null}
 
@@ -160,13 +167,13 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
           />
         ) : (
           <Pergunta
-            detalhe={detalhe} userId={userId} pergunta="Você participou deste treinamento?"
-            textoSim="Sim, participei" textoNao="Não participei"
-            rodape="A resposta é sua responsabilidade. Depois do prazo esta opção fica indisponível, e quem não responder fica como Faltou."
+            detalhe={detalhe} userId={userId} pergunta="O responsável marcou você como presente. Assine sua presença."
+            textoSim="Assinar presença"
+            rodape="Sua assinatura é o seu login corporativo: ela entra na lista de presença da turma (RQ-02-16). Se você não participou, avise o responsável."
           />
         )
       ) : (
-        <Resultado detalhe={detalhe} video={video} />
+        <Resultado detalhe={detalhe} />
       )}
     </div>
   );

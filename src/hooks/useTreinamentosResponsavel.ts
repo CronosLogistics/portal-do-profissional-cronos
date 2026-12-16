@@ -3,11 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   buscarProfissionais,
   cadastrarTreinamento,
-  confirmarParticipantes,
   dadosFormularioAgendamento,
   detalheCadastro,
   detalheLista,
   enviarListaParaGp,
+  enviarListaResponsavel,
   salvarAgendamento,
   visaoResponsavel,
 } from "@/lib/treinamentos-responsavel.functions";
@@ -69,13 +69,14 @@ export function useSalvarAgendamento(userId: string) {
   });
 }
 
-export function useConfirmarParticipantes(userId: string, turmaId: string) {
+/** Presencial e Teams: "Enviar lista para assinatura" ou "Concluir conferência" (fluxo de presença). */
+export function useEnviarListaResponsavel(userId: string, turmaId: string) {
   const queryClient = useQueryClient();
   const invalidar = useInvalidarTudo(userId);
   return useMutation({
-    mutationFn: (marcados: string[]) => confirmarParticipantes({ data: { turmaId, marcados } }),
-    onSuccess: (detalhe) => {
-      queryClient.setQueryData(listaQuery(userId, turmaId).queryKey, detalhe);
+    mutationFn: (entrada: { marcados: string[]; observacao: string }) => enviarListaResponsavel({ data: { turmaId, ...entrada } }),
+    onSuccess: ({ lista }) => {
+      queryClient.setQueryData(listaQuery(userId, turmaId).queryKey, lista);
       void invalidar();
     },
   });

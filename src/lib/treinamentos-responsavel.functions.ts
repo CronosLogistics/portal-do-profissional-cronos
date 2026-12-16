@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizarEmail } from "./departamentos.rules";
-import { avisosDeListaConfirmada } from "./treinamentos-avisos.rules";
+import { avisosDeAssinatura } from "./treinamentos-avisos.rules";
 import {
   avaliarEdicaoAgendamento,
   buscarPessoas,
@@ -10,8 +10,10 @@ import {
   gerarTurmasEPresencas,
   montarAgendamento,
   montarNovoTreinamento,
+  opcaoDoTreinamento,
   podeAgendarTreinamento,
   treinamentosAgendaveis,
+  type ErrosCadastro,
   type FormularioAgendamentoUI,
   type OpcaoTreinamento,
   type PessoaOpcao,
@@ -19,16 +21,21 @@ import {
 import { rotuloDuracao } from "./treinamentos-formato";
 import { comIdsDefinitivos } from "./treinamentos-sharepoint.rules";
 import {
-  aplicarConfirmacaoParticipantes,
   aplicarEnvioParaGp,
+  MAX_OBSERVACAO_GP,
   montarListaTurma,
   montarVisaoResponsavel,
+  pedidoDaListaDoResponsavel,
+  turmaSoOnline,
   type DetalheLista,
   type VisaoResponsavel,
 } from "./treinamentos-responsavel.rules";
 import {
+  acionarDepoisDeGravar,
+  acionarFluxo,
   agoraUtc,
   dadosTreinamentos,
+  departamentosAgendamento,
   diretorioProfissionais,
   gravarAgendamento,
   gravarAvisos,
@@ -37,7 +44,7 @@ import {
   proximoId,
 } from "./treinamentos-fonte";
 import { menusTreinamento, podeCadastrarEAgendar } from "./treinamentos.rules";
-import type { FormatoTreinamento, PerfilTreinamento, StatusAprovacaoAgendamento, StatusCadastroTreinamento } from "./treinamentos-types";
+import type { DepartamentoOpcao, DetalhesCadastro, FormatoTreinamento, PerfilTreinamento, StatusAprovacaoAgendamento, StatusCadastroTreinamento } from "./treinamentos-types";
 
 type Contexto = Parameters<typeof import("./treinamentos-contexto.server").carregarContextoTreinamentos>[0];
 
@@ -71,21 +78,33 @@ const cadastroSchema = z.object({
   classificacao: z.string().max(120),
   formato: z.string().max(40),
   duracao: z.string().max(40),
-  instrutor: z.string().max(300),
+  tipoInstrutor: z.string().max(20),
+  instrutoresInternos: z.array(z.string().trim().max(254)).max(20),
+  instrutoresExternos: z.string().max(1500),
   objetivo: z.string().max(4000),
   conteudoProgramatico: z.string().max(4000),
+  resultadoEsperado: z.string().max(4000),
+  localInstituicao: z.string().max(400),
+  localRealizacao: z.string().max(400),
+  metodologia: z.string().max(40),
+  possuiPreRequisito: z.string().max(10),
+  preRequisitos: z.string().max(4000),
+  analiseConhecimento: z.string().max(40),
+  necessitaReciclagem: z.string().max(10),
+  prazoReciclagem: z.string().max(10),
   linkVideoValidacao: z.string().max(700),
   materialApoioUrl: z.string().max(700),
 });
 
 export type ResultadoGravacao = { ok: true; id: string } | { ok: false; erros: string[] };
+export type ResultadoCadastro = { ok: true; id: string } | ({ ok: false } & ErrosCadastro);
 
 export const cadastrarTreinamento = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => cadastroSchema.parse(input))
-  .handler(async ({ data, context }): Promise<ResultadoGravacao> => {
+  .handler(async ({ data, context }): Promise<ResultadoCadastro> => {
     const ctx = await contextoDoResponsavel(context);
-    if (!podeCadastrarEAgendar(ctx.perfil)) return { ok: false, erros: ["Só líderes e a Gestão de Pessoas cadastram treinamentos."] };
+    if (!podeCadastrarEAgendar(ctx.perfil)) return { ok: false, erros: ["Só líderes e a Gestão de Pessoas cadastram treinamentos."], porCampo: {} };
     const resultado = montarNovoTreinamento({
       formulario: data,
       id: proximoId("trn"),
@@ -94,7 +113,7 @@ export const cadastrarTreinamento = createServerFn({ method: "POST" })
       agoraUtc: await agoraUtc(),
       diretorio: await diretorioProfissionais(),
     });
-    if ("erros" in resultado) return { ok: false, erros: resultado.erros };
+    if ("erros" in resultado) return { ok: false, ...resultado };
     return { ok: true, id: await gravarTreinamento(resultado.treinamento) };
   });
 
@@ -112,6 +131,7 @@ export type DetalheCadastro = {
   conteudoProgramatico: string;
   linkVideoValidacao: string | null;
   materialApoioUrl: string | null;
+  detalhes: DetalhesCadastro | null;
   status: StatusCadastroTreinamento;
   motivoReprovacao: string | null;
   /** Aprovado e apto a receber turmas por esta pessoa. */
@@ -141,6 +161,7 @@ export const detalheCadastro = createServerFn({ method: "GET" })
       conteudoProgramatico: treinamento.conteudoProgramatico,
       linkVideoValidacao: treinamento.linkVideoValidacao ?? null,
       materialApoioUrl: treinamento.materialApoioUrl ?? null,
+      detalhes: treinamento.detalhes ?? null,
       status: treinamento.status,
       motivoReprovacao: treinamento.motivoReprovacao ?? null,
       podeAgendar: podeAgendarTreinamento(ctx.perfil, ctx.email, treinamento),
@@ -153,6 +174,7 @@ export const detalheCadastro = createServerFn({ method: "GET" })
 
 export type DadosFormularioAgendamento = {
   treinamentos: OpcaoTreinamento[];
+  departamentos: readonly DepartamentoOpcao[];
   /** Nulo em um agendamento novo. */
   agendamento: {
     id: string;
@@ -176,7 +198,8 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
     const ctx = await contextoDoResponsavel(context);
     const dados = await dadosTreinamentos();
     const opcoes = treinamentosAgendaveis(dados, ctx.perfil, ctx.email);
-    if (!data.agendamentoId) return { treinamentos: opcoes, agendamento: null };
+    const departamentos = await departamentosAgendamento();
+    if (!data.agendamentoId) return { treinamentos: opcoes, departamentos, agendamento: null };
 
     const agendamento = dados.agendamentos.find((a) => a.id === data.agendamentoId);
     if (!agendamento || !podeVerAgendamento(ctx.perfil, ctx.email, agendamento.responsavelEmail)) return null;
@@ -184,7 +207,8 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
     if (!treinamento) return null;
     const diretorio = await diretorioProfissionais();
     return {
-      treinamentos: [{ id: treinamento.id, titulo: treinamento.titulo, formato: treinamento.formato, meta: `${treinamento.formato} · ${rotuloDuracao(treinamento.duracaoHoras)}`, instrutor: treinamento.instrutorNome }],
+      treinamentos: [opcaoDoTreinamento(treinamento)],
+      departamentos,
       agendamento: {
         id: agendamento.id,
         treinamentoTitulo: treinamento.titulo,
@@ -198,6 +222,7 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
   });
 
 const turmaSchema = z.object({
+  codigo: z.string().max(4).optional(),
   data: z.string().max(10),
   inicio: z.string().max(5),
   fim: z.string().max(5),
@@ -210,8 +235,14 @@ const agendamentoSchema = z.object({
   formulario: z.object({
     treinamentoId: idSchema,
     turmas: z.array(turmaSchema).min(1).max(5),
+    modalidade: z.string().max(10),
     mensagemVideoAula: z.string().max(4000),
     prazoVideoData: z.string().max(10),
+    todaEmpresa: z.boolean(),
+    analiseConhecimento: z.string().max(10),
+    necessitaReciclagem: z.string().max(10),
+    dataReciclagem: z.string().max(10),
+    departamentosIds: z.array(z.string().max(20)).max(100),
   }),
 });
 
@@ -242,26 +273,28 @@ export const salvarAgendamento = createServerFn({ method: "POST" })
       responsavelEmail: ctx.email,
       ...(existente ? { existente } : {}),
       diretorio,
+      departamentos: await departamentosAgendamento(),
       agoraUtc: agora,
       novoId: proximoId,
     });
     if ("erros" in resultado) return { ok: false, erros: resultado.erros };
 
     const { agendamento } = resultado;
-    if (agendamento.statusAprovacao === "Aprovado") {
-      return { ok: true, id: await gravarAgendamento(
+    if (agendamento.statusAprovacao !== "Aprovado") return { ok: true, id: await gravarAgendamento(agendamento) };
+    const id = await gravarAgendamento(
+      agendamento,
+      comIdsDefinitivos(gerarTurmasEPresencas({
         agendamento,
-        comIdsDefinitivos(gerarTurmasEPresencas({
-          agendamento,
-          turmasExistentes: dados.turmas,
-          presencasExistentes: dados.presencas,
-          diretorio,
-          agoraUtc: agora,
-          novoId: proximoId,
-        })),
-      ) };
-    }
-    return { ok: true, id: await gravarAgendamento(agendamento) };
+        turmasExistentes: dados.turmas,
+        presencasExistentes: dados.presencas,
+        diretorio,
+        agoraUtc: agora,
+        novoId: proximoId,
+      })),
+    );
+    // Agendamento já aprovado: o fluxo reorganiza a lista de presença e avisa quem entrou ou saiu.
+    if (existente?.statusAprovacao === "Aprovado") await acionarDepoisDeGravar({ fluxo: "atualizarAgendamento", agendamentoId: id }, "O agendamento foi atualizado");
+    return { ok: true, id };
   });
 
 /** Busca para o seletor de participantes: Profissionais Brasil, só quem acessa o portal. */
@@ -287,24 +320,43 @@ export const detalheLista = createServerFn({ method: "GET" })
     return montarListaTurma(await dadosTreinamentos(), ctx.perfil, ctx.email, data.turmaId, await agoraUtc());
   });
 
-export const confirmarParticipantes = createServerFn({ method: "POST" })
+export type ListaEnviada = { lista: DetalheLista; mensagem: string };
+
+/**
+ * Presencial e Teams: o responsável manda a lista marcada ao fluxo de presença ("Enviar lista para assinatura" ou
+ * "Concluir conferência", conforme a etapa do item em Anexos). Quem está desmarcado vai como faltou.
+ */
+export const enviarListaResponsavel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => turmaIdSchema.extend({ marcados: z.array(idSchema).max(500) }).parse(input))
-  .handler(async ({ data, context }): Promise<DetalheLista> => {
+  .inputValidator((input) => turmaIdSchema.extend({ marcados: z.array(idSchema).max(500), observacao: z.string().max(MAX_OBSERVACAO_GP + 200).optional() }).parse(input))
+  .handler(async ({ data, context }): Promise<ListaEnviada> => {
     const ctx = await contextoDoResponsavel(context);
     const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
-    const resultado = aplicarConfirmacaoParticipantes(dados, ctx.perfil, ctx.email, data.turmaId, data.marcados, agora);
+    const resultado = pedidoDaListaDoResponsavel(dados, ctx.perfil, ctx.email, data.turmaId, data.marcados, agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
-    await gravarLista(resultado.turma, resultado.presencas);
-    const agendamento = dados.agendamentos.find((a) => a.id === resultado.turma.agendamentoId);
+    const observacao = data.observacao?.trim().slice(0, MAX_OBSERVACAO_GP);
+    if (observacao && observacao !== resultado.turma.observacaoResponsavel) await gravarLista({ ...resultado.turma, observacaoResponsavel: observacao }, []);
+    await acionarFluxo({ fluxo: "presencaTurma", pedido: resultado.pedido });
+
+    const { turma, pedido } = resultado;
+    const assinatura = pedido.acao === "enviar_assinatura" && pedido.participaram.length > 0 && !turmaSoOnline(turma);
+    const agendamento = dados.agendamentos.find((a) => a.id === turma.agendamentoId);
     const treinamento = agendamento && dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
-    if (treinamento) await gravarAvisos(avisosDeListaConfirmada({ turma: resultado.turma, treinamento, presencas: resultado.presencas, agoraUtc: agora, novoId: proximoId }));
+    if (treinamento && assinatura) {
+      await gravarAvisos(avisosDeAssinatura({ turma, treinamento, presencas: dados.presencas, participaramIds: pedido.participaram, agoraUtc: agora, novoId: proximoId }));
+    }
     const atualizada = montarListaTurma(await dadosTreinamentos(), ctx.perfil, ctx.email, data.turmaId, agora);
-    if (!atualizada) throw new Error("Não foi possível confirmar a lista.");
-    return atualizada;
+    if (!atualizada) throw new Error("Não foi possível enviar a lista.");
+    return {
+      lista: atualizada,
+      mensagem: assinatura
+        ? "Lista enviada. Os presentes já podem assinar até o fim do próximo dia útil; o status muda em instantes."
+        : "Lista enviada para a Gestão de Pessoas. O status muda em instantes.",
+    };
   });
 
+/** Vídeo aula: depois do prazo, o responsável confere as respostas e envia à GP (gravação direta, sem fluxo). */
 export const enviarListaParaGp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => turmaIdSchema.extend({ observacao: z.string().max(2000).optional() }).parse(input))

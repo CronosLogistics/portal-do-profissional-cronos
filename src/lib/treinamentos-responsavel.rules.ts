@@ -1,18 +1,18 @@
 /**
  * Telas do responsável pelo treinamento: T6 (Meus treinamentos como responsável) e T9 (Lista de participantes),
- * mais as ações de marcar presença e enviar à GP. Puro: sem I/O, sem React e sem relógio implícito.
+ * mais o pedido da lista de presença ao fluxo. Puro: sem I/O, sem React e sem relógio implícito.
  * O cadastro (T7) e o agendamento (T8) ficam em `treinamentos-cadastro.rules.ts`.
  */
 import { normalizarEmail } from "./departamentos.rules";
 import type { DadosTreinamentos } from "./treinamentos-colaborador.rules";
 import { quando } from "./treinamentos-colaborador.rules";
+import type { PedidoPresenca } from "./treinamentos-fluxos.rules";
 import { dataCurta, faixaHorario, horaBrasilia } from "./treinamentos-formato";
 import {
   ehTreinamentoDeCatalogo,
-  podeConfirmarParticipantes,
+  emailsDosInstrutores,
+  podeAgirNaLista,
   podeEnviarListaGp,
-  podeEnviarListaParaGp,
-  podeMarcarPresenca,
   podeVerListaTurma,
   resolverPresencaFinal,
 } from "./treinamentos.rules";
@@ -28,32 +28,34 @@ import type {
 
 export type TomSelo = "neutro" | "marca" | "alerta" | "sucesso" | "erro" | "info";
 
-const LISTA_CONFIRMADA: readonly StatusListaTurma[] = ["Aguardando participantes", "Aguardando envio", "Com a GP", "Finalizada"];
+const LISTA_CONFIRMADA: readonly StatusListaTurma[] = ["Aguardando participantes", "Aguardando conferência", "Aguardando GP", "Finalizado"];
 const ehVideo = (turma: Pick<TurmaPresenca, "formato">) => turma.formato === "Vídeo aula";
 const rotuloTurma = (turma: Pick<TurmaPresenca, "codigoTurma">) => `Turma ${turma.codigoTurma.slice(1)}`;
 const mesmoEmail = (a: string, b: string) => normalizarEmail(a) === normalizarEmail(b);
 
+/** Turma "Só online": depois da marcação do responsável vai direto para a GP, sem assinatura dos participantes. */
+export const turmaSoOnline = (turma: Pick<TurmaPresenca, "formato">) => turma.formato === "Online (Teams)";
+
 /**
- * Status da lista como as telas devem mostrar agora. O status gravado só muda com uma ação; o tempo muda o resto:
- * a turma presencial/Teams que terminou passa a aguardar o responsável e, vencido o prazo, a lista aguarda o envio.
+ * Status da lista como as telas devem mostrar agora. Presencial e Teams seguem o Status do item em Anexos - Treinamento,
+ * que só os fluxos mudam (inclusive pelo tempo, no fluxo de prazos). Vídeo aula não tem item: vencido o prazo do
+ * vídeo, a lista aguarda a conferência do responsável.
  */
 export function statusListaEfetivo(
   turma: Pick<TurmaPresenca, "statusLista" | "formato" | "fimUtc" | "prazoConfirmacaoUtc">,
   agoraUtc: string,
 ): StatusListaTurma {
-  const agora = Date.parse(agoraUtc);
-  if (turma.statusLista === "Aguardando turma" && !ehVideo(turma) && Date.parse(turma.fimUtc) <= agora) return "Aguardando responsável";
-  if (turma.statusLista === "Aguardando participantes" && Date.parse(turma.prazoConfirmacaoUtc) <= agora) return "Aguardando envio";
+  if (ehVideo(turma) && turma.statusLista === "Aguardando participantes" && Date.parse(turma.prazoConfirmacaoUtc) <= Date.parse(agoraUtc)) return "Aguardando conferência";
   return turma.statusLista;
 }
 
-/** Presença com o prazo já considerado: quem não respondeu até o fim do prazo é Faltou. */
+/** Presencial e Teams: vale a Presença gravada pelo fluxo. Vídeo aula: quem não respondeu até o prazo é Faltou. */
 export function presencaEfetiva(
   turma: Pick<TurmaPresenca, "statusLista" | "formato" | "prazoConfirmacaoUtc">,
   presenca: Pick<PresencaHistorico, "presenca" | "marcadoPeloResponsavel" | "respostaParticipante">,
   agoraUtc: string,
 ): PresencaStatus {
-  if (presenca.presenca === "Treinamento Cancelado") return presenca.presenca;
+  if (presenca.presenca === "Treinamento Cancelado" || !ehVideo(turma)) return presenca.presenca;
   return resolverPresencaFinal({
     formato: turma.formato,
     listaConfirmada: LISTA_CONFIRMADA.includes(turma.statusLista),
@@ -75,6 +77,7 @@ export type DestinoLinha =
 
 export type SituacaoLinha =
   | "voce"
+  | "conferencia"
   | "envio"
   | "part"
   | "agendado"
@@ -88,26 +91,30 @@ export type SituacaoLinha =
 
 const SITUACOES: Record<SituacaoLinha, { rotulo: string; tom: TomSelo; ordem: number }> = {
   voce: { rotulo: "Aguardando você marcar", tom: "alerta", ordem: 0 },
+  conferencia: { rotulo: "Aguardando sua conferência", tom: "alerta", ordem: 1 },
   envio: { rotulo: "Aguardando envio à GP", tom: "alerta", ordem: 1 },
-  part: { rotulo: "Participantes confirmando", tom: "marca", ordem: 2 },
+  part: { rotulo: "Participantes assinando", tom: "marca", ordem: 2 },
   "sem-agendamento": { rotulo: "Aprovado, sem turmas", tom: "info", ordem: 3 },
   agendado: { rotulo: "Agendado", tom: "info", ordem: 4 },
   "aguardando-gp": { rotulo: "Aguardando aprovação GP", tom: "neutro", ordem: 5 },
   devolvido: { rotulo: "Devolvido pela GP", tom: "alerta", ordem: 0 },
-  "com-gp": { rotulo: "Com a GP", tom: "neutro", ordem: 6 },
+  "com-gp": { rotulo: "Aguardando GP", tom: "neutro", ordem: 6 },
   finalizado: { rotulo: "Finalizado", tom: "sucesso", ordem: 7 },
   reprovado: { rotulo: "Reprovado", tom: "erro", ordem: 8 },
   cancelado: { rotulo: "Cancelado", tom: "erro", ordem: 9 },
 };
 
-const SITUACAO_DA_LISTA: Record<StatusListaTurma, SituacaoLinha> = {
-  "Aguardando responsável": "voce",
-  "Aguardando envio": "envio",
-  "Aguardando participantes": "part",
-  "Aguardando turma": "agendado",
-  "Com a GP": "com-gp",
-  Finalizada: "finalizado",
-};
+function situacaoDaLista(status: StatusListaTurma, video: boolean): SituacaoLinha {
+  switch (status) {
+    case "Aguardando responsável": return "voce";
+    case "Aguardando conferência": return video ? "envio" : "conferencia";
+    case "Aguardando participantes": return "part";
+    case "Aguardando GP": return "com-gp";
+    case "Finalizado": return "finalizado";
+    case "Treinamento Cancelado": return "cancelado";
+    default: return "agendado";
+  }
+}
 
 export type LinhaResponsavel = {
   chave: string;
@@ -193,10 +200,11 @@ export function montarVisaoResponsavel(dados: DadosTreinamentos, email: string, 
 
     const turmas = dados.turmas.filter((t) => t.agendamentoId === agendamento.id);
     for (const turma of turmas) {
-      if (statusListaEfetivo(turma, agoraUtc) === "Aguardando responsável") esperando.push({ turma, titulo: treinamento.titulo });
+      const status = statusListaEfetivo(turma, agoraUtc);
+      if (status === "Aguardando responsável" || status === "Aguardando conferência") esperando.push({ turma, titulo: treinamento.titulo });
     }
     const ranqueadas = turmas
-      .map((turma) => ({ turma, situacao: SITUACAO_DA_LISTA[statusListaEfetivo(turma, agoraUtc)] }))
+      .map((turma) => ({ turma, situacao: situacaoDaLista(statusListaEfetivo(turma, agoraUtc), ehVideo(turma)) }))
       .sort((a, b) => SITUACOES[a.situacao].ordem - SITUACOES[b.situacao].ordem);
     const principal = ranqueadas[0];
     if (!principal) {
@@ -207,6 +215,9 @@ export function montarVisaoResponsavel(dados: DadosTreinamentos, email: string, 
     switch (principal.situacao) {
       case "voce":
         linhas.push({ ...base, situacao: selo("voce"), acao: { rotulo: "Marcar participantes", destino: listaDestino } });
+        break;
+      case "conferencia":
+        linhas.push({ ...base, situacao: selo("conferencia"), acao: { rotulo: "Concluir conferência", destino: listaDestino } });
         break;
       case "envio":
         linhas.push({ ...base, situacao: selo("envio"), acao: { rotulo: "Enviar à GP", destino: listaDestino } });
@@ -247,7 +258,9 @@ export function montarVisaoResponsavel(dados: DadosTreinamentos, email: string, 
     ? {
         titulo: esperando.length === 1 ? "1 turma aguarda você." : `${esperando.length} turmas aguardam você.`,
         texto:
-          `${primeira.titulo} · ${rotuloTurma(primeira.turma)} terminou ${quando(primeira.turma.fimUtc, agoraUtc)}: marque quem participou.` +
+          (statusListaEfetivo(primeira.turma, agoraUtc) === "Aguardando conferência"
+            ? `${primeira.titulo} · ${rotuloTurma(primeira.turma)}: o prazo das assinaturas venceu. Confira a lista e conclua.`
+            : `${primeira.titulo} · ${rotuloTurma(primeira.turma)} terminou ${quando(primeira.turma.fimUtc, agoraUtc)}: marque quem participou.`) +
           (esperando.length > 1 ? ` E mais ${esperando.length - 1}.` : ""),
         turmaId: primeira.turma.id,
       }
@@ -266,12 +279,16 @@ export type LinhaLista = {
   nome: string;
   email: string;
   departamento: string;
-  /** Na etapa 1 todos começam marcados; nas demais, o que o responsável confirmou. */
+  /** Na marcação todos começam marcados; nas demais etapas, quem o responsável marcou como presente. */
   marcado: boolean;
   resposta: { rotulo: string; tom: TomSelo };
 };
 
-export type AcaoLista = "confirmar" | "enviar" | "aguardar-prazo" | "nenhuma";
+/**
+ * `enviar-assinatura` e `concluir-conferencia` chamam o fluxo de presença; `enviar-gp` é a conferência da vídeo aula,
+ * que não tem item em Anexos e é gravada direto.
+ */
+export type AcaoLista = "enviar-assinatura" | "concluir-conferencia" | "enviar-gp" | "aguardar-prazo" | "nenhuma";
 
 export type DetalheLista = {
   turmaId: string;
@@ -279,6 +296,8 @@ export type DetalheLista = {
   titulo: string;
   subtitulo: string;
   video: boolean;
+  /** Turma só online: a lista marcada vai direto à GP, sem assinatura. */
+  soOnline: boolean;
   status: { rotulo: string; tom: TomSelo };
   etapas: EtapaLista[];
   banner: { texto: string; tom: TomSelo };
@@ -286,13 +305,14 @@ export type DetalheLista = {
   acao: AcaoLista;
   /** Falso para o instrutor (só consulta) e para quem não é o responsável da turma. */
   podeAgir: boolean;
-  /** "Disponível em 07/12, 11h00": quando a ação "enviar" ainda não liberou. */
+  /** "As assinaturas vão até 07/12, 23h59": enquanto os participantes assinam. */
   liberaEm: string | null;
   observacao: string | null;
 };
 
-const ETAPAS_PRESENCIAL = ["Marcar quem participou", "Participantes confirmam (24 h úteis)", "Enviar à Gestão de Pessoas", "Com a Gestão de Pessoas"];
-const ETAPAS_VIDEO = ["Participantes assistem e confirmam", "Enviar à Gestão de Pessoas", "Com a Gestão de Pessoas"];
+const ETAPAS_PRESENCIAL = ["Marcar quem participou", "Participantes assinam", "Conferência do responsável", "Finalização pela GP"];
+const ETAPAS_SO_ONLINE = ["Marcar quem participou", "Finalização pela GP"];
+const ETAPAS_VIDEO = ["Participantes assistem e confirmam", "Conferência do responsável", "Finalização pela GP"];
 
 type ContextoLista = { turma: TurmaPresenca; agendamento: AgendamentoTreinamento; treinamento: TreinamentoCatalogo };
 
@@ -305,41 +325,38 @@ function contextoDaLista(dados: DadosTreinamentos, turmaId: string): ContextoLis
 
 function permissoesDaLista(perfil: PerfilTreinamento, email: string, contexto: ContextoLista) {
   const ehResponsavelDaTurma = mesmoEmail(contexto.agendamento.responsavelEmail, email);
-  const ehInstrutorDaTurma = mesmoEmail(contexto.treinamento.instrutorEmail, email);
+  const ehInstrutorDaTurma = emailsDosInstrutores(contexto.treinamento).includes(normalizarEmail(email));
   return { ehResponsavelDaTurma, ehInstrutorDaTurma, ver: podeVerListaTurma(perfil, { ehResponsavelDaTurma, ehInstrutorDaTurma }) };
 }
 
-function etapaDaLista(status: StatusListaTurma, video: boolean): number {
-  if (status === "Aguardando turma") return 0;
-  if (video) {
-    if (status === "Aguardando participantes" || status === "Aguardando responsável") return 1;
-    return status === "Aguardando envio" ? 2 : 3;
-  }
-  switch (status) {
-    case "Aguardando responsável": return 1;
-    case "Aguardando participantes": return 2;
-    case "Aguardando envio": return 3;
-    default: return 4;
-  }
+function etapasDaLista(status: StatusListaTurma, turma: TurmaPresenca): EtapaLista[] {
+  const video = ehVideo(turma);
+  const rotulos = video ? ETAPAS_VIDEO : turmaSoOnline(turma) ? ETAPAS_SO_ONLINE : ETAPAS_PRESENCIAL;
+  const ultima = rotulos.length;
+  const atual = ((): number => {
+    if (status === "Pendente" || status === "Treinamento Cancelado") return 0;
+    if (status === "Aguardando GP") return ultima;
+    if (status === "Finalizado") return ultima + 1;
+    if (video) return status === "Aguardando conferência" ? 2 : 1;
+    if (status === "Aguardando responsável") return 1;
+    return status === "Aguardando participantes" ? 2 : 3;
+  })();
+  return rotulos.map((rotulo, i) => ({ rotulo, estado: i + 1 < atual ? "feita" : i + 1 === atual ? "atual" : "futura" }));
 }
 
-function chipDaResposta(
-  turma: TurmaPresenca,
-  status: StatusListaTurma,
-  presenca: PresencaHistorico,
-  agoraUtc: string,
-): { rotulo: string; tom: TomSelo } {
-  if (status === "Aguardando turma" || status === "Aguardando responsável") return { rotulo: "—", tom: "neutro" };
-  if (!ehVideo(turma) && !presenca.marcadoPeloResponsavel) return { rotulo: "Faltou (desmarcado)", tom: "erro" };
-  if (status === "Aguardando participantes") {
-    if (presenca.respostaParticipante === "Sim") return { rotulo: "Sim", tom: "sucesso" };
-    if (presenca.respostaParticipante === "Nao") return { rotulo: "Não", tom: "erro" };
-    return { rotulo: "Aguardando", tom: "alerta" };
+function chipDaResposta(turma: TurmaPresenca, status: StatusListaTurma, presenca: PresencaHistorico, agoraUtc: string): { rotulo: string; tom: TomSelo } {
+  if (status === "Pendente" || status === "Aguardando responsável") return { rotulo: "—", tom: "neutro" };
+  if (status === "Treinamento Cancelado" || presenca.presenca === "Treinamento Cancelado") return { rotulo: "Treinamento cancelado", tom: "neutro" };
+  if (ehVideo(turma)) {
+    const final = presencaEfetiva({ ...turma, statusLista: status }, presenca, agoraUtc);
+    if (final === "Compareceu") return { rotulo: "Assistiu", tom: "sucesso" };
+    if (final === "Pendente") return { rotulo: "Aguardando", tom: "alerta" };
+    return { rotulo: presenca.respostaParticipante === "Nao" ? "Não assistiu" : "Sem resposta", tom: "erro" };
   }
-  const final = status === "Aguardando envio" ? presencaEfetiva({ ...turma, statusLista: status }, presenca, agoraUtc) : presenca.presenca;
-  if (final === "Compareceu") return { rotulo: "Compareceu", tom: "sucesso" };
-  if (final === "Treinamento Cancelado") return { rotulo: "Treinamento cancelado", tom: "neutro" };
-  return { rotulo: presenca.respostaParticipante === "Nao" ? "Faltou (respondeu não)" : "Faltou (sem resposta)", tom: "erro" };
+  if (presenca.presenca !== "Compareceu") return { rotulo: "Faltou", tom: "erro" };
+  if (turmaSoOnline(turma)) return { rotulo: "Compareceu", tom: "sucesso" };
+  if (presenca.respostaParticipante === "Sim") return { rotulo: "Assinou", tom: "sucesso" };
+  return status === "Aguardando participantes" ? { rotulo: "Aguardando assinatura", tom: "alerta" } : { rotulo: "Não assinou", tom: "alerta" };
 }
 
 export function montarListaTurma(dados: DadosTreinamentos, perfil: PerfilTreinamento, email: string, turmaId: string, agoraUtc: string): DetalheLista | null {
@@ -352,71 +369,74 @@ export function montarListaTurma(dados: DadosTreinamentos, perfil: PerfilTreinam
   const status = statusListaEfetivo(turma, agoraUtc);
   const presencas = dados.presencas.filter((p) => p.turmaId === turma.id).sort((a, b) => a.participanteNome.localeCompare(b.participanteNome, "pt-BR"));
   const prazo = `${dataCurta(turma.prazoConfirmacaoUtc)}, ${horaBrasilia(turma.prazoConfirmacaoUtc)}`;
-
-  const rotulos = video ? ETAPAS_VIDEO : ETAPAS_PRESENCIAL;
-  const atual = etapaDaLista(status, video);
-  const etapas: EtapaLista[] = rotulos.map((rotulo, i) => {
-    const n = i + 1;
-    const estado = status === "Finalizada" || n < atual ? "feita" : n === atual ? "atual" : "futura";
-    return { rotulo, estado };
-  });
+  const semItem = !video && !turma.anexoId;
 
   let statusInfo: { rotulo: string; tom: TomSelo };
   let banner: { texto: string; tom: TomSelo };
   switch (status) {
-    case "Aguardando turma":
+    case "Pendente":
       statusInfo = { rotulo: "Aguardando a turma", tom: "neutro" };
-      banner = { texto: `A turma acontece ${quando(turma.inicioUtc, agoraUtc)}. Depois que terminar, você marca quem participou.`, tom: "neutro" };
+      banner = { texto: `A turma acontece ${quando(turma.inicioUtc, agoraUtc)}. Depois que ela passar, você marca quem participou.`, tom: "neutro" };
       break;
     case "Aguardando responsável":
       statusInfo = { rotulo: "Aguardando você", tom: "alerta" };
       banner = {
-        texto: `A turma terminou ${quando(turma.fimUtc, agoraUtc)}. Desmarque quem não participou e clique em Confirmar participantes. Só os marcados recebem o aviso para confirmar a presença.`,
+        texto: turmaSoOnline(turma)
+          ? "A turma passou. Desmarque quem não participou e clique em Enviar lista. Turma só online vai direto para a Gestão de Pessoas."
+          : "A turma passou. Desmarque quem não participou e clique em Enviar lista para assinatura. Os presentes assinam no portal até o fim do próximo dia útil.",
         tom: "alerta",
       };
       break;
     case "Aguardando participantes":
-      statusInfo = { rotulo: "Participantes confirmando", tom: "marca" };
+      statusInfo = { rotulo: video ? "Participantes confirmando" : "Participantes assinando", tom: "marca" };
       banner = {
         texto: video
-          ? `Os convidados têm até ${prazo} para assistir ao vídeo e responder. O envio à Gestão de Pessoas libera quando o prazo vencer.`
-          : `Os marcados têm até ${prazo} (24 h úteis após o fim da turma) para responder. O envio à Gestão de Pessoas libera quando o prazo vencer.`,
+          ? `Os convidados têm até ${prazo} para assistir ao vídeo e confirmar. A conferência libera quando o prazo vencer.`
+          : `Os presentes têm até ${prazo} para assinar. Quando todos assinarem, a lista vai sozinha para a Gestão de Pessoas.`,
         tom: "marca",
       };
       break;
-    case "Aguardando envio":
-      statusInfo = { rotulo: "Aguardando envio", tom: "alerta" };
-      banner = { texto: "Prazo encerrado. Quem não respondeu ficou como Faltou. Confira a lista e envie à Gestão de Pessoas.", tom: "alerta" };
+    case "Aguardando conferência":
+      statusInfo = { rotulo: "Aguardando sua conferência", tom: "alerta" };
+      banner = video
+        ? { texto: "Prazo encerrado. Quem não respondeu ficou como Faltou. Confira a lista e envie à Gestão de Pessoas.", tom: "alerta" }
+        : { texto: "O prazo venceu com assinaturas faltando. Confirme quem participou (desmarque quem faltou) e clique em Concluir conferência.", tom: "alerta" };
       break;
-    case "Com a GP":
-      statusInfo = { rotulo: "Com a Gestão de Pessoas", tom: "sucesso" };
-      banner = { texto: "Lista enviada. Quando a Gestão de Pessoas finalizar o treinamento, os pontos entram e quem compareceu recebe a avaliação.", tom: "sucesso" };
+    case "Aguardando GP":
+      statusInfo = { rotulo: "Aguardando GP", tom: "sucesso" };
+      banner = { texto: "Lista com a Gestão de Pessoas. Quando ela finalizar a turma, a lista de presença (RQ-02-16) fica nos anexos e quem compareceu recebe a avaliação.", tom: "sucesso" };
+      break;
+    case "Treinamento Cancelado":
+      statusInfo = { rotulo: "Treinamento cancelado", tom: "erro" };
+      banner = { texto: "Esta turma foi cancelada. A lista fica só para consulta.", tom: "neutro" };
       break;
     default:
       statusInfo = { rotulo: "Finalizado", tom: "sucesso" };
-      banner = { texto: "Treinamento finalizado pela Gestão de Pessoas. Os pontos foram lançados e quem compareceu recebeu a avaliação.", tom: "sucesso" };
+      banner = { texto: "Turma finalizada pela Gestão de Pessoas. A lista de presença (RQ-02-16) está nos anexos da turma no SharePoint.", tom: "sucesso" };
+  }
+  if (semItem && status !== "Finalizado" && status !== "Treinamento Cancelado") {
+    banner = { texto: "A lista de presença desta turma ainda não foi criada no SharePoint (Anexos - Treinamento). Avise a Gestão de Pessoas.", tom: "alerta" };
   }
 
-  const podeMarcar = podeMarcarPresenca(perfil, { ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma });
-  const confirmarLiberado = podeConfirmarParticipantes({ statusLista: status, fimUtc: turma.fimUtc, agoraUtc });
-  const enviarLiberado = podeEnviarListaGp({ statusLista: status, prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc });
-  const responsavelEnvia = podeEnviarListaParaGp({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma });
-
+  const responsavelAge = podeAgirNaLista({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma });
   let acao: AcaoLista = "nenhuma";
-  if (!video && confirmarLiberado && podeMarcar) acao = "confirmar";
-  else if (status === "Aguardando participantes" && responsavelEnvia) acao = "aguardar-prazo";
-  else if (status === "Aguardando envio" && enviarLiberado && responsavelEnvia) acao = "enviar";
+  if (responsavelAge && !semItem) {
+    if (!video && status === "Aguardando responsável") acao = "enviar-assinatura";
+    else if (!video && status === "Aguardando conferência") acao = "concluir-conferencia";
+    else if (video && status === "Aguardando conferência" && podeEnviarListaGp({ statusLista: status, prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc })) acao = "enviar-gp";
+    else if (status === "Aguardando participantes") acao = "aguardar-prazo";
+  }
 
   const linhas: LinhaLista[] = presencas.map((p) => ({
     presencaId: p.id,
     nome: p.participanteNome,
     email: p.participanteEmail,
     departamento: p.departamento,
-    marcado: status === "Aguardando responsável" ? true : video ? true : p.marcadoPeloResponsavel,
+    marcado: status === "Aguardando responsável" || video ? true : p.presenca === "Compareceu",
     resposta: chipDaResposta(turma, status, p, agoraUtc),
   }));
 
-  const local = turma.formato === "Vídeo aula" ? "Vídeo aula" : turma.formato === "Online (Teams)" ? "Online (Teams)" : turma.sala ?? "Local a definir";
+  const local = video ? "Vídeo aula" : turmaSoOnline(turma) ? "Só online (Teams)" : turma.formato === "Híbrido" ? `${turma.sala ?? "Sala a definir"} + Teams` : turma.sala ?? "Local a definir";
   const quantidade = `${linhas.length} ${linhas.length === 1 ? "participante" : "participantes"}`;
   const subtitulo = video
     ? `${local} · Prazo até ${dataCurta(turma.prazoConfirmacaoUtc)} · ${quantidade}`
@@ -428,13 +448,14 @@ export function montarListaTurma(dados: DadosTreinamentos, perfil: PerfilTreinam
     titulo: video ? treinamento.titulo : `${treinamento.titulo} · ${rotuloTurma(turma)}`,
     subtitulo,
     video,
+    soOnline: turmaSoOnline(turma),
     status: statusInfo,
-    etapas,
+    etapas: etapasDaLista(status, turma),
     banner,
     linhas,
     acao,
-    podeAgir: acao === "confirmar" || acao === "enviar",
-    liberaEm: acao === "aguardar-prazo" ? `O envio libera em ${prazo}.` : null,
+    podeAgir: acao === "enviar-assinatura" || acao === "concluir-conferencia" || acao === "enviar-gp",
+    liberaEm: acao === "aguardar-prazo" ? (video ? `A conferência libera em ${prazo}.` : `As assinaturas vão até ${prazo}.`) : null,
     observacao: turma.observacaoResponsavel ?? null,
   };
 }
@@ -447,54 +468,54 @@ export const MAX_OBSERVACAO_GP = 1000;
 
 export type ResultadoLista = { turma: TurmaPresenca; presencas: PresencaHistorico[] } | { erro: string };
 
+export type PedidoListaResponsavel = {
+  turma: TurmaPresenca;
+  pedido: Extract<PedidoPresenca, { acao: "enviar_assinatura" | "concluir_conferencia" }>;
+};
+
 /**
- * Responsável confirma quem participou: marcados passam a responder (Pendente); desmarcados ficam como Faltou, sem aviso,
- * e a desmarcação fica registrada na auditoria da presença.
+ * Responsável envia a lista marcada ao fluxo de presença: "enviar_assinatura" quando a turma aguarda a marcação,
+ * "concluir_conferencia" quando o prazo das assinaturas venceu. Quem não está marcado vai em `faltaram`; a lista vazia é
+ * aceita (ninguém compareceu: o fluxo manda direto para a GP).
  */
-export function aplicarConfirmacaoParticipantes(
+export function pedidoDaListaDoResponsavel(
   dados: DadosTreinamentos,
   perfil: PerfilTreinamento,
   email: string,
   turmaId: string,
   marcadosIds: readonly string[],
   agoraUtc: string,
-): ResultadoLista {
+): PedidoListaResponsavel | { erro: string } {
   const contexto = contextoDaLista(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
   const permissoes = permissoesDaLista(perfil, email, contexto);
-  if (!permissoes.ver || !podeMarcarPresenca(perfil, { ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
-    return { erro: "Só o responsável pelo agendamento marca quem participou." };
+  if (!permissoes.ver || !podeAgirNaLista({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
+    return { erro: "Só o responsável pelo agendamento envia a lista de presença." };
   }
   const { turma } = contexto;
-  if (ehVideo(turma)) return { erro: "Vídeo aula não tem marcação: os convidados respondem direto." };
+  if (ehVideo(turma)) return { erro: "Vídeo aula não tem lista para assinatura: os convidados confirmam direto." };
+  if (!turma.anexoId) return { erro: "A lista de presença desta turma ainda não foi criada no SharePoint. Avise a Gestão de Pessoas." };
   const status = statusListaEfetivo(turma, agoraUtc);
-  if (status === "Aguardando turma") return { erro: "Você só marca os participantes depois que a turma terminar." };
-  if (!podeConfirmarParticipantes({ statusLista: status, fimUtc: turma.fimUtc, agoraUtc })) return { erro: "A lista desta turma já foi confirmada." };
+  if (status === "Pendente") return { erro: "Você só marca os participantes depois que a turma passar." };
+  if (status !== "Aguardando responsável" && status !== "Aguardando conferência") return { erro: "Esta lista não aguarda você agora. Atualize a página." };
 
   const todas = dados.presencas.filter((p) => p.turmaId === turma.id);
   const validos = new Set(todas.map((p) => p.id));
   if (marcadosIds.some((id) => !validos.has(id))) return { erro: "A lista mudou. Atualize a página e tente de novo." };
   const marcados = new Set(marcadosIds);
-  if (marcados.size === 0) return { erro: "Marque ao menos uma pessoa. Se ninguém participou, avise a Gestão de Pessoas." };
-
-  const autorNome = dados.nomes[normalizarEmail(email)] ?? email;
-  const confirmada: TurmaPresenca = { ...turma, statusLista: "Aguardando participantes", marcadoEmUtc: agoraUtc };
-  const presencas = todas.map((p): PresencaHistorico => {
-    const marcado = marcados.has(p.id);
-    const atualizada: PresencaHistorico = { ...p, marcadoPeloResponsavel: marcado, respostaParticipante: "Sem resposta" };
-    const final = presencaEfetiva(confirmada, atualizada, agoraUtc);
-    return {
-      ...atualizada,
-      presenca: final,
-      auditoria: marcado
-        ? p.auditoria
-        : [...p.auditoria, { acao: "Desmarcado da lista", autorEmail: normalizarEmail(email), autorNome, dataUtc: agoraUtc, motivo: "Não participou da turma" }],
-    };
-  });
-  return { turma: confirmada, presencas };
+  return {
+    turma,
+    pedido: {
+      acao: status === "Aguardando responsável" ? "enviar_assinatura" : "concluir_conferencia",
+      anexoId: turma.anexoId,
+      email: normalizarEmail(email),
+      participaram: todas.filter((p) => marcados.has(p.id)).map((p) => p.id),
+      faltaram: todas.filter((p) => !marcados.has(p.id)).map((p) => p.id),
+    },
+  };
 }
 
-/** Responsável envia à GP depois do prazo: quem ainda estava Pendente vira Faltou. A lista não muda mais. */
+/** Vídeo aula: o responsável envia à GP depois do prazo; quem ainda estava Pendente vira Faltou. A lista não muda mais. */
 export function aplicarEnvioParaGp(
   dados: DadosTreinamentos,
   perfil: PerfilTreinamento,
@@ -506,20 +527,21 @@ export function aplicarEnvioParaGp(
   const contexto = contextoDaLista(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
   const permissoes = permissoesDaLista(perfil, email, contexto);
-  if (!permissoes.ver || !podeEnviarListaParaGp({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
+  if (!permissoes.ver || !podeAgirNaLista({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
     return { erro: "Só o responsável pelo agendamento envia a lista à Gestão de Pessoas." };
   }
   const { turma } = contexto;
-  if (turma.statusLista === "Com a GP" || turma.statusLista === "Finalizada") return { erro: "Esta lista já foi enviada à Gestão de Pessoas." };
-  if (!podeEnviarListaGp({ statusLista: turma.statusLista, prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc })) {
-    return { erro: "O envio libera quando o prazo de confirmação dos participantes terminar." };
+  if (!ehVideo(turma)) return { erro: "Turmas presenciais e no Teams seguem a lista de presença: use Concluir conferência." };
+  if (turma.statusLista === "Aguardando GP" || turma.statusLista === "Finalizado") return { erro: "Esta lista já foi enviada à Gestão de Pessoas." };
+  if (!podeEnviarListaGp({ statusLista: statusListaEfetivo(turma, agoraUtc), prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc })) {
+    return { erro: "O envio libera quando o prazo do vídeo terminar." };
   }
   const texto = observacao.trim();
   if (texto.length > MAX_OBSERVACAO_GP) return { erro: `A observação aceita até ${MAX_OBSERVACAO_GP} caracteres.` };
 
-  const turmaFinal: TurmaPresenca = { ...turma, statusLista: "Com a GP", enviadoGpEmUtc: agoraUtc, ...(texto ? { observacaoResponsavel: texto } : {}) };
+  const turmaFinal: TurmaPresenca = { ...turma, statusLista: "Aguardando GP", enviadoGpEmUtc: agoraUtc, ...(texto ? { observacaoResponsavel: texto } : {}) };
   const presencas = dados.presencas
     .filter((p) => p.turmaId === turma.id)
-    .map((p): PresencaHistorico => ({ ...p, presenca: presencaEfetiva({ ...turma, statusLista: "Aguardando envio" }, p, agoraUtc) }));
+    .map((p): PresencaHistorico => ({ ...p, presenca: presencaEfetiva({ ...turma, statusLista: "Aguardando conferência" }, p, agoraUtc) }));
   return { turma: turmaFinal, presencas };
 }

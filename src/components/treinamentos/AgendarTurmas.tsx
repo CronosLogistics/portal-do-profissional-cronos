@@ -1,100 +1,58 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
+import { useState, type FormEvent } from "react";
 
 import { Aviso, Selo } from "@/components/treinamentos/comuns";
+import { SeletorPessoas } from "@/components/treinamentos/SeletorPessoas";
 import { Campo, CabecalhoTela, CarregandoTela, ListaDeErros, NaoEncontrado, VoltarParaGerenciar } from "@/components/treinamentos/TelaDeAcao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentUser } from "@/hooks/useAuth";
-import { buscaProfissionaisQuery, formularioAgendamentoQuery, useSalvarAgendamento } from "@/hooks/useTreinamentosResponsavel";
-import { LIMITES_CADASTRO, SALAS_SUGERIDAS, type PessoaOpcao, type TurmaFormularioUI } from "@/lib/treinamentos-cadastro.rules";
+import { formularioAgendamentoQuery, useSalvarAgendamento } from "@/hooks/useTreinamentosResponsavel";
+import { criarIdCliente } from "@/lib/client-id";
+import { duracaoDaTurmaHoras, LIMITES_CADASTRO, modalidadePadrao, SALAS_SUGERIDAS, type TurmaFormularioUI } from "@/lib/treinamentos-cadastro.rules";
+import { rotuloDuracao } from "@/lib/treinamentos-formato";
 import { MAX_TURMAS_AGENDAMENTO } from "@/lib/treinamentos.rules";
 import type { DadosFormularioAgendamento } from "@/lib/treinamentos-responsavel.functions";
+import { MODALIDADES_TURMA, SALA_SO_ONLINE, type DepartamentoOpcao } from "@/lib/treinamentos-types";
 
 const SELECT = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm font-normal text-foreground";
 
-const turmaVazia = (): TurmaFormularioUI => ({ data: "", inicio: "", fim: "", sala: "", participantes: [] });
+/** A chave só existe na tela: mantém busca e campos de cada turma presos a ela quando outra é removida. */
+type TurmaNaTela = TurmaFormularioUI & { chave: string };
+const turmaVazia = (): TurmaNaTela => ({ chave: criarIdCliente(), data: "", inicio: "", fim: "", sala: "", participantes: [] });
 
-/** Valor com atraso, para a busca de participantes não consultar o servidor a cada tecla. */
-function useAtraso(valor: string, ms = 250): string {
-  const [atrasado, setAtrasado] = useState(valor);
-  useEffect(() => {
-    const id = window.setTimeout(() => setAtrasado(valor), ms);
-    return () => window.clearTimeout(id);
-  }, [valor, ms]);
-  return atrasado;
-}
-
-function SeletorParticipantes({
-  userId, selecionados, foraDaBusca, onChange, rotulo,
-}: { userId: string; selecionados: PessoaOpcao[]; foraDaBusca: string[]; onChange: (pessoas: PessoaOpcao[]) => void; rotulo: string }) {
-  const [busca, setBusca] = useState("");
-  const termo = useAtraso(busca.trim());
-  const idLista = useId();
-  const excluir = [...selecionados.map((p) => p.email), ...foraDaBusca];
-  const consulta = useQuery({ ...buscaProfissionaisQuery(userId, termo, excluir), enabled: termo.length >= 2 });
-  const resultados = termo.length >= 2 ? consulta.data ?? [] : [];
-
+function SeletorDepartamentos({ opcoes, selecionados, onChange }: { opcoes: readonly DepartamentoOpcao[]; selecionados: string[]; onChange: (ids: string[]) => void }) {
+  const [filtro, setFiltro] = useState("");
+  const termo = filtro.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const visiveis = opcoes.filter((d) => !termo || d.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().includes(termo));
+  const marcados = new Set(selecionados);
   return (
-    <div className="space-y-2.5">
-      <Campo rotulo={rotulo}>
-        <Input
-          type="search"
-          role="combobox"
-          aria-expanded={resultados.length > 0}
-          aria-controls={idLista}
-          autoComplete="off"
-          placeholder="Buscar por nome, e-mail ou departamento"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-        />
-      </Campo>
-      {termo.length >= 2 ? (
-        <ul id={idLista} role="listbox" aria-label="Resultados da busca" className="max-h-56 overflow-y-auto rounded-md border border-border bg-card text-sm shadow-sm">
-          {resultados.length ? (
-            resultados.map((pessoa) => (
-              <li key={pessoa.email} role="option" aria-selected={false}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted"
-                  onClick={() => {
-                    onChange([...selecionados, pessoa]);
-                    setBusca("");
-                  }}
-                >
-                  <span className="font-bold">{pessoa.nome}</span>
-                  <span className="text-xs text-muted-foreground">{pessoa.departamento} · {pessoa.email}</span>
-                </button>
-              </li>
-            ))
-          ) : (
-            <li className="px-3 py-2 text-muted-foreground">{consulta.isFetching ? "Buscando…" : "Ninguém encontrado."}</li>
-          )}
-        </ul>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {selecionados.map((pessoa) => (
-          <span key={pessoa.email} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 py-1 pl-3 pr-1.5 text-[13px]">
-            <span className="font-bold">{pessoa.nome}</span>
-            {pessoa.departamento ? <span className="text-muted-foreground">· {pessoa.departamento}</span> : null}
-            <button
-              type="button"
-              aria-label={`Remover ${pessoa.nome}`}
-              onClick={() => onChange(selecionados.filter((outra) => outra.email !== pessoa.email))}
-              className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/20"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          </span>
-        ))}
+    <fieldset className="space-y-2">
+      <legend className="text-[13px] font-bold">Departamentos (opcional)</legend>
+      <Input type="search" placeholder="Filtrar departamentos" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar departamentos" />
+      <div className="max-h-44 overflow-y-auto rounded-md border border-border bg-card p-2 text-sm">
+        {visiveis.length ? (
+          visiveis.map((d) => (
+            <label key={d.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-muted">
+              <input
+                type="checkbox"
+                checked={marcados.has(d.id)}
+                onChange={(e) => onChange(e.target.checked ? [...selecionados, d.id] : selecionados.filter((id) => id !== d.id))}
+              />
+              {d.nome}
+            </label>
+          ))
+        ) : (
+          <p className="px-2 py-1 text-muted-foreground">Nenhum departamento encontrado.</p>
+        )}
       </div>
       <p className="text-[13px] text-muted-foreground">
-        {selecionados.length === 1 ? "1 participante." : `${selecionados.length} participantes.`} Nome, e-mail e departamento vêm da lista Profissionais Brasil.
+        {selecionados.length ? `${selecionados.length} selecionado${selecionados.length > 1 ? "s" : ""}: ${opcoes.filter((d) => marcados.has(d.id)).map((d) => d.nome).join(", ")}.` : "Nenhum departamento selecionado."}
       </p>
-    </div>
+    </fieldset>
   );
 }
 
@@ -110,18 +68,26 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
   const navigate = useNavigate();
   const salvar = useSalvarAgendamento(userId);
   const existente = dados.agendamento;
+  const inicial = existente?.formulario;
   const editavel = existente ? existente.editavel.pode : true;
 
-  const [treinamentoId, setTreinamentoId] = useState(existente?.formulario.treinamentoId ?? (dados.treinamentos.some((t) => t.id === treinamentoInicial) ? treinamentoInicial! : ""));
-  const [turmas, setTurmas] = useState<TurmaFormularioUI[]>(existente?.formulario.turmas.length ? existente.formulario.turmas : [turmaVazia()]);
-  const [mensagem, setMensagem] = useState(existente?.formulario.mensagemVideoAula ?? "");
-  const [prazoVideo, setPrazoVideo] = useState(existente?.formulario.prazoVideoData ?? "");
+  const [treinamentoId, setTreinamentoId] = useState(inicial?.treinamentoId ?? (dados.treinamentos.some((t) => t.id === treinamentoInicial) ? treinamentoInicial! : ""));
+  const [turmas, setTurmas] = useState<TurmaNaTela[]>(inicial?.turmas.length ? inicial.turmas.map((t) => ({ ...t, chave: criarIdCliente() })) : [turmaVazia()]);
+  const [modalidade, setModalidade] = useState<string>(inicial?.modalidade ?? "");
+  const [mensagem, setMensagem] = useState(inicial?.mensagemVideoAula ?? "");
+  const [prazoVideo, setPrazoVideo] = useState(inicial?.prazoVideoData ?? "");
+  const [todaEmpresa, setTodaEmpresa] = useState(inicial?.todaEmpresa ?? false);
+  const [analise, setAnalise] = useState(inicial?.analiseConhecimento ?? "Não");
+  const [reciclagem, setReciclagem] = useState(inicial?.necessitaReciclagem ?? "Não");
+  const [dataReciclagem, setDataReciclagem] = useState(inicial?.dataReciclagem ?? "");
+  const [departamentos, setDepartamentos] = useState<string[]>(inicial?.departamentosIds ?? []);
   const [erros, setErros] = useState<string[]>([]);
 
   const treinamento = dados.treinamentos.find((t) => t.id === treinamentoId);
   const video = treinamento?.formato === "Vídeo aula";
-  const usaSala = treinamento?.formato === "Presencial" || treinamento?.formato === "Híbrido";
-  const mudar = (indice: number, parte: Partial<TurmaFormularioUI>) => setTurmas((atual) => atual.map((t, i) => (i === indice ? { ...t, ...parte } : t)));
+  const modalidadeEfetiva = modalidade || (treinamento ? modalidadePadrao(treinamento.formato) : "nao");
+  const soOnline = modalidadeEfetiva === "online";
+  const mudar = (chave: string, parte: Partial<TurmaFormularioUI>) => setTurmas((atual) => atual.map((t) => (t.chave === chave ? { ...t, ...parte } : t)));
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -135,9 +101,15 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
         ...(agendamentoId ? { agendamentoId } : {}),
         formulario: {
           treinamentoId: treinamento.id,
-          turmas: (video ? turmas.slice(0, 1) : turmas).map((t) => ({ ...t, participantes: t.participantes.map((p) => p.email) })),
+          turmas: (video ? turmas.slice(0, 1) : turmas).map(({ chave: _chave, ...t }) => ({ ...t, participantes: video && todaEmpresa ? [] : t.participantes.map((p) => p.email) })),
+          modalidade: video ? "nao" : modalidadeEfetiva,
           mensagemVideoAula: video ? mensagem : "",
           prazoVideoData: video ? prazoVideo : "",
+          todaEmpresa: video && todaEmpresa,
+          analiseConhecimento: analise,
+          necessitaReciclagem: reciclagem,
+          dataReciclagem: reciclagem === "Sim" ? dataReciclagem : "",
+          departamentosIds: departamentos,
         },
       });
       if (resultado.ok) await navigate({ to: "/treinamentos/gerenciar" });
@@ -167,12 +139,21 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
       {existente?.motivo ? <Aviso tom={existente.status === "Pendente" ? "alerta" : "erro"} titulo={existente.status === "Pendente" ? "A Gestão de Pessoas devolveu o agendamento. Ajuste e reenvie." : "Motivo"}>{existente.motivo}</Aviso> : null}
 
       <fieldset disabled={!editavel} className="min-w-0 space-y-6 border-0 p-0">
-        <Campo rotulo="Treinamento">
-          <select className={SELECT} value={treinamentoId} disabled={!!existente} onChange={(e) => setTreinamentoId(e.target.value)}>
-            <option value="">Escolha um treinamento aprovado</option>
-            {dados.treinamentos.map((opcao) => <option key={opcao.id} value={opcao.id}>{opcao.titulo} ({opcao.meta})</option>)}
-          </select>
-        </Campo>
+        <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Campo rotulo="Treinamento">
+            <select className={SELECT} value={treinamentoId} disabled={!!existente} onChange={(e) => { setTreinamentoId(e.target.value); setModalidade(""); }}>
+              <option value="">Escolha um treinamento aprovado</option>
+              {dados.treinamentos.map((opcao) => <option key={opcao.id} value={opcao.id}>{opcao.titulo} ({opcao.meta})</option>)}
+            </select>
+          </Campo>
+          {treinamento && !video ? (
+            <Campo rotulo="Tipo de turma" ajuda={soOnline ? `Sem sala: o local fica “${SALA_SO_ONLINE}”.` : modalidadeEfetiva === "hibrido" ? "Sala e link do Teams." : "Só sala, sem link do Teams."}>
+              <select className={SELECT} value={modalidadeEfetiva} onChange={(e) => setModalidade(e.target.value)}>
+                {MODALIDADES_TURMA.map((opcao) => <option key={opcao.valor} value={opcao.valor}>{opcao.rotulo}</option>)}
+              </select>
+            </Campo>
+          ) : null}
+        </div>
         {!existente && dados.treinamentos.length === 0 ? (
           <Aviso tom="alerta" titulo="Nenhum treinamento aprovado para agendar">
             Cadastre um treinamento e espere a aprovação da Gestão de Pessoas, ou escolha um do <Link to="/treinamentos/gerenciar/catalogo" className="font-bold underline">Catálogo</Link>.
@@ -181,38 +162,44 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
 
         {treinamento && !video ? (
           <>
-            {turmas.map((turma, indice) => (
-              <section key={indice} className="glass-card space-y-4 rounded-lg p-6" aria-label={`Turma ${indice + 1}`}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-lg font-bold">Turma {indice + 1}</h2>
-                  {turmas.length > 1 && editavel ? (
-                    <button type="button" className="text-[13px] font-bold text-destructive underline-offset-4 hover:underline" onClick={() => setTurmas((atual) => atual.filter((_, i) => i !== indice))}>
-                      Remover turma
-                    </button>
-                  ) : null}
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <Campo rotulo="Data"><Input type="date" value={turma.data} onChange={(e) => mudar(indice, { data: e.target.value })} /></Campo>
-                  <Campo rotulo="Início"><Input type="time" value={turma.inicio} onChange={(e) => mudar(indice, { inicio: e.target.value })} /></Campo>
-                  <Campo rotulo="Fim"><Input type="time" value={turma.fim} onChange={(e) => mudar(indice, { fim: e.target.value })} /></Campo>
-                  {usaSala ? (
-                    <Campo rotulo="Sala">
-                      <Input list={`salas-${indice}`} maxLength={LIMITES_CADASTRO.sala} placeholder="Ex.: Sala de Treinamento" value={turma.sala} onChange={(e) => mudar(indice, { sala: e.target.value })} />
-                      <datalist id={`salas-${indice}`}>{SALAS_SUGERIDAS.map((sala) => <option key={sala} value={sala} />)}</datalist>
+            {turmas.map((turma, indice) => {
+              const duracao = duracaoDaTurmaHoras(turma.inicio, turma.fim);
+              return (
+                <section key={turma.chave} className="glass-card space-y-4 rounded-lg p-6" aria-label={`Turma ${indice + 1}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="font-display text-lg font-bold">Turma {indice + 1}{turma.codigo ? <span className="ml-2 text-sm font-normal text-muted-foreground">({turma.codigo})</span> : null}</h2>
+                    {turmas.length > 1 && editavel ? (
+                      <button type="button" className="text-[13px] font-bold text-destructive underline-offset-4 hover:underline" onClick={() => setTurmas((atual) => atual.filter((t) => t.chave !== turma.chave))}>
+                        Remover turma
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <Campo rotulo="Data"><Input type="date" value={turma.data} onChange={(e) => mudar(turma.chave, { data: e.target.value })} /></Campo>
+                    <Campo rotulo="Início"><Input type="time" value={turma.inicio} onChange={(e) => mudar(turma.chave, { inicio: e.target.value })} /></Campo>
+                    <Campo rotulo="Fim" ajuda={duracao ? `Duração: ${rotuloDuracao(duracao)}` : undefined}>
+                      <Input type="time" value={turma.fim} onChange={(e) => mudar(turma.chave, { fim: e.target.value })} />
                     </Campo>
-                  ) : (
-                    <div className="flex flex-col justify-end text-[13px] text-muted-foreground">Online (Microsoft Teams): o convite sai depois da aprovação.</div>
-                  )}
-                </div>
-                <SeletorParticipantes
-                  userId={userId}
-                  rotulo="Participantes"
-                  selecionados={turma.participantes}
-                  foraDaBusca={turmas.flatMap((outra, i) => (i === indice ? [] : outra.participantes.map((p) => p.email)))}
-                  onChange={(participantes) => mudar(indice, { participantes })}
-                />
-              </section>
-            ))}
+                    {soOnline ? (
+                      <div className="flex flex-col justify-end text-[13px] text-muted-foreground">{SALA_SO_ONLINE}: o convite sai depois da aprovação.</div>
+                    ) : (
+                      <Campo rotulo="Sala">
+                        <Input list={`salas-${turma.chave}`} maxLength={LIMITES_CADASTRO.sala} placeholder="Ex.: Sala de Treinamento" value={turma.sala} onChange={(e) => mudar(turma.chave, { sala: e.target.value })} />
+                        <datalist id={`salas-${turma.chave}`}>{SALAS_SUGERIDAS.map((sala) => <option key={sala} value={sala} />)}</datalist>
+                      </Campo>
+                    )}
+                  </div>
+                  <SeletorPessoas
+                    userId={userId}
+                    rotulo="Participantes"
+                    selecionados={turma.participantes}
+                    foraDaBusca={turmas.flatMap((outra) => (outra.chave === turma.chave ? [] : outra.participantes.map((p) => p.email)))}
+                    onChange={(participantes) => mudar(turma.chave, { participantes })}
+                    contagem={(n) => (n === 1 ? "1 participante." : `${n} participantes.`)}
+                  />
+                </section>
+              );
+            })}
             {editavel && turmas.length < MAX_TURMAS_AGENDAMENTO ? (
               <Button type="button" variant="outline" onClick={() => setTurmas((atual) => [...atual, turmaVazia()])}>
                 <Plus className="mr-1.5 h-4 w-4" aria-hidden /> Adicionar turma ({turmas.length} de {MAX_TURMAS_AGENDAMENTO})
@@ -224,19 +211,64 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
         {treinamento && video ? (
           <section className="glass-card space-y-4 rounded-lg p-6" aria-label="Vídeo aula">
             <h2 className="font-display text-lg font-bold">Vídeo aula</h2>
-            <Campo rotulo="Mensagem aos participantes" ajuda="Inclua o link (https) do vídeo. Ele aparece para quem for convidado.">
+            {treinamento.linkVideo ? (
+              <p className="text-sm">
+                Link do vídeo (do cadastro):{" "}
+                <a className="break-all font-bold text-secondary underline" href={treinamento.linkVideo} target="_blank" rel="noreferrer">{treinamento.linkVideo}</a>
+              </p>
+            ) : (
+              <Aviso tom="alerta" titulo="Cadastro sem link do vídeo">Peça à Gestão de Pessoas para incluir o link no cadastro antes de agendar.</Aviso>
+            )}
+            <Campo rotulo="Mensagem aos participantes (opcional)" ajuda="Vai junto com o link do vídeo no aviso.">
               <Textarea rows={3} maxLength={LIMITES_CADASTRO.mensagemVideo} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
             </Campo>
             <Campo rotulo="Prazo para assistir (opcional)" ajuda="Sem prazo, os participantes têm 7 dias depois da aprovação." className="max-w-xs">
               <Input type="date" value={prazoVideo} onChange={(e) => setPrazoVideo(e.target.value)} />
             </Campo>
-            <SeletorParticipantes
-              userId={userId}
-              rotulo="Participantes"
-              selecionados={turmas[0]?.participantes ?? []}
-              foraDaBusca={[]}
-              onChange={(participantes) => mudar(0, { participantes })}
-            />
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={todaEmpresa} onChange={(e) => setTodaEmpresa(e.target.checked)} />
+              <span>
+                <span className="font-bold">Aplicar a toda a empresa</span>
+                <span className="block text-[13px] text-muted-foreground">O fluxo inclui todos os profissionais ativos, menos os sócios. Não precisa escolher participantes.</span>
+              </span>
+            </label>
+            {todaEmpresa ? null : (
+              <SeletorPessoas
+                userId={userId}
+                rotulo="Participantes"
+                selecionados={turmas[0]?.participantes ?? []}
+                foraDaBusca={[]}
+                onChange={(participantes) => turmas[0] && mudar(turmas[0].chave, { participantes })}
+                contagem={(n) => (n === 1 ? "1 participante." : `${n} participantes.`)}
+              />
+            )}
+          </section>
+        ) : null}
+
+        {treinamento ? (
+          <section className="glass-card grid gap-4 rounded-lg p-6 md:grid-cols-2" aria-label="Análise, reciclagem e departamentos">
+            <Campo rotulo="Há necessidade de análise de conhecimento?">
+              <select className={SELECT} value={analise} onChange={(e) => setAnalise(e.target.value)}>
+                <option value="Não">Não</option>
+                <option value="Sim">Sim</option>
+              </select>
+            </Campo>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo rotulo="Necessidade de reciclagem">
+                <select className={SELECT} value={reciclagem} onChange={(e) => setReciclagem(e.target.value)}>
+                  <option value="Não">Não</option>
+                  <option value="Sim">Sim</option>
+                </select>
+              </Campo>
+              {reciclagem === "Sim" ? (
+                <Campo rotulo="Data prevista">
+                  <Input type="date" value={dataReciclagem} onChange={(e) => setDataReciclagem(e.target.value)} />
+                </Campo>
+              ) : null}
+            </div>
+            <div className="md:col-span-2">
+              <SeletorDepartamentos opcoes={dados.departamentos} selecionados={departamentos} onChange={setDepartamentos} />
+            </div>
           </section>
         ) : null}
       </fieldset>

@@ -5,7 +5,7 @@ import { Selo } from "@/components/treinamentos/comuns";
 import { CabecalhoTela, CarregandoTela, NaoEncontrado, VoltarParaGerenciar } from "@/components/treinamentos/TelaDeAcao";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/useAuth";
-import { listaQuery, useConfirmarParticipantes, useEnviarLista } from "@/hooks/useTreinamentosResponsavel";
+import { listaQuery, useEnviarLista, useEnviarListaResponsavel } from "@/hooks/useTreinamentosResponsavel";
 import { MAX_OBSERVACAO_GP, type DetalheLista } from "@/lib/treinamentos-responsavel.rules";
 import { cn } from "@/lib/utils";
 
@@ -38,42 +38,35 @@ function Etapas({ etapas }: { etapas: DetalheLista["etapas"] }) {
   );
 }
 
-function Acoes({ lista, userId, desmarcados }: { lista: DetalheLista; userId: string; desmarcados: Set<string> }) {
-  const confirmar = useConfirmarParticipantes(userId, lista.turmaId);
-  const enviar = useEnviarLista(userId, lista.turmaId);
+function rotuloDoEnvio(lista: DetalheLista, presentes: number): string {
+  if (lista.acao === "concluir-conferencia") return `Concluir conferência (${presentes} ${presentes === 1 ? "presente" : "presentes"})`;
+  if (lista.soOnline || presentes === 0) return `Enviar lista para a Gestão de Pessoas (${presentes} ${presentes === 1 ? "presente" : "presentes"})`;
+  return `Enviar lista para assinatura (${presentes} ${presentes === 1 ? "presente" : "presentes"})`;
+}
+
+function Acoes({ lista, userId, marcados }: { lista: DetalheLista; userId: string; marcados: string[] }) {
+  const enviarResponsavel = useEnviarListaResponsavel(userId, lista.turmaId);
+  const enviarVideo = useEnviarLista(userId, lista.turmaId);
   const [observacao, setObservacao] = useState("");
-  const erro = (confirmar.error ?? enviar.error) as Error | null;
+  const erro = (enviarResponsavel.error ?? enviarVideo.error) as Error | null;
   const mensagemErro = erro ? (erro.message || "Não foi possível concluir. Tente novamente.") : null;
+  const pendente = enviarResponsavel.isPending || enviarVideo.isPending;
 
-  const marcados = lista.linhas.filter((linha) => !desmarcados.has(linha.presencaId));
-
-  if (lista.acao === "confirmar") {
-    return (
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-2xl text-[13px] text-muted-foreground">
-            Desmarcados ficam como Faltou e não recebem o aviso. Alguém participou e não está na lista? Avise a Gestão de Pessoas.
-          </p>
-          <Button size="lg" disabled={confirmar.isPending || marcados.length === 0} onClick={() => confirmar.mutate(marcados.map((linha) => linha.presencaId))}>
-            {confirmar.isPending ? "Confirmando…" : `Confirmar participantes (${marcados.length})`}
-          </Button>
-        </div>
-        {mensagemErro ? <p role="alert" className="text-sm font-medium text-destructive">{mensagemErro}</p> : null}
-      </div>
-    );
+  if (enviarResponsavel.isSuccess) {
+    return <section role="status" className={cn("rounded-lg px-5 py-3.5 text-sm", FUNDO_BANNER.sucesso)}>{enviarResponsavel.data.mensagem}</section>;
   }
-  if (lista.acao === "aguardar-prazo") {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-muted-foreground">{lista.liberaEm}</p>
-        <Button size="lg" disabled>Enviar para a Gestão de Pessoas</Button>
-      </div>
-    );
-  }
-  if (lista.acao === "enviar") {
+  if (lista.acao === "aguardar-prazo") return <p className="text-[13px] text-muted-foreground">{lista.liberaEm}</p>;
+  if (lista.acao === "enviar-assinatura" || lista.acao === "concluir-conferencia" || lista.acao === "enviar-gp") {
+    const video = lista.acao === "enviar-gp";
     return (
       <section className="glass-card space-y-3 rounded-lg p-5">
-        <label htmlFor="observacao-gp" className="text-sm font-bold">Observação para a Gestão de Pessoas (opcional)</label>
+        {video ? null : (
+          <p className="text-[13px] text-muted-foreground">
+            Desmarcados ficam como Faltou. {lista.acao === "enviar-assinatura" && !lista.soOnline ? "Só os marcados recebem o pedido de assinatura. " : ""}
+            Alguém participou e não está na lista? Só a Gestão de Pessoas inclui participantes depois da turma.
+          </p>
+        )}
+        <label htmlFor="observacao-gp" className="block text-sm font-bold">Observação para a Gestão de Pessoas (opcional)</label>
         <textarea
           id="observacao-gp"
           rows={3}
@@ -84,8 +77,12 @@ function Acoes({ lista, userId, desmarcados }: { lista: DetalheLista; userId: st
         />
         {mensagemErro ? <p role="alert" className="text-sm font-medium text-destructive">{mensagemErro}</p> : null}
         <div className="flex justify-end">
-          <Button size="lg" disabled={enviar.isPending} onClick={() => enviar.mutate(observacao)}>
-            {enviar.isPending ? "Enviando…" : "Enviar para a Gestão de Pessoas"}
+          <Button
+            size="lg"
+            disabled={pendente}
+            onClick={() => (video ? enviarVideo.mutate(observacao) : enviarResponsavel.mutate({ marcados, observacao }))}
+          >
+            {pendente ? "Enviando…" : video ? "Enviar para a Gestão de Pessoas" : rotuloDoEnvio(lista, marcados.length)}
           </Button>
         </div>
       </section>
@@ -99,12 +96,12 @@ function Acoes({ lista, userId, desmarcados }: { lista: DetalheLista; userId: st
   ) : null;
 }
 
-/** T9 · Lista de participantes: marcar quem participou, acompanhar as respostas e enviar à Gestão de Pessoas. */
+/** T9 · Lista de presença: marcar quem participou, acompanhar as assinaturas, concluir a conferência. */
 export function ListaParticipantes({ turmaId }: { turmaId: string }) {
   const me = useCurrentUser();
   const userId = me.data?.id;
   const consulta = useQuery({ ...listaQuery(userId ?? "", turmaId), enabled: !!userId });
-  const [desmarcados, setDesmarcados] = useState<Set<string>>(new Set());
+  const [alterados, setAlterados] = useState<Set<string>>(new Set());
   const lista = consulta.data;
 
   if (consulta.isPending) return <CarregandoTela rotulo="Carregando a lista" />;
@@ -112,10 +109,12 @@ export function ListaParticipantes({ turmaId }: { turmaId: string }) {
     return <NaoEncontrado titulo="Lista não encontrada">Esta turma não existe ou você não tem acesso à lista de participantes dela.</NaoEncontrado>;
   }
 
-  const editavel = lista.acao === "confirmar";
+  const editavel = lista.acao === "enviar-assinatura" || lista.acao === "concluir-conferencia";
   const antesDaTurma = lista.etapas.every((etapa) => etapa.estado === "futura");
+  const marcadoAgora = (linha: DetalheLista["linhas"][number]) => (editavel && alterados.has(linha.presencaId) ? !linha.marcado : linha.marcado);
+  const marcados = lista.linhas.filter(marcadoAgora).map((linha) => linha.presencaId);
   const alternar = (presencaId: string) =>
-    setDesmarcados((atual) => {
+    setAlterados((atual) => {
       const proximo = new Set(atual);
       if (proximo.has(presencaId)) proximo.delete(presencaId);
       else proximo.add(presencaId);
@@ -142,12 +141,12 @@ export function ListaParticipantes({ turmaId }: { turmaId: string }) {
               <th scope="col" className="px-5 py-3.5 font-semibold">Nome</th>
               <th scope="col" className="px-5 py-3.5 font-semibold">E-mail</th>
               <th scope="col" className="px-5 py-3.5 font-semibold">Departamento</th>
-              <th scope="col" className="px-5 py-3.5 font-semibold">Resposta do participante</th>
+              <th scope="col" className="px-5 py-3.5 font-semibold">{lista.video ? "Resposta do participante" : "Assinatura"}</th>
             </tr>
           </thead>
           <tbody>
             {lista.linhas.map((linha) => {
-              const marcado = editavel ? !desmarcados.has(linha.presencaId) : linha.marcado;
+              const marcado = marcadoAgora(linha);
               return (
                 <tr key={linha.presencaId} className="border-t border-border">
                   {lista.video ? null : (
@@ -180,7 +179,7 @@ export function ListaParticipantes({ turmaId }: { turmaId: string }) {
         </table>
       </section>
 
-      <Acoes key={`${lista.turmaId}-${lista.acao}`} lista={lista} userId={userId} desmarcados={desmarcados} />
+      <Acoes key={`${lista.turmaId}-${lista.acao}`} lista={lista} userId={userId} marcados={marcados} />
     </div>
   );
 }

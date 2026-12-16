@@ -4,7 +4,7 @@ import {
   aprovarAgendamentoGp,
   decidirCadastroGp,
   devolverAgendamentoGp,
-  finalizarTreinamentoGp,
+  finalizarTurmaGp,
   lembrarResponsavelGp,
   painelGestao,
   relatorioPresenca,
@@ -56,10 +56,10 @@ export function useDevolverAgendamento(userId: string) {
   });
 }
 
-export function useFinalizarTreinamento(userId: string) {
+export function useFinalizarTurma(userId: string) {
   const invalidar = useInvalidarTudo(userId);
   return useMutation({
-    mutationFn: (entrada: { turmaId: string; direto?: boolean }) => finalizarTreinamentoGp({ data: entrada }),
+    mutationFn: (turmaId: string) => finalizarTurmaGp({ data: { turmaId } }),
     onSuccess: () => void invalidar(),
   });
 }

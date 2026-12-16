@@ -204,24 +204,24 @@ export const AGENDAMENTOS: AgendamentoTreinamento[] = [
 /** Turmas ativas (criadas quando a GP aprova o agendamento). Prazos já calculados pelas regras. */
 export const TURMAS: TurmaPresenca[] = [
   {
-    id: "tur-001", agendamentoId: "agd-001", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Treinamento",
+    id: "tur-001", anexoId: "anx-001", agendamentoId: "agd-001", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Treinamento",
     inicioUtc: "2026-12-03T16:00:00.000Z", fimUtc: "2026-12-03T18:00:00.000Z", prazoConfirmacaoUtc: "2026-12-04T18:00:00.000Z",
     statusLista: "Aguardando participantes", marcadoEmUtc: "2026-12-03T18:40:00.000Z", auditoria: [],
   },
   {
-    id: "tur-002", agendamentoId: "agd-001", codigoTurma: "T2", formato: "Presencial", sala: "Sala de Treinamento",
+    id: "tur-002", anexoId: "anx-002", agendamentoId: "agd-001", codigoTurma: "T2", formato: "Presencial", sala: "Sala de Treinamento",
     inicioUtc: "2026-12-17T16:00:00.000Z", fimUtc: "2026-12-17T18:00:00.000Z", prazoConfirmacaoUtc: "2026-12-18T18:00:00.000Z",
-    statusLista: "Aguardando turma", auditoria: [],
+    statusLista: "Pendente", auditoria: [],
   },
   {
-    id: "tur-003", agendamentoId: "agd-002", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
+    id: "tur-003", anexoId: "anx-003", agendamentoId: "agd-002", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
     inicioUtc: "2026-12-10T12:00:00.000Z", fimUtc: "2026-12-10T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-11T14:00:00.000Z",
-    statusLista: "Aguardando turma", auditoria: [],
+    statusLista: "Pendente", auditoria: [],
   },
   {
-    id: "tur-004", agendamentoId: "agd-003", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-t1",
+    id: "tur-004", anexoId: "anx-004", agendamentoId: "agd-003", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-t1",
     inicioUtc: "2026-12-15T17:00:00.000Z", fimUtc: "2026-12-15T18:00:00.000Z", prazoConfirmacaoUtc: "2026-12-16T18:00:00.000Z",
-    statusLista: "Aguardando turma", auditoria: [],
+    statusLista: "Pendente", auditoria: [],
   },
   {
     id: "tur-005", agendamentoId: "agd-004", codigoTurma: "T1", formato: "Vídeo aula",
@@ -229,44 +229,44 @@ export const TURMAS: TurmaPresenca[] = [
     statusLista: "Aguardando participantes", auditoria: [],
   },
   {
-    id: "tur-006", agendamentoId: "agd-005", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Treinamento",
+    id: "tur-006", anexoId: "anx-006", agendamentoId: "agd-005", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Treinamento",
     inicioUtc: "2026-11-25T12:00:00.000Z", fimUtc: "2026-11-25T20:00:00.000Z", prazoConfirmacaoUtc: "2026-11-26T20:00:00.000Z",
-    statusLista: "Finalizada", enviadoGpEmUtc: "2026-11-26T21:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
+    statusLista: "Finalizado", enviadoGpEmUtc: "2026-11-26T21:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
     finalizadoEmUtc: "2026-12-01T15:00:00.000Z",
     auditoria: [{ acao: "Finalizou o treinamento", autorEmail: PESSOAS.gabriela.email, autorNome: PESSOAS.gabriela.nome, dataUtc: "2026-12-01T15:00:00.000Z" }],
   },
   {
-    id: "tur-007", agendamentoId: "agd-006", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-basico",
+    id: "tur-007", anexoId: "anx-007", agendamentoId: "agd-006", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-basico",
     inicioUtc: "2026-11-18T17:00:00.000Z", fimUtc: "2026-11-18T18:00:00.000Z", prazoConfirmacaoUtc: "2026-11-19T18:00:00.000Z",
-    statusLista: "Finalizada", enviadoGpEmUtc: "2026-11-19T19:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
+    statusLista: "Finalizado", enviadoGpEmUtc: "2026-11-19T19:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
     finalizadoEmUtc: "2026-11-23T14:00:00.000Z", auditoria: [],
   },
   {
-    id: "tur-008", agendamentoId: "agd-007", codigoTurma: "T1", formato: "Presencial", sala: "Galpão – Sala 2",
+    id: "tur-008", anexoId: "anx-008", agendamentoId: "agd-007", codigoTurma: "T1", formato: "Presencial", sala: "Galpão – Sala 2",
     inicioUtc: "2026-11-10T12:00:00.000Z", fimUtc: "2026-11-10T14:00:00.000Z", prazoConfirmacaoUtc: "2026-11-11T14:00:00.000Z",
-    statusLista: "Finalizada", enviadoGpEmUtc: "2026-11-11T15:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
+    statusLista: "Finalizado", enviadoGpEmUtc: "2026-11-11T15:00:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
     finalizadoEmUtc: "2026-11-12T13:00:00.000Z", auditoria: [],
   },
   {
-    id: "tur-009", agendamentoId: "agd-007", codigoTurma: "T2", formato: "Presencial", sala: "Galpão – Sala 2",
+    id: "tur-009", anexoId: "anx-009", agendamentoId: "agd-007", codigoTurma: "T2", formato: "Presencial", sala: "Galpão – Sala 2",
     inicioUtc: "2026-11-25T17:00:00.000Z", fimUtc: "2026-11-25T18:30:00.000Z", prazoConfirmacaoUtc: "2026-11-26T18:30:00.000Z",
-    statusLista: "Aguardando envio", marcadoEmUtc: "2026-11-25T19:10:00.000Z", auditoria: [],
+    statusLista: "Aguardando conferência", marcadoEmUtc: "2026-11-25T19:10:00.000Z", auditoria: [],
   },
   {
-    id: "tur-010", agendamentoId: "agd-008", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
+    id: "tur-010", anexoId: "anx-010", agendamentoId: "agd-008", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
     inicioUtc: "2026-10-28T17:00:00.000Z", fimUtc: "2026-10-28T19:00:00.000Z", prazoConfirmacaoUtc: "2026-10-29T19:00:00.000Z",
-    statusLista: "Finalizada", enviadoGpEmUtc: "2026-10-29T19:30:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
+    statusLista: "Finalizado", enviadoGpEmUtc: "2026-10-29T19:30:00.000Z", finalizadoPorEmail: PESSOAS.gabriela.email,
     finalizadoEmUtc: "2026-10-30T13:00:00.000Z", auditoria: [],
   },
   {
-    id: "tur-011", agendamentoId: "agd-010", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
+    id: "tur-011", anexoId: "anx-011", agendamentoId: "agd-010", codigoTurma: "T1", formato: "Presencial", sala: "Sala de Reuniões 1",
     inicioUtc: "2026-12-04T12:00:00.000Z", fimUtc: "2026-12-04T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-07T14:00:00.000Z",
     statusLista: "Aguardando responsável", auditoria: [],
   },
   {
-    id: "tur-012", agendamentoId: "agd-011", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-pratica-t1",
+    id: "tur-012", anexoId: "anx-012", agendamentoId: "agd-011", codigoTurma: "T1", formato: "Online (Teams)", linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/demo-lgpd-pratica-t1",
     inicioUtc: "2026-12-01T12:00:00.000Z", fimUtc: "2026-12-01T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-02T14:00:00.000Z",
-    statusLista: "Com a GP", marcadoEmUtc: "2026-12-01T14:30:00.000Z", enviadoGpEmUtc: "2026-12-03T20:00:00.000Z",
+    statusLista: "Aguardando GP", marcadoEmUtc: "2026-12-01T14:30:00.000Z", enviadoGpEmUtc: "2026-12-03T20:00:00.000Z",
     observacaoResponsavel: "Fábio saiu antes do fim da turma por um chamado urgente.", auditoria: [],
   },
 ];
@@ -303,15 +303,19 @@ const F = (resposta: DadosPresenca["respostaParticipante"], validado = false, ma
 const P = (marcado = true): DadosPresenca => ({
   marcadoPeloResponsavel: marcado, respostaParticipante: "Sem resposta", presenca: "Pendente", validadoPelaGp: false, avaliacaoRespondida: false,
 });
+/** Marcado presente pelo responsável e ainda sem assinatura. */
+const A = (): DadosPresenca => ({
+  marcadoPeloResponsavel: true, respostaParticipante: "Sem resposta", presenca: "Compareceu", validadoPelaGp: false, avaliacaoRespondida: false,
+});
 
 export const PRESENCAS: PresencaHistorico[] = [
-  // Excel Avançado T1: lista confirmada, prazo aberto até 04/12 às 15h.
-  presenca("pre-001", "tur-001", PESSOAS.ana, P()),
-  presenca("pre-002", "tur-001", PESSOAS.bruno, P()),
+  // Excel Avançado T1: lista enviada para assinatura; os presentes assinam até 04/12 às 15h.
+  presenca("pre-001", "tur-001", PESSOAS.ana, A()),
+  presenca("pre-002", "tur-001", PESSOAS.bruno, A()),
   presenca("pre-003", "tur-001", PESSOAS.carla, C("2026-12-04T13:05:00.000Z")),
-  presenca("pre-004", "tur-001", PESSOAS.diego, P()),
-  presenca("pre-005", "tur-001", PESSOAS.elisa, F("Nao", false, true, "2026-12-04T13:20:00.000Z")),
-  presenca("pre-006", "tur-001", PESSOAS.fabio, P()),
+  presenca("pre-004", "tur-001", PESSOAS.diego, A()),
+  presenca("pre-005", "tur-001", PESSOAS.elisa, F("Sem resposta", false, false)),
+  presenca("pre-006", "tur-001", PESSOAS.fabio, A()),
   // Excel Avançado T2 e Atendimento T1 e LGPD na Prática: ainda não aconteceram.
   presenca("pre-007", "tur-002", PESSOAS.ana, P()),
   presenca("pre-008", "tur-002", PESSOAS.carla, P()),
@@ -328,7 +332,7 @@ export const PRESENCAS: PresencaHistorico[] = [
   // Liderança Situacional (finalizada): 60 pts para quem compareceu.
   presenca("pre-018", "tur-006", PESSOAS.ana, C(undefined, true, false)),
   presenca("pre-019", "tur-006", PESSOAS.bruno, C(undefined, true, true)),
-  presenca("pre-020", "tur-006", PESSOAS.carla, F("Nao", true)),
+  presenca("pre-020", "tur-006", PESSOAS.carla, F("Sem resposta", true, false)),
   presenca("pre-021", "tur-006", PESSOAS.diego, {
     ...F("Sem resposta", true, false),
     auditoria: [{ acao: "Desmarcado da lista", autorEmail: PESSOAS.helena.email, autorNome: PESSOAS.helena.nome, dataUtc: "2026-11-25T21:00:00.000Z", motivo: "Não participou da turma" }],
@@ -336,19 +340,19 @@ export const PRESENCAS: PresencaHistorico[] = [
   presenca("pre-022", "tur-006", PESSOAS.elisa, C(undefined, true, true)),
   // LGPD Básico (finalizado): 60 pts.
   presenca("pre-023", "tur-007", PESSOAS.ana, C("2026-11-18T17:20:00.000Z", true)),
-  presenca("pre-024", "tur-007", PESSOAS.bruno, F("Nao", true, true, "2026-11-18T17:40:00.000Z")),
+  presenca("pre-024", "tur-007", PESSOAS.bruno, F("Sem resposta", true, false)),
   presenca("pre-025", "tur-007", PESSOAS.carla, C("2026-11-18T17:05:00.000Z", true)),
   presenca("pre-026", "tur-007", PESSOAS.diego, C("2026-11-18T17:10:00.000Z", true)),
-  // Procedimento de Expedição: T1 finalizada; T2 aguardando envio (prazo encerrado, GP ainda não recebeu).
+  // Procedimento de Expedição: T1 finalizada; T2 aguardando conferência (prazo das assinaturas venceu sem a da Carla).
   presenca("pre-027", "tur-008", PESSOAS.diego, C("2026-11-10T12:30:00.000Z", true)),
   presenca("pre-028", "tur-008", PESSOAS.elisa, C("2026-11-10T12:45:00.000Z", true)),
-  presenca("pre-029", "tur-008", PESSOAS.fabio, F("Sem resposta", true)),
+  presenca("pre-029", "tur-008", PESSOAS.fabio, F("Sem resposta", true, false)),
   presenca("pre-030", "tur-009", PESSOAS.ana, C("2026-11-25T18:00:00.000Z")),
-  presenca("pre-031", "tur-009", PESSOAS.carla, F("Sem resposta")),
-  presenca("pre-032", "tur-009", PESSOAS.elisa, F("Sem resposta")),
+  presenca("pre-031", "tur-009", PESSOAS.carla, A()),
+  presenca("pre-032", "tur-009", PESSOAS.elisa, F("Sem resposta", false, false)),
   // Comunicação Assertiva (finalizada em 30/10): 60 pts para quem compareceu.
   presenca("pre-033", "tur-010", PESSOAS.carla, C("2026-10-28T17:40:00.000Z", true)),
-  presenca("pre-034", "tur-010", PESSOAS.diego, F("Nao", true, true, "2026-10-28T18:10:00.000Z")),
+  presenca("pre-034", "tur-010", PESSOAS.diego, F("Sem resposta", true, false)),
   presenca("pre-035", "tur-010", PESSOAS.elisa, C("2026-10-28T17:50:00.000Z", true)),
   // Comunicação Assertiva T1 de hoje: o responsável ainda não marcou quem participou.
   presenca("pre-036", "tur-011", PESSOAS.carla, P(false)),
@@ -357,7 +361,7 @@ export const PRESENCAS: PresencaHistorico[] = [
   // LGPD na Prática T1 (01/12): lista enviada à GP; falta a finalização para validar e lançar os pontos.
   presenca("pre-039", "tur-012", PESSOAS.carla, C("2026-12-01T14:40:00.000Z")),
   presenca("pre-040", "tur-012", PESSOAS.diego, C("2026-12-01T15:10:00.000Z")),
-  presenca("pre-041", "tur-012", PESSOAS.fabio, F("Sem resposta")),
+  presenca("pre-041", "tur-012", PESSOAS.fabio, F("Sem resposta", false, false)),
 ];
 
 export const CONFIRMACOES_VIDEO: ConfirmacaoVideoAula[] = [

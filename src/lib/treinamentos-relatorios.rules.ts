@@ -90,7 +90,7 @@ type TurmaFinalizada = { turma: TurmaPresenca; treinamento: TreinamentoCatalogo;
 function turmasFinalizadasNoEscopo(dados: DadosRelatorio, escopo: EscopoRelatorio, email: string): TurmaFinalizada[] {
   const alvo = normalizarEmail(email);
   return dados.turmas.flatMap((turma): TurmaFinalizada[] => {
-    if (turma.statusLista !== "Finalizada") return [];
+    if (turma.statusLista !== "Finalizado") return [];
     const agendamento = dados.agendamentos.find((a) => a.id === turma.agendamentoId);
     const treinamento = agendamento && dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
     if (!agendamento || !treinamento) return [];

@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   agendamentoDoItem,
+  anexoDoItem,
   camposDaPresenca,
   camposDoAgendamento,
   camposDoTreinamento,
   classificacaoDoSharePoint,
   classificacaoParaSharePoint,
+  codigoDaTurma,
   comIdsDefinitivos,
   diferencaDeCampos,
   formatoDoSharePoint,
   montarTurmas,
+  normalizarStatusLista,
   presencaDoItem,
   semVazios,
   treinamentoDoItem,
@@ -54,6 +57,36 @@ describe("listas do SharePoint → portal", () => {
     expect(treinamentoDoItem(item, usuarios, { responsavelEmail: "lider@cronoslogistics.com.br", setor: "Comercial" })).toMatchObject({ responsavelEmail: "lider@cronoslogistics.com.br", setor: "Comercial" });
   });
 
+  it("lê e grava vários instrutores e os campos obrigatórios da lista 01 com as opções do SharePoint", () => {
+    const item = {
+      id: "9",
+      fields: {
+        Title: "NR-35", Classifica_x00e7__x00e3_o: "Treinamento Obrigatório (Normativo/Regulatório)", Formato: "Presencial", Status: "Pendente", AuthorLookupId: "184",
+        Externo_x002f_Interno: "Externo", InstrutorExterno: "consultor@seguranca.com.br;outra@seguranca.com.br",
+        Instrutor_x0020_interno: [{ LookupId: 117, LookupValue: "Eloah Cruz" }, { LookupId: 143, LookupValue: "Líder" }],
+        ResultadoEsperado: "Trabalho em altura seguro.", Local_x002f_Institui_x00e7__x00e: "Cronos Logistics", LocaldeRealiza_x00e7__x00e3_o: "Itajaí",
+        Qualametodologiaqueser_x00e1_uti: "Ambas", Otreinamentopossuipr_x00e9__x002: "Sim", Seotreinamentopossuipr_x00e9__x0: "ASO em dia",
+        NecessitaAn_x00e1_lisedeConhecim: "Sim", NecessitaReciclagem_x003f_: "Sim", Prazodereciclagem: 24,
+      },
+    };
+    const t = treinamentoDoItem(item, usuarios);
+    expect(t).toMatchObject({
+      classificacao: "Treinamento Obrigatório (Normativo/Regulatório)", instrutorExterno: true, instrutorEmail: "eloah.cruz@cronoslogistics.com.br",
+      instrutoresExternos: ["consultor@seguranca.com.br", "outra@seguranca.com.br"],
+      detalhes: { resultadoEsperado: "Trabalho em altura seguro.", metodologia: "Ambas", preRequisitos: "ASO em dia", analiseConhecimento: "Sim", prazoReciclagem: 24 },
+    });
+    expect(t.instrutoresInternos?.map((i) => i.nome)).toEqual(["Eloah Cruz", "Líder"]);
+    expect(camposDoTreinamento(t, resolver.idUsuario)).toMatchObject({
+      Classifica_x00e7__x00e3_o: "Treinamento Obrigatório (Normativo/Regulatório)", Externo_x002f_Interno: "Externo",
+      InstrutorExterno: "consultor@seguranca.com.br;outra@seguranca.com.br", Instrutor_x0020_internoLookupId: [117, 143],
+      Qualametodologiaqueser_x00e1_uti: "Ambas", Otreinamentopossuipr_x00e9__x002: "Sim", Seotreinamentopossuipr_x00e9__x0: "ASO em dia",
+      NecessitaAn_x00e1_lisedeConhecim: "Sim", NecessitaReciclagem_x003f_: "Sim", Prazodereciclagem: 24,
+    });
+    expect(camposDoTreinamento({ ...t, detalhes: { ...t.detalhes!, preRequisitos: null, prazoReciclagem: null } }, resolver.idUsuario)).toMatchObject({
+      Otreinamentopossuipr_x00e9__x002: "Não", Seotreinamentopossuipr_x00e9__x0: "", NecessitaReciclagem_x003f_: "Não", Prazodereciclagem: null,
+    });
+  });
+
   it("monta a turma com fim pela duração, sala e responsável", () => {
     const ag = agendamentoDoItem(item02, usuarios, treinamento, salas, undefined);
     expect(ag).toMatchObject({ id: "24", treinamentoId: "12", origem: "SharePoint", statusAprovacao: "Aprovado", situacao: "Finalizado", responsavelEmail: "lider@cronoslogistics.com.br" });
@@ -83,11 +116,39 @@ describe("listas do SharePoint → portal", () => {
     const ag = agendamentoDoItem(item02, usuarios, treinamento, salas, undefined);
     const derivadas = montarTurmas({ agendamentos: [ag], links: { "24": { T1: "https://teams.microsoft.com/x" } }, gravadas: [], diretorio: [] });
     expect(derivadas).toHaveLength(1);
-    expect(derivadas[0]).toMatchObject({ id: "24-T1", statusLista: "Finalizada", linkReuniaoTeams: "https://teams.microsoft.com/x" });
+    expect(derivadas[0]).toMatchObject({ id: "24-T1", statusLista: "Finalizado", linkReuniaoTeams: "https://teams.microsoft.com/x" });
     const aberto = { ...ag, situacao: "Agendado" as const };
-    const gravada = { ...derivadas[0]!, statusLista: "Com a GP" as const, observacaoResponsavel: "ok" };
-    expect(montarTurmas({ agendamentos: [aberto], links: {}, gravadas: [gravada], diretorio: [] })[0]).toMatchObject({ statusLista: "Com a GP", observacaoResponsavel: "ok" });
+    const gravada = { ...derivadas[0]!, statusLista: "Aguardando GP" as const, observacaoResponsavel: "ok" };
+    expect(montarTurmas({ agendamentos: [aberto], links: {}, gravadas: [gravada], diretorio: [] })[0]).toMatchObject({ statusLista: "Aguardando GP", observacaoResponsavel: "ok" });
     expect(montarTurmas({ agendamentos: [{ ...aberto, statusAprovacao: "Aguardando aprovação GP" }], links: {}, gravadas: [], diretorio: [] })).toEqual([]);
+  });
+
+  it("lê o item de Anexos - Treinamento: Turma 1 vira T1 e os nomes antigos de etapa são traduzidos", () => {
+    const item = { id: "55", fields: { Solicita_x00e7__x00e3_odeTreinamLookupId: "24", Turma: "Turma 1", Status: "Aguardando participantes", PrazoParticipantes: "2026-07-09T23:59:00Z" } };
+    expect(anexoDoItem(item)).toEqual({ id: "55", agendamentoId: "24", codigoTurma: "T1", status: "Aguardando participantes", prazoParticipantesUtc: "2026-07-09T23:59:00.000Z" });
+    expect(anexoDoItem({ id: "56", fields: { Solicita_x00e7__x00e3_odeTreinamLookupId: "24", Turma: "T2", Status: "Aguardando GP" } })).toEqual({ id: "56", agendamentoId: "24", codigoTurma: "T2", status: "Aguardando GP" });
+    expect(anexoDoItem({ id: "57", fields: { Turma: "Turma 1" } })).toBeNull();
+    expect(anexoDoItem({ id: "58", fields: { Solicita_x00e7__x00e3_odeTreinamLookupId: "24", Turma: "Turma 9" } })).toBeNull();
+    expect(codigoDaTurma(" turma 3 ")).toBe("T3");
+    expect(normalizarStatusLista("Com a GP")).toBe("Aguardando GP");
+    expect(normalizarStatusLista("Aguardando envio")).toBe("Aguardando conferência");
+    expect(normalizarStatusLista("Finalizado")).toBe("Finalizado");
+    expect(normalizarStatusLista("qualquer coisa")).toBe("Pendente");
+  });
+
+  it("a etapa e o prazo das assinaturas vêm do item mais recente de Anexos, nunca para vídeo aula", () => {
+    const ag = { ...agendamentoDoItem(item02, usuarios, treinamento, salas, undefined), situacao: "Agendado" as const };
+    const anexos = [
+      { id: "10", agendamentoId: "24", codigoTurma: "T1" as const, status: "Aguardando responsável" as const },
+      { id: "12", agendamentoId: "24", codigoTurma: "T1" as const, status: "Aguardando participantes" as const, prazoParticipantesUtc: "2026-07-09T23:59:00.000Z" },
+    ];
+    expect(montarTurmas({ agendamentos: [ag], links: {}, gravadas: [], diretorio: [], anexos })[0]).toMatchObject({
+      anexoId: "12", statusLista: "Aguardando participantes", prazoConfirmacaoUtc: "2026-07-09T23:59:00.000Z",
+    });
+    const finalizadoNaLista02 = montarTurmas({ agendamentos: [{ ...ag, situacao: "Finalizado" }], links: {}, gravadas: [], diretorio: [], anexos: [anexos[0]!] })[0]!;
+    expect(finalizadoNaLista02).toMatchObject({ anexoId: "10", statusLista: "Aguardando responsável" });
+    const video = agendamentoDoItem(item02, usuarios, { formato: "Vídeo aula", duracaoHoras: 1 }, salas, undefined);
+    expect(montarTurmas({ agendamentos: [{ ...video, situacao: "Agendado" }], links: {}, gravadas: [], diretorio: [], anexos })[0]?.anexoId).toBeUndefined();
   });
 });
 

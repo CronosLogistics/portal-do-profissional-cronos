@@ -12,15 +12,22 @@ import {
   podeAcessarPortal,
   podeCadastrarEAgendar,
   podeEditarOuCancelarAgendamento,
+  rotuloInstrutores,
   validarAgendamento,
   validarCadastroTreinamento,
 } from "./treinamentos.rules";
 import { agendamentoAntesDaData, agendamentoEmAberto } from "./treinamentos-responsavel.rules";
 import {
+  ANALISES_CONHECIMENTO,
   CODIGOS_TURMA,
   FORMATOS_TREINAMENTO,
+  METODOLOGIAS_CADASTRO,
+  SALA_SO_ONLINE,
   type AgendamentoTreinamento,
   type ClassificacaoTreinamento,
+  type CodigoTurma,
+  type DepartamentoOpcao,
+  type DetalhesCadastro,
   type FormatoTreinamento,
   type PerfilTreinamento,
   type PresencaHistorico,
@@ -33,16 +40,19 @@ import {
 const semAcento = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 const mesmoEmail = (a: string, b: string) => normalizarEmail(a) === normalizarEmail(b);
 
-export const LIMITES_CADASTRO = { titulo: 120, texto: 2000, instrutor: 120, url: 500, mensagemVideo: 2000, sala: 80 } as const;
+export const LIMITES_CADASTRO = { titulo: 120, texto: 2000, instrutor: 120, url: 500, mensagemVideo: 2000, sala: 80, local: 255, externos: 1000 } as const;
 
-/** Classificações oferecidas no formulário do portal (as demais são lançadas pela Gestão de Pessoas). */
-export const CLASSIFICACOES_CADASTRO: readonly ClassificacaoTreinamento[] = [
-  "Treinamento Interno (entre setores)",
-  "Intradepartamental",
-  "Mudança de Função",
-  "Onboarding",
-  "Campanhas",
+/** Classificações da coluna Classificação da lista 01, com o nome que o SharePoint mostra. */
+export const OPCOES_CLASSIFICACAO_CADASTRO: readonly { valor: ClassificacaoTreinamento; rotulo: string }[] = [
+  { valor: "Treinamento Interno (entre setores)", rotulo: "Treinamento (entre setores)" },
+  { valor: "Intradepartamental", rotulo: "Treinamento (intrassetores)" },
+  { valor: "Treinamento Obrigatório (Normativo/Regulatório)", rotulo: "Treinamento Obrigatório (Normativo/Regulatório)" },
+  { valor: "Campanhas", rotulo: "Treinamento sobre Campanhas/ Programas Corporativos" },
+  { valor: "Pós-graduação / Especialização", rotulo: "Pós Graduação/ Especialização" },
+  { valor: "Curso/Treinamento externo por iniciativa do profissional", rotulo: "Curso/Treinamento externo por iniciativa do profissional" },
+  { valor: "Levantamento de Necessidades de Treinamento - ANT", rotulo: "Levantamento de Necessidades de Treinamento - ANT" },
 ];
+export const CLASSIFICACOES_CADASTRO: readonly ClassificacaoTreinamento[] = OPCOES_CLASSIFICACAO_CADASTRO.map((o) => o.valor);
 
 export const SALAS_SUGERIDAS = ["Sala de Treinamento", "Sala de Reuniões 1", "Sala de Reuniões 2", "Auditório"] as const;
 
@@ -79,35 +89,32 @@ export type FormularioCadastro = {
   formato: string;
   /** "2h30", "1,5", "40min". */
   duracao: string;
-  /** E-mail corporativo, e-mail externo ou nome do instrutor externo. */
-  instrutor: string;
+  /** "Interno" (entre profissionais Cronos) ou "Externo" (terceiro). */
+  tipoInstrutor: string;
+  /** E-mails corporativos escolhidos na lista de profissionais. */
+  instrutoresInternos: string[];
+  /** E-mails de instrutores externos separados por ";". */
+  instrutoresExternos: string;
   objetivo: string;
   conteudoProgramatico: string;
+  resultadoEsperado: string;
+  localInstituicao: string;
+  localRealizacao: string;
+  metodologia: string;
+  /** "Sim" ou "Não". */
+  possuiPreRequisito: string;
+  preRequisitos: string;
+  analiseConhecimento: string;
+  /** "Sim" ou "Não". */
+  necessitaReciclagem: string;
+  prazoReciclagem: string;
   linkVideoValidacao: string;
   materialApoioUrl: string;
 };
 
-export function resolverInstrutor(texto: string, diretorio: readonly ProfissionalRef[]): { nome: string; email: string; externo: boolean } | { erro: string } {
-  const informado = texto.trim();
-  if (!informado) return { erro: "Informe o instrutor." };
-  if (informado.length > LIMITES_CADASTRO.instrutor) return { erro: "O instrutor aceita até 120 caracteres." };
-
-  if (informado.includes("@")) {
-    const email = normalizarEmail(informado);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: "Informe um e-mail válido para o instrutor." };
-    if (podeAcessarPortal(email)) {
-      const pessoa = pessoaPorEmail(diretorio, email);
-      return pessoa ? { nome: pessoa.nome, email: normalizarEmail(pessoa.email), externo: false } : { erro: "Não encontramos esse e-mail corporativo na lista de profissionais." };
-    }
-    const nome = email.split("@")[0]!.replace(/[._-]+/g, " ").replace(/\b\p{L}/gu, (letra) => letra.toUpperCase());
-    return { nome, email, externo: true };
-  }
-
-  const igual = corporativas(diretorio).filter((p) => semAcento(p.nome) === semAcento(informado));
-  if (igual.length === 1) return { nome: igual[0]!.nome, email: normalizarEmail(igual[0]!.email), externo: false };
-  if (igual.length > 1) return { erro: "Há mais de um profissional com esse nome. Informe o e-mail do instrutor." };
-  return { nome: informado, email: "", externo: true };
-}
+export type CampoCadastro = keyof FormularioCadastro;
+/** Um erro por campo, para a tela mostrar junto dele sem perder o que foi preenchido. */
+export type ErrosCadastro = { erros: string[]; porCampo: Partial<Record<CampoCadastro, string>> };
 
 const ehHttps = (valor: string) => {
   try {
@@ -117,6 +124,36 @@ const ehHttps = (valor: string) => {
   }
 };
 
+/** Instrutores internos (lista de profissionais) e externos (e-mails separados por ";"), validados por campo. */
+export function resolverInstrutores(
+  entrada: { tipo: string; internos: readonly string[]; externos: string },
+  diretorio: readonly ProfissionalRef[],
+): { internos: { email: string; nome: string }[]; externos: string[]; externo: boolean } | { porCampo: Partial<Record<CampoCadastro, string>> } {
+  const porCampo: Partial<Record<CampoCadastro, string>> = {};
+  if (entrada.tipo !== "Interno" && entrada.tipo !== "Externo") porCampo.tipoInstrutor = "Diga se o treinamento é interno ou externo.";
+
+  const internos: { email: string; nome: string }[] = [];
+  for (const email of [...new Set(entrada.internos.map(normalizarEmail))]) {
+    const pessoa = pessoaPorEmail(diretorio, email);
+    if (pessoa) internos.push({ email: normalizarEmail(pessoa.email), nome: pessoa.nome });
+    else porCampo.instrutoresInternos = `${email} não está na lista de profissionais.`;
+  }
+
+  const textoExternos = entrada.externos.trim();
+  const externos = [...new Set(textoExternos.split(";").map((t) => normalizarEmail(t)).filter(Boolean))];
+  const invalido = externos.find((email) => !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(email));
+  const corporativo = externos.find((email) => podeAcessarPortal(email));
+  if (textoExternos.length > LIMITES_CADASTRO.externos) porCampo.instrutoresExternos = "Os instrutores externos aceitam até 1.000 caracteres.";
+  else if (invalido) porCampo.instrutoresExternos = `"${invalido}" não é um e-mail válido. Separe os e-mails com ponto e vírgula (;).`;
+  else if (corporativo) porCampo.instrutoresExternos = `${corporativo} é da Cronos: inclua em Instrutores internos.`;
+
+  if (!porCampo.instrutoresInternos && !porCampo.instrutoresExternos) {
+    if (entrada.tipo === "Interno" && internos.length === 0) porCampo.instrutoresInternos = "Treinamento interno precisa de pelo menos um instrutor da Cronos.";
+    if (entrada.tipo === "Externo" && externos.length === 0) porCampo.instrutoresExternos = "Treinamento externo precisa do e-mail de pelo menos um instrutor externo.";
+  }
+  return Object.keys(porCampo).length ? { porCampo } : { internos, externos, externo: entrada.tipo === "Externo" };
+}
+
 export function montarNovoTreinamento(entrada: {
   formulario: FormularioCadastro;
   id: string;
@@ -124,49 +161,85 @@ export function montarNovoTreinamento(entrada: {
   setor: string;
   agoraUtc: string;
   diretorio: readonly ProfissionalRef[];
-}): { treinamento: TreinamentoCatalogo } | { erros: string[] } {
+}): { treinamento: TreinamentoCatalogo } | ErrosCadastro {
   const f = entrada.formulario;
-  const erros: string[] = [];
-  const titulo = f.titulo.trim();
-  const objetivo = f.objetivo.trim();
-  const conteudo = f.conteudoProgramatico.trim();
+  const porCampo: Partial<Record<CampoCadastro, string>> = {};
+  const exigir = (campo: CampoCadastro, valor: string, mensagem: string, limite: number = LIMITES_CADASTRO.texto) => {
+    if (!valor) porCampo[campo] = mensagem;
+    else if (valor.length > limite) porCampo[campo] = `Este campo aceita até ${limite.toLocaleString("pt-BR")} caracteres.`;
+    return valor;
+  };
+
+  const titulo = exigir("titulo", f.titulo.trim(), "Informe o nome do treinamento.", LIMITES_CADASTRO.titulo);
+  if (!(CLASSIFICACOES_CADASTRO as readonly string[]).includes(f.classificacao)) porCampo.classificacao = "Escolha a classificação.";
+  if (!(FORMATOS_TREINAMENTO as readonly string[]).includes(f.formato)) porCampo.formato = "Escolha o formato.";
+  const duracaoHoras = parseDuracaoHoras(f.duracao);
+  if (duracaoHoras === null) porCampo.duracao = "Informe a duração, por exemplo 2h30, 1,5 ou 40min.";
+  const instrutores = resolverInstrutores({ tipo: f.tipoInstrutor, internos: f.instrutoresInternos, externos: f.instrutoresExternos }, entrada.diretorio);
+  if ("porCampo" in instrutores) Object.assign(porCampo, instrutores.porCampo);
+  const objetivo = exigir("objetivo", f.objetivo.trim(), "Descreva o objetivo do treinamento.");
+  const conteudo = exigir("conteudoProgramatico", f.conteudoProgramatico.trim(), "Descreva os principais tópicos.");
+  const resultadoEsperado = exigir("resultadoEsperado", f.resultadoEsperado.trim(), "Descreva o resultado esperado.");
+  const localInstituicao = exigir("localInstituicao", f.localInstituicao.trim(), "Informe o local ou a instituição.", LIMITES_CADASTRO.local);
+  const localRealizacao = exigir("localRealizacao", f.localRealizacao.trim(), "Informe o local de realização.", LIMITES_CADASTRO.local);
+  if (!(METODOLOGIAS_CADASTRO as readonly string[]).includes(f.metodologia)) porCampo.metodologia = "Escolha a metodologia.";
+  if (!(ANALISES_CONHECIMENTO as readonly string[]).includes(f.analiseConhecimento)) porCampo.analiseConhecimento = "Diga se o treinamento precisa de análise de conhecimento.";
+
+  const comPreRequisito = f.possuiPreRequisito === "Sim";
+  if (f.possuiPreRequisito !== "Sim" && f.possuiPreRequisito !== "Não") porCampo.possuiPreRequisito = "Diga se o treinamento tem pré-requisito.";
+  const preRequisitos = comPreRequisito ? exigir("preRequisitos", f.preRequisitos.trim(), "Indique os pré-requisitos.") : "";
+
+  const reciclagem = f.necessitaReciclagem === "Sim";
+  if (f.necessitaReciclagem !== "Sim" && f.necessitaReciclagem !== "Não") porCampo.necessitaReciclagem = "Diga se o treinamento precisa de reciclagem.";
+  const prazoReciclagem = reciclagem ? Number(f.prazoReciclagem.trim().replace(",", ".")) : null;
+  if (reciclagem && !(prazoReciclagem !== null && Number.isInteger(prazoReciclagem) && prazoReciclagem > 0 && prazoReciclagem <= 120)) {
+    porCampo.prazoReciclagem = "Informe o prazo de reciclagem em meses (de 1 a 120).";
+  }
+
+  const video = f.formato === "Vídeo aula";
   const link = f.linkVideoValidacao.trim();
   const material = f.materialApoioUrl.trim();
+  if (video && !link) porCampo.linkVideoValidacao = "Vídeo aula exige o link do vídeo.";
+  else if (video && (!ehHttps(link) || link.length > LIMITES_CADASTRO.url)) porCampo.linkVideoValidacao = "O link do vídeo precisa começar com https://.";
+  if (material && (!ehHttps(material) || material.length > LIMITES_CADASTRO.url)) porCampo.materialApoioUrl = "O link do material de apoio precisa começar com https://.";
 
-  if (titulo.length > LIMITES_CADASTRO.titulo) erros.push("O nome do treinamento aceita até 120 caracteres.");
-  if (objetivo.length > LIMITES_CADASTRO.texto || conteudo.length > LIMITES_CADASTRO.texto) erros.push("Objetivo e conteúdo aceitam até 2.000 caracteres cada.");
-  if (!(CLASSIFICACOES_CADASTRO as readonly string[]).includes(f.classificacao)) erros.push("Escolha a classificação.");
-  if (!(FORMATOS_TREINAMENTO as readonly string[]).includes(f.formato)) erros.push("Escolha o formato.");
-  const duracaoHoras = parseDuracaoHoras(f.duracao);
-  if (duracaoHoras === null) erros.push("Informe a duração, por exemplo 2h30, 1,5 ou 40min.");
-  const instrutor = resolverInstrutor(f.instrutor, entrada.diretorio);
-  if ("erro" in instrutor) erros.push(instrutor.erro);
-  if (link && (!ehHttps(link) || link.length > LIMITES_CADASTRO.url)) erros.push("O link do vídeo precisa começar com https://.");
-  if (material && (!ehHttps(material) || material.length > LIMITES_CADASTRO.url)) erros.push("O link do material de apoio precisa começar com https://.");
-  if (erros.length || duracaoHoras === null || "erro" in instrutor) return { erros: erros.length ? erros : ["Revise os campos do formulário."] };
+  if (Object.keys(porCampo).length || duracaoHoras === null || "porCampo" in instrutores) {
+    const erros = Object.values(porCampo);
+    return { erros: erros.length ? erros : ["Revise os campos do formulário."], porCampo };
+  }
 
   const formato = f.formato as FormatoTreinamento;
-  const classificacao = f.classificacao as ClassificacaoTreinamento;
   const treinamento: TreinamentoCatalogo = {
     id: entrada.id,
     titulo,
-    classificacao,
+    classificacao: f.classificacao as ClassificacaoTreinamento,
     formato,
     duracaoHoras,
     setor: entrada.setor.trim() || "Geral",
     objetivo,
     conteudoProgramatico: conteudo,
-    instrutorNome: instrutor.nome,
-    instrutorEmail: instrutor.email,
-    instrutorExterno: instrutor.externo,
+    instrutorNome: rotuloInstrutores(instrutores.internos.map((i) => i.nome), instrutores.externos),
+    instrutorEmail: instrutores.internos[0]?.email ?? instrutores.externos[0] ?? "",
+    instrutorExterno: instrutores.externo,
+    instrutoresInternos: instrutores.internos,
+    instrutoresExternos: instrutores.externos,
     responsavelEmail: normalizarEmail(entrada.responsavelEmail),
-    ...(formato === "Vídeo aula" ? { linkVideoValidacao: link } : {}),
+    ...(video ? { linkVideoValidacao: link } : {}),
     ...(material ? { materialApoioUrl: material } : {}),
+    detalhes: {
+      resultadoEsperado,
+      localInstituicao,
+      localRealizacao,
+      metodologia: f.metodologia as DetalhesCadastro["metodologia"],
+      preRequisitos: comPreRequisito ? preRequisitos : null,
+      analiseConhecimento: f.analiseConhecimento as DetalhesCadastro["analiseConhecimento"],
+      prazoReciclagem,
+    },
     status: "Pendente",
     criadoEmUtc: entrada.agoraUtc,
   };
   const validacao = validarCadastroTreinamento(treinamento);
-  return validacao.length ? { erros: validacao } : { treinamento };
+  return validacao.length ? { erros: validacao, porCampo: {} } : { treinamento };
 }
 
 // ---------------------------------------------------------------------------
@@ -180,6 +253,8 @@ export type OpcaoTreinamento = {
   /** "Presencial · 2h" */
   meta: string;
   instrutor: string;
+  /** Vídeo aula: o link informado no cadastro, que vai para os participantes. */
+  linkVideo?: string;
 };
 
 /** Quem agenda: líder, GP e admin (qualquer treinamento aprovado) e o responsável indicado no cadastro, nos seus. */
@@ -188,20 +263,25 @@ export function podeAgendarTreinamento(perfil: PerfilTreinamento, email: string,
   return podeCadastrarEAgendar(perfil) || mesmoEmail(treinamento.responsavelEmail, email);
 }
 
+export const opcaoDoTreinamento = (t: TreinamentoCatalogo): OpcaoTreinamento => ({
+  id: t.id,
+  titulo: t.titulo,
+  formato: t.formato,
+  meta: `${t.formato} · ${rotuloDuracao(t.duracaoHoras)}`,
+  instrutor: t.instrutorNome,
+  ...(t.formato === "Vídeo aula" && t.linkVideoValidacao ? { linkVideo: t.linkVideoValidacao } : {}),
+});
+
 export function treinamentosAgendaveis(dados: DadosTreinamentos, perfil: PerfilTreinamento, email: string): OpcaoTreinamento[] {
   return dados.treinamentos
     .filter((t) => podeAgendarTreinamento(perfil, email, t))
-    .map((t) => ({
-      id: t.id,
-      titulo: t.titulo,
-      formato: t.formato,
-      meta: `${t.formato} · ${rotuloDuracao(t.duracaoHoras)}`,
-      instrutor: t.instrutorNome,
-    }))
+    .map(opcaoDoTreinamento)
     .sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
 
 export type FormularioTurma = {
+  /** Código já gravado (T1 a T5). Vazio em turma nova: recebe o primeiro código livre. */
+  codigo?: string | undefined;
   /** AAAA-MM-DD (Brasília). */
   data: string;
   /** HH:MM */
@@ -214,18 +294,54 @@ export type FormularioTurma = {
 export type FormularioAgendamento = {
   treinamentoId: string;
   turmas: FormularioTurma[];
-  /** Somente Vídeo aula. */
+  /** Presencial ("nao"), Presencial + Teams ("hibrido") ou Só online ("online"); ignorado em vídeo aula. */
+  modalidade: string;
+  /** Somente Vídeo aula: texto opcional; o link do vídeo vem do cadastro. */
   mensagemVideoAula: string;
   /** Somente Vídeo aula: AAAA-MM-DD, opcional (vazio = 7 dias após a aprovação). */
   prazoVideoData: string;
+  /** Somente Vídeo aula. */
+  todaEmpresa: boolean;
+  analiseConhecimento: string;
+  necessitaReciclagem: string;
+  /** AAAA-MM-DD, quando há reciclagem. */
+  dataReciclagem: string;
+  departamentosIds: string[];
 };
 
-const MODALIDADE_TEAMS: Record<FormatoTreinamento, PropostaTurma["modalidadeTeams"]> = {
-  Presencial: "nao",
-  "Online (Teams)": "online",
-  Híbrido: "hibrido",
-  "Vídeo aula": "nao",
-};
+/** Modalidade sugerida pelo formato do cadastro; o responsável pode trocar no agendamento. */
+export const modalidadePadrao = (formato: FormatoTreinamento): PropostaTurma["modalidadeTeams"] =>
+  formato === "Online (Teams)" ? "online" : formato === "Híbrido" ? "hibrido" : "nao";
+
+const ehModalidade = (valor: string): valor is PropostaTurma["modalidadeTeams"] => valor === "nao" || valor === "hibrido" || valor === "online";
+
+/** Horas entre início e fim no mesmo dia (08:00 às 10:00 = 2); nulo se não der para calcular. */
+export function duracaoDaTurmaHoras(inicio: string, fim: string): number | null {
+  const minutos = (hora: string) => {
+    const m = /^(\d{2}):(\d{2})$/.exec(hora);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const a = minutos(inicio), b = minutos(fim);
+  return a === null || b === null || b <= a ? null : Math.round(((b - a) / 60) * 100) / 100;
+}
+
+/**
+ * Cada turma mantém o código com que foi gravada (as colunas, o item de Anexos e as presenças são por código);
+ * turmas novas ficam com os códigos livres. Assim, remover a T2 não move a T3 para as colunas da T2.
+ */
+function codigosDasTurmas(turmas: readonly FormularioTurma[], existentes: readonly string[]): (CodigoTurma | null)[] {
+  const usados = new Set<string>();
+  const fixos = turmas.map((t) => {
+    const codigo = t.codigo?.trim() ?? "";
+    if ((CODIGOS_TURMA as readonly string[]).includes(codigo) && existentes.includes(codigo) && !usados.has(codigo)) {
+      usados.add(codigo);
+      return codigo as CodigoTurma;
+    }
+    return null;
+  });
+  const livres = CODIGOS_TURMA.filter((c) => !usados.has(c));
+  return fixos.map((codigo) => codigo ?? livres.shift() ?? null);
+}
 
 export function montarAgendamento(entrada: {
   formulario: FormularioAgendamento;
@@ -233,6 +349,8 @@ export function montarAgendamento(entrada: {
   responsavelEmail: string;
   existente?: AgendamentoTreinamento;
   diretorio: readonly ProfissionalRef[];
+  /** Itens da lista Departamentos; sem a lista, os IDs não são conferidos. */
+  departamentos?: readonly DepartamentoOpcao[];
   agoraUtc: string;
   novoId: (prefixo: string) => string;
 }): { agendamento: AgendamentoTreinamento } | { erros: string[] } {
@@ -243,11 +361,16 @@ export function montarAgendamento(entrada: {
 
   if (existente && existente.treinamentoId !== treinamento.id) return { erros: ["Não é possível trocar o treinamento de um agendamento. Crie um novo."] };
   if (formulario.turmas.length > CODIGOS_TURMA.length) return { erros: [`Agende no máximo ${CODIGOS_TURMA.length} turmas.`] };
+  if (!video && !ehModalidade(formulario.modalidade)) erros.push("Escolha se a turma é presencial, presencial + Teams ou só online.");
+  const modalidade = video || !ehModalidade(formulario.modalidade) ? "nao" : formulario.modalidade;
+  const todaEmpresa = video && formulario.todaEmpresa;
+  if (video && !treinamento.linkVideoValidacao) erros.push("O cadastro desta vídeo aula não tem o link do vídeo. Peça à Gestão de Pessoas para incluir.");
 
+  const codigos = codigosDasTurmas(formulario.turmas, existente?.turmas.map((t) => t.codigo) ?? []);
   const vistos = new Map<string, string>();
   const turmas: PropostaTurma[] = formulario.turmas.map((turma, indice) => {
-    const codigo = CODIGOS_TURMA[indice]!;
-    const emails = [...new Set(turma.participantes.map(normalizarEmail))];
+    const codigo = codigos[indice] ?? CODIGOS_TURMA[indice]!;
+    const emails = todaEmpresa ? [] : [...new Set(turma.participantes.map(normalizarEmail))];
     for (const email of emails) {
       const pessoa = pessoaPorEmail(diretorio, email);
       if (!pessoa) erros.push(`${codigo}: ${email} não está na lista de profissionais.`);
@@ -261,18 +384,18 @@ export function montarAgendamento(entrada: {
     const inicio = brasiliaParaUtc(turma.data, turma.inicio);
     const fim = brasiliaParaUtc(turma.data, turma.fim);
     if (!inicio || !fim) erros.push(`${codigo}: informe a data e os horários de início e fim.`);
-    const sala = turma.sala.trim();
+    const sala = modalidade === "online" ? SALA_SO_ONLINE : turma.sala.trim();
     if (sala.length > LIMITES_CADASTRO.sala) erros.push(`${codigo}: a sala aceita até 80 caracteres.`);
-    const usaSala = formato === "Presencial" || formato === "Híbrido";
     return {
       codigo,
       inicioUtc: inicio ?? agoraUtc,
       fimUtc: fim ?? agoraUtc,
-      modalidadeTeams: MODALIDADE_TEAMS[formato],
-      ...(usaSala && sala ? { sala } : {}),
+      modalidadeTeams: modalidade,
+      ...(sala ? { sala } : {}),
       participantesEmails: emails,
     };
   });
+  turmas.sort((a, b) => a.codigo.localeCompare(b.codigo));
 
   const mensagem = formulario.mensagemVideoAula.trim();
   if (mensagem.length > LIMITES_CADASTRO.mensagemVideo) erros.push("A mensagem aceita até 2.000 caracteres.");
@@ -281,14 +404,28 @@ export function montarAgendamento(entrada: {
     prazoVideoAulaUtc = fimDoDiaBrasiliaUtc(formulario.prazoVideoData.trim()) ?? undefined;
     if (!prazoVideoAulaUtc) erros.push("Informe um prazo válido para o vídeo.");
   }
+
+  if (formulario.analiseConhecimento !== "Sim" && formulario.analiseConhecimento !== "Não") erros.push("Diga se há necessidade de análise de conhecimento.");
+  if (formulario.necessitaReciclagem !== "Sim" && formulario.necessitaReciclagem !== "Não") erros.push("Diga se há necessidade de reciclagem.");
+  let reciclagemPrevistaUtc: string | null = null;
+  if (formulario.necessitaReciclagem === "Sim") {
+    reciclagemPrevistaUtc = brasiliaParaUtc(formulario.dataReciclagem.trim(), "12:00");
+    if (!reciclagemPrevistaUtc) erros.push("Informe a data prevista para a reciclagem.");
+    else if (Date.parse(reciclagemPrevistaUtc) <= Date.parse(agoraUtc)) erros.push("A data prevista para a reciclagem precisa estar no futuro.");
+  }
+  const departamentosIds = [...new Set(formulario.departamentosIds.map((id) => id.trim()).filter(Boolean))];
+  if (entrada.departamentos) {
+    const conhecidos = new Set(entrada.departamentos.map((d) => d.id));
+    if (departamentosIds.some((id) => !conhecidos.has(id))) erros.push("Escolha os departamentos na lista.");
+  }
   if (erros.length) return { erros };
 
   const validacao = validarAgendamento({
     agoraUtc,
     formato,
     turmas,
-    ...(video ? { mensagemVideoAula: mensagem } : {}),
     ...(prazoVideoAulaUtc ? { prazoVideoAulaUtc } : {}),
+    todaEmpresa,
   });
   if (validacao.length) return { erros: validacao };
 
@@ -304,6 +441,7 @@ export function montarAgendamento(entrada: {
     turmas,
     ...(video ? { mensagemVideoAula: mensagem } : {}),
     ...(prazoVideoAulaUtc ? { prazoVideoAulaUtc } : {}),
+    detalhes: { analiseConhecimento: formulario.analiseConhecimento === "Sim", reciclagemPrevistaUtc, departamentosIds, todaEmpresa },
     criadoEmUtc: existente?.criadoEmUtc ?? agoraUtc,
   };
   return { agendamento };
@@ -328,28 +466,32 @@ export function avaliarEdicaoAgendamento(
   };
 }
 
-export type TurmaFormularioUI = { data: string; inicio: string; fim: string; sala: string; participantes: PessoaOpcao[] };
+export type TurmaFormularioUI = { codigo?: string; data: string; inicio: string; fim: string; sala: string; participantes: PessoaOpcao[] };
 
-export type FormularioAgendamentoUI = {
-  treinamentoId: string;
-  turmas: TurmaFormularioUI[];
-  mensagemVideoAula: string;
-  prazoVideoData: string;
-};
+export type FormularioAgendamentoUI = Omit<FormularioAgendamento, "turmas"> & { turmas: TurmaFormularioUI[] };
 
 /** Agendamento gravado → valores iniciais do formulário de edição. */
 export function formularioDoAgendamento(agendamento: AgendamentoTreinamento, diretorio: readonly ProfissionalRef[]): FormularioAgendamentoUI {
+  const video = agendamento.formato === "Vídeo aula";
+  const detalhes = agendamento.detalhes;
   return {
     treinamentoId: agendamento.treinamentoId,
+    modalidade: agendamento.turmas[0]?.modalidadeTeams ?? modalidadePadrao(agendamento.formato),
     mensagemVideoAula: agendamento.mensagemVideoAula ?? "",
     prazoVideoData: agendamento.prazoVideoAulaUtc ? utcParaCamposBrasilia(agendamento.prazoVideoAulaUtc).data : "",
+    todaEmpresa: detalhes?.todaEmpresa ?? false,
+    analiseConhecimento: detalhes?.analiseConhecimento ? "Sim" : "Não",
+    necessitaReciclagem: detalhes?.reciclagemPrevistaUtc ? "Sim" : "Não",
+    dataReciclagem: detalhes?.reciclagemPrevistaUtc ? utcParaCamposBrasilia(detalhes.reciclagemPrevistaUtc).data : "",
+    departamentosIds: [...(detalhes?.departamentosIds ?? [])],
     turmas: agendamento.turmas.map((turma) => {
       const campos = utcParaCamposBrasilia(turma.inicioUtc);
       return {
-        data: agendamento.formato === "Vídeo aula" ? "" : campos.data,
-        inicio: agendamento.formato === "Vídeo aula" ? "" : campos.hora,
-        fim: agendamento.formato === "Vídeo aula" ? "" : utcParaCamposBrasilia(turma.fimUtc).hora,
-        sala: turma.sala ?? "",
+        codigo: turma.codigo,
+        data: video ? "" : campos.data,
+        inicio: video ? "" : campos.hora,
+        fim: video ? "" : utcParaCamposBrasilia(turma.fimUtc).hora,
+        sala: turma.modalidadeTeams === "online" ? "" : turma.sala ?? "",
         participantes: turma.participantesEmails.map((email) => {
           const pessoa = pessoaPorEmail(diretorio, email);
           return { email: normalizarEmail(email), nome: pessoa?.nome ?? email, departamento: pessoa?.departamento ?? "" };
@@ -391,7 +533,7 @@ export function gerarTurmasEPresencas(entrada: {
       inicioUtc: proposta.inicioUtc,
       fimUtc: proposta.fimUtc,
       prazoConfirmacaoUtc: prazo,
-      statusLista: video ? "Aguardando participantes" : "Aguardando turma",
+      statusLista: video ? "Aguardando participantes" : "Pendente",
       auditoria: anterior?.auditoria ?? [],
     };
     turmas.push(turma);

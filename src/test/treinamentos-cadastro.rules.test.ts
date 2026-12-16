@@ -5,11 +5,13 @@ import type { DadosTreinamentos } from "@/lib/treinamentos-colaborador.rules";
 import {
   avaliarEdicaoAgendamento,
   buscarPessoas,
+  duracaoDaTurmaHoras,
   formularioDoAgendamento,
   gerarTurmasEPresencas,
   montarAgendamento,
   montarNovoTreinamento,
-  resolverInstrutor,
+  OPCOES_CLASSIFICACAO_CADASTRO,
+  resolverInstrutores,
   treinamentosAgendaveis,
   type FormularioAgendamento,
   type FormularioCadastro,
@@ -62,18 +64,31 @@ describe("formulário: data, hora e duração", () => {
   });
 });
 
-describe("instrutor e busca de pessoas", () => {
-  it("e-mail corporativo vira o nome da lista; desconhecido é recusado", () => {
-    expect(resolverInstrutor(" FABIO.NUNES@cronoslogistics.com.br ", DIRETORIO)).toEqual({ nome: "Fábio Nunes", email: PESSOAS.fabio.email, externo: false });
-    expect(resolverInstrutor("ninguem@cronoslogistics.com.br", DIRETORIO)).toHaveProperty("erro");
+describe("instrutores e busca de pessoas", () => {
+  const resolver = (tipo: string, internos: string[], externos = "") => resolverInstrutores({ tipo, internos, externos }, DIRETORIO);
+
+  it("vários internos vêm da lista de profissionais, sem repetir; e-mail desconhecido é recusado no campo", () => {
+    expect(resolver("Interno", [" FABIO.NUNES@cronoslogistics.com.br ", PESSOAS.ana.email, PESSOAS.fabio.email])).toEqual({
+      internos: [{ email: PESSOAS.fabio.email, nome: "Fábio Nunes" }, { email: PESSOAS.ana.email, nome: "Ana Souza" }],
+      externos: [],
+      externo: false,
+    });
+    expect(resolver("Interno", ["ninguem@cronoslogistics.com.br"])).toMatchObject({ porCampo: { instrutoresInternos: expect.stringContaining("não está na lista") } });
+    expect(resolver("Interno", [])).toMatchObject({ porCampo: { instrutoresInternos: expect.stringContaining("pelo menos um") } });
   });
 
-  it("e-mail de fora é instrutor externo; nome igual ao da lista é interno; outro nome é externo sem e-mail", () => {
-    expect(resolverInstrutor("maria.silva@consultoria.com.br", DIRETORIO)).toEqual({ nome: "Maria Silva", email: "maria.silva@consultoria.com.br", externo: true });
-    expect(resolverInstrutor("fabio nunes", DIRETORIO)).toMatchObject({ email: PESSOAS.fabio.email, externo: false });
-    expect(resolverInstrutor("Professora Clara", DIRETORIO)).toEqual({ nome: "Professora Clara", email: "", externo: true });
-    expect(resolverInstrutor("  ", DIRETORIO)).toHaveProperty("erro");
-    expect(resolverInstrutor("a@b", DIRETORIO)).toHaveProperty("erro");
+  it("externos são e-mails separados por ponto e vírgula; inválido ou da Cronos é recusado no campo", () => {
+    expect(resolver("Externo", [], " Maria@Consultoria.com.br ;joao@escola.org; maria@consultoria.com.br ")).toEqual({
+      internos: [], externos: ["maria@consultoria.com.br", "joao@escola.org"], externo: true,
+    });
+    expect(resolver("Externo", [], "maria@consultoria.com.br, joao@escola.org")).toMatchObject({ porCampo: { instrutoresExternos: expect.stringContaining("ponto e vírgula") } });
+    expect(resolver("Externo", [], PESSOAS.fabio.email)).toMatchObject({ porCampo: { instrutoresExternos: expect.stringContaining("é da Cronos") } });
+    expect(resolver("Externo", [])).toMatchObject({ porCampo: { instrutoresExternos: expect.stringContaining("pelo menos um") } });
+    expect(resolver("Talvez", [PESSOAS.fabio.email])).toHaveProperty("porCampo.tipoInstrutor");
+  });
+
+  it("externo pode ter também instrutores da Cronos", () => {
+    expect(resolver("Externo", [PESSOAS.fabio.email], "maria@consultoria.com.br")).toMatchObject({ internos: [{ nome: "Fábio Nunes" }], externos: ["maria@consultoria.com.br"], externo: true });
   });
 
   it("busca por nome, e-mail ou departamento, sem acento, sem repetir quem já entrou nem externos", () => {
@@ -91,44 +106,75 @@ describe("T7 · Cadastro de treinamento", () => {
     classificacao: "Intradepartamental",
     formato: "Presencial",
     duracao: "2h30",
-    instrutor: PESSOAS.fabio.email,
+    tipoInstrutor: "Interno",
+    instrutoresInternos: [PESSOAS.fabio.email, PESSOAS.ana.email],
+    instrutoresExternos: "",
     objetivo: "Negociar melhor.",
     conteudoProgramatico: "Preparação; argumentos; fechamento.",
+    resultadoEsperado: "Acordos melhores com fornecedores.",
+    localInstituicao: "Cronos Logistics",
+    localRealizacao: "Itajaí",
+    metodologia: "Ativas",
+    possuiPreRequisito: "Não",
+    preRequisitos: "",
+    analiseConhecimento: "Pendente de validação",
+    necessitaReciclagem: "Não",
+    prazoReciclagem: "",
     linkVideoValidacao: "",
     materialApoioUrl: "",
   };
   const montar = (formulario: FormularioCadastro) =>
     montarNovoTreinamento({ formulario, id: "trn-novo", responsavelEmail: PESSOAS.helena.email.toUpperCase(), setor: "Operações", agoraUtc: AGORA, diretorio: DIRETORIO });
 
-  it("cria pendente, com o solicitante como responsável e o setor do solicitante", () => {
+  it("cria pendente, com o solicitante como responsável, vários instrutores e os detalhes do SharePoint", () => {
     const r = montar(base);
     if ("erros" in r) throw new Error(r.erros.join(" "));
     expect(r.treinamento).toMatchObject({
       id: "trn-novo", titulo: "Negociação", status: "Pendente", duracaoHoras: 2.5, setor: "Operações",
-      responsavelEmail: PESSOAS.helena.email, instrutorNome: "Fábio Nunes", instrutorExterno: false, criadoEmUtc: AGORA,
+      responsavelEmail: PESSOAS.helena.email, instrutorNome: "Fábio Nunes e Ana Souza", instrutorEmail: PESSOAS.fabio.email,
+      instrutorExterno: false, instrutoresExternos: [], criadoEmUtc: AGORA,
+      detalhes: {
+        resultadoEsperado: "Acordos melhores com fornecedores.", localInstituicao: "Cronos Logistics", localRealizacao: "Itajaí",
+        metodologia: "Ativas", preRequisitos: null, analiseConhecimento: "Pendente de validação", prazoReciclagem: null,
+      },
     });
+    expect(r.treinamento.instrutoresInternos?.map((i) => i.nome)).toEqual(["Fábio Nunes", "Ana Souza"]);
     expect(r.treinamento).not.toHaveProperty("linkVideoValidacao");
   });
 
+  it("aceita todas as classificações do SharePoint, inclusive Obrigatório e ANT", () => {
+    for (const { valor } of OPCOES_CLASSIFICACAO_CADASTRO) expect(montar({ ...base, classificacao: valor })).toHaveProperty("treinamento.classificacao", valor);
+    expect(montar({ ...base, classificacao: "Onboarding" })).toHaveProperty("porCampo.classificacao");
+  });
+
+  it("externo com vários e-mails", () => {
+    const r = montar({ ...base, tipoInstrutor: "Externo", instrutoresInternos: [], instrutoresExternos: "maria@consultoria.com.br; joao@escola.org" });
+    expect(r).toMatchObject({ treinamento: { instrutorExterno: true, instrutorEmail: "maria@consultoria.com.br", instrutorNome: "maria@consultoria.com.br e joao@escola.org" } });
+  });
+
+  it("pré-requisito e reciclagem só exigem o complemento quando marcados como Sim", () => {
+    expect(montar({ ...base, possuiPreRequisito: "Sim" })).toHaveProperty("porCampo.preRequisitos");
+    expect(montar({ ...base, possuiPreRequisito: "Sim", preRequisitos: "Excel básico" })).toHaveProperty("treinamento.detalhes.preRequisitos", "Excel básico");
+    expect(montar({ ...base, necessitaReciclagem: "Sim", prazoReciclagem: "0" })).toHaveProperty("porCampo.prazoReciclagem");
+    expect(montar({ ...base, necessitaReciclagem: "Sim", prazoReciclagem: "12" })).toHaveProperty("treinamento.detalhes.prazoReciclagem", 12);
+    expect(montar({ ...base, prazoReciclagem: "abc" })).toHaveProperty("treinamento.detalhes.prazoReciclagem", null);
+  });
+
   it("vídeo aula exige link https; com link, ele vai no cadastro; material de apoio opcional também precisa ser https", () => {
-    expect(montar({ ...base, formato: "Vídeo aula" })).toMatchObject({ erros: [expect.stringContaining("link do vídeo")] });
-    expect(montar({ ...base, formato: "Vídeo aula", linkVideoValidacao: "http://inseguro.com/v" })).toHaveProperty("erros");
+    expect(montar({ ...base, formato: "Vídeo aula" })).toMatchObject({ porCampo: { linkVideoValidacao: "Vídeo aula exige o link do vídeo." } });
+    expect(montar({ ...base, formato: "Vídeo aula", linkVideoValidacao: "http://inseguro.com/v" })).toHaveProperty("porCampo.linkVideoValidacao");
     const ok = montar({ ...base, formato: "Vídeo aula", linkVideoValidacao: "https://sp.example.com/video", materialApoioUrl: "https://sp.example.com/pdf" });
     expect(ok).toMatchObject({ treinamento: { linkVideoValidacao: "https://sp.example.com/video", materialApoioUrl: "https://sp.example.com/pdf" } });
-    expect(montar({ ...base, materialApoioUrl: "javascript:alert(1)" })).toHaveProperty("erros");
+    expect(montar({ ...base, materialApoioUrl: "javascript:alert(1)" })).toHaveProperty("porCampo.materialApoioUrl");
   });
 
-  it("recusa classificação fora do formulário, duração ilegível, campos vazios e textos longos", () => {
-    expect(montar({ ...base, classificacao: "Pós-graduação / Especialização" })).toHaveProperty("erros");
-    expect(montar({ ...base, duracao: "muito" })).toHaveProperty("erros");
-    expect(montar({ ...base, titulo: "  ", objetivo: "" })).toMatchObject({ erros: expect.arrayContaining(["Informe o nome do treinamento.", "Descreva o objetivo do treinamento."]) });
-    expect(montar({ ...base, objetivo: "x".repeat(2001) })).toHaveProperty("erros");
-    expect(montar({ ...base, formato: "Cursinho" })).toHaveProperty("erros");
-  });
-
-  it("instrutor externo por nome fica marcado como externo", () => {
-    const r = montar({ ...base, instrutor: "Consultor Externo" });
-    expect(r).toMatchObject({ treinamento: { instrutorExterno: true, instrutorEmail: "" } });
+  it("aponta cada erro no seu campo e também na lista geral", () => {
+    const r = montar({ ...base, titulo: "  ", objetivo: "", duracao: "muito", formato: "Cursinho", metodologia: "", resultadoEsperado: "" });
+    expect(r).toMatchObject({
+      erros: expect.arrayContaining(["Informe o nome do treinamento.", "Descreva o objetivo do treinamento.", "Escolha a metodologia."]),
+      porCampo: { titulo: expect.any(String), objetivo: expect.any(String), duracao: expect.any(String), formato: expect.any(String), metodologia: expect.any(String), resultadoEsperado: expect.any(String) },
+    });
+    expect(montar({ ...base, objetivo: "x".repeat(2001) })).toHaveProperty("porCampo.objetivo");
   });
 });
 
@@ -141,7 +187,10 @@ describe("T8 · Agendamento", () => {
   });
   const montar = (formulario: FormularioAgendamento, treinamento = excel, existente?: (typeof AGENDAMENTOS)[number]) =>
     montarAgendamento({ formulario, treinamento, responsavelEmail: PESSOAS.helena.email, ...(existente ? { existente } : {}), diretorio: DIRETORIO, agoraUtc: AGORA, novoId });
-  const form = (turmas = [turma()]): FormularioAgendamento => ({ treinamentoId: excel.id, turmas, mensagemVideoAula: "", prazoVideoData: "" });
+  const form = (turmas = [turma()]): FormularioAgendamento => ({
+    treinamentoId: excel.id, turmas, modalidade: "nao", mensagemVideoAula: "", prazoVideoData: "", todaEmpresa: false,
+    analiseConhecimento: "Não", necessitaReciclagem: "Não", dataReciclagem: "", departamentosIds: [],
+  });
 
   it("agenda pendente de aprovação da GP, com turmas T1..Tn nas datas de Brasília", () => {
     const r = montar(form([turma(), turma({ data: "2026-12-22", participantes: [PESSOAS.carla.email] })]));
@@ -161,11 +210,42 @@ describe("T8 · Agendamento", () => {
     expect(r.agendamento).not.toHaveProperty("motivoReprovacaoOuCancelamento");
   });
 
-  it("online usa Teams e ignora sala", () => {
-    const r = montar({ ...form([turma({ sala: "Sala qualquer" })]), treinamentoId: lgpd.id }, lgpd);
+  it("só online usa a sala Online – Microsoft Teams; presencial + Teams exige sala; a modalidade é obrigatória", () => {
+    const online = montar({ ...form([turma({ sala: "Sala qualquer" })]), treinamentoId: lgpd.id, modalidade: "online" }, lgpd);
+    if ("erros" in online) throw new Error(online.erros.join(" "));
+    expect(online.agendamento.turmas[0]).toMatchObject({ modalidadeTeams: "online", sala: "Online – Microsoft Teams" });
+    expect(montar({ ...form(), modalidade: "hibrido" })).toHaveProperty("agendamento.turmas.0.modalidadeTeams", "hibrido");
+    expect(montar({ ...form([turma({ sala: "" })]), modalidade: "hibrido" })).toMatchObject({ erros: [expect.stringContaining("sala")] });
+    expect(montar({ ...form(), modalidade: "" })).toHaveProperty("erros");
+  });
+
+  it("cada turma mantém o código gravado: remover a T1 não move a T2; turma nova pega o código livre", () => {
+    const existente = AGENDAMENTOS.find((a) => a.id === "agd-001")!;
+    const r = montar(form([turma({ codigo: "T2", participantes: [PESSOAS.ana.email] }), turma({ data: "2026-12-22", participantes: [PESSOAS.carla.email] })]), excel, existente);
     if ("erros" in r) throw new Error(r.erros.join(" "));
-    expect(r.agendamento.turmas[0]).toMatchObject({ modalidadeTeams: "online" });
-    expect(r.agendamento.turmas[0]).not.toHaveProperty("sala");
+    expect(r.agendamento.turmas.map((t) => [t.codigo, t.participantesEmails])).toEqual([
+      ["T1", [PESSOAS.carla.email]],
+      ["T2", [PESSOAS.ana.email]],
+    ]);
+    const sem = montar(form([turma({ codigo: "T2" })]));
+    expect(sem).toHaveProperty("agendamento.turmas.0.codigo", "T1");
+  });
+
+  it("grava análise, reciclagem e departamentos conferidos na lista", () => {
+    const departamentos = [{ id: "7", nome: "Operações" }];
+    const montarCom = (f: FormularioAgendamento) =>
+      montarAgendamento({ formulario: f, treinamento: excel, responsavelEmail: PESSOAS.helena.email, diretorio: DIRETORIO, departamentos, agoraUtc: AGORA, novoId });
+    const r = montarCom({ ...form(), analiseConhecimento: "Sim", necessitaReciclagem: "Sim", dataReciclagem: "2027-12-01", departamentosIds: ["7"] });
+    expect(r).toMatchObject({ agendamento: { detalhes: { analiseConhecimento: true, reciclagemPrevistaUtc: "2027-12-01T15:00:00.000Z", departamentosIds: ["7"], todaEmpresa: false } } });
+    expect(montarCom({ ...form(), necessitaReciclagem: "Sim" })).toMatchObject({ erros: [expect.stringContaining("reciclagem")] });
+    expect(montarCom({ ...form(), departamentosIds: ["99"] })).toMatchObject({ erros: ["Escolha os departamentos na lista."] });
+  });
+
+  it("duração da turma é fim menos início", () => {
+    expect(duracaoDaTurmaHoras("08:00", "10:00")).toBe(2);
+    expect(duracaoDaTurmaHoras("13:00", "14:20")).toBe(1.33);
+    expect(duracaoDaTurmaHoras("10:00", "08:00")).toBeNull();
+    expect(duracaoDaTurmaHoras("", "10:00")).toBeNull();
   });
 
   it("recusa data passada, fim antes do início, sem sala, sem participantes, horário inválido e mais de 5 turmas", () => {
@@ -190,13 +270,17 @@ describe("T8 · Agendamento", () => {
     expect(r.agendamento.turmas[0]!.participantesEmails).toEqual([PESSOAS.ana.email]);
   });
 
-  it("vídeo aula: uma turma só de participantes, mensagem obrigatória e prazo no fim do dia", () => {
-    const formulario: FormularioAgendamento = { treinamentoId: video.id, turmas: [turma({ data: "", inicio: "", fim: "", sala: "" })], mensagemVideoAula: "Assista em https://sp.example.com/v", prazoVideoData: "2026-12-20" };
+  it("vídeo aula: uma turma, link do cadastro, mensagem opcional, toda a empresa e prazo no fim do dia", () => {
+    const formulario: FormularioAgendamento = { ...form([turma({ data: "", inicio: "", fim: "", sala: "" })]), treinamentoId: video.id, mensagemVideoAula: "Assista até sexta", prazoVideoData: "2026-12-20" };
     const r = montar(formulario, video);
     if ("erros" in r) throw new Error(r.erros.join(" "));
-    expect(r.agendamento).toMatchObject({ formato: "Vídeo aula", mensagemVideoAula: "Assista em https://sp.example.com/v", prazoVideoAulaUtc: "2026-12-21T02:59:00.000Z" });
+    expect(r.agendamento).toMatchObject({ formato: "Vídeo aula", mensagemVideoAula: "Assista até sexta", prazoVideoAulaUtc: "2026-12-21T02:59:00.000Z" });
     expect(r.agendamento.turmas).toHaveLength(1);
-    expect(montar({ ...formulario, mensagemVideoAula: " " }, video)).toHaveProperty("erros");
+    expect(montar({ ...formulario, mensagemVideoAula: " " }, video)).toHaveProperty("agendamento");
+    expect(montar({ ...formulario, todaEmpresa: true }, video)).toMatchObject({ agendamento: { turmas: [{ participantesEmails: [] }], detalhes: { todaEmpresa: true } } });
+    expect(montar({ ...formulario, turmas: [turma({ participantes: [] })] }, video)).toHaveProperty("erros");
+    const { linkVideoValidacao: _semLink, ...videoSemLink } = video;
+    expect(montar(formulario, videoSemLink)).toMatchObject({ erros: [expect.stringContaining("link do vídeo")] });
     expect(montar({ ...formulario, prazoVideoData: "2026-12-01" }, video)).toHaveProperty("erros");
     expect(montar({ ...formulario, turmas: [turma(), turma()] }, video)).toHaveProperty("erros");
     expect(montar({ ...formulario, prazoVideoData: "xx" }, video)).toHaveProperty("erros");
@@ -250,7 +334,7 @@ describe("Gerar turmas e presenças (aprovação e edição de agendamento aprov
     const agendamento = AGENDAMENTOS.find((a) => a.id === "agd-009")!;
     const { turmas, presencas } = gerar(agendamento);
     expect(turmas).toHaveLength(1);
-    expect(turmas[0]).toMatchObject({ agendamentoId: "agd-009", codigoTurma: "T1", statusLista: "Aguardando turma", formato: "Presencial" });
+    expect(turmas[0]).toMatchObject({ agendamentoId: "agd-009", codigoTurma: "T1", statusLista: "Pendente", formato: "Presencial" });
     expect(turmas[0]!.prazoConfirmacaoUtc).toBe(calcularPrazoEfetivoTurmaUtc(agendamento.turmas[0]!.fimUtc, [PESSOAS.ana.escritorio, PESSOAS.bruno.escritorio]));
     expect(presencas.map((p) => [p.participanteNome, p.departamento, p.agendamentoId, p.turmaId, p.presenca, p.marcadoPeloResponsavel])).toEqual([
       ["Ana Souza", "Operações", "agd-009", turmas[0]!.id, "Pendente", false],

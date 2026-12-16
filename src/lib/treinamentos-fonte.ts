@@ -1,11 +1,12 @@
 import { normalizarEmail } from "./departamentos.rules";
 import type { DadosTreinamentos } from "./treinamentos-colaborador.rules";
+import type { PedidoFluxo } from "./treinamentos-fluxos.rules";
 import type {
   AgendamentoTreinamento,
   AvaliacaoTreinamento,
   AvisoTreinamento,
-  ConfirmacaoVideoAula,
   PresencaHistorico,
+  DepartamentoOpcao,
   ProfissionalRef,
   TreinamentoCatalogo,
   TurmaPresenca,
@@ -70,9 +71,27 @@ export async function diretorioProfissionais(): Promise<readonly ProfissionalRef
   return emDemonstracao() ? (await demo()).diretorioProfissionais() : (await real()).diretorioProfissionais();
 }
 
-/** Resposta do participante; a confirmação de vídeo aula entra junto, na lista própria. */
-export async function gravarRespostaPresenca(presenca: PresencaHistorico, confirmacao?: ConfirmacaoVideoAula): Promise<void> {
-  return emDemonstracao() ? (await demo()).gravarRespostaPresenca(presenca, confirmacao) : (await real()).gravarRespostaPresenca(presenca, confirmacao);
+/** Itens da lista Departamentos do SharePoint, para a coluna Departamentos do agendamento. */
+export async function departamentosAgendamento(): Promise<readonly DepartamentoOpcao[]> {
+  return emDemonstracao() ? (await demo()).departamentosAgendamento() : (await real()).departamentosAgendamento();
+}
+
+/**
+ * Aciona um fluxo do Power Automate (servidor → POST com token do Entra). Na demonstração o efeito do fluxo é
+ * simulado em memória, sem chamar nada externo.
+ */
+export async function acionarFluxo(pedido: PedidoFluxo): Promise<void> {
+  return emDemonstracao() ? (await demo()).acionarFluxo(pedido) : (await real()).acionarFluxo(pedido);
+}
+
+/** Fluxo chamado depois de uma gravação que já valeu: a falha diz o que foi salvo e o que ficou para o fluxo. */
+export async function acionarDepoisDeGravar(pedido: PedidoFluxo, oQueFoiGravado: string): Promise<void> {
+  try {
+    await acionarFluxo(pedido);
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : "O fluxo não respondeu.";
+    throw new Error(`${oQueFoiGravado} e já está salvo no SharePoint, mas o processamento automático não foi acionado. ${motivo}`);
+  }
 }
 
 export async function gravarAvaliacao(avaliacao: AvaliacaoTreinamento, presenca: PresencaHistorico): Promise<void> {
@@ -92,7 +111,7 @@ export async function gravarAgendamento(
   return emDemonstracao() ? (await demo()).gravarAgendamento(agendamento, geradas) : (await real()).gravarAgendamento(agendamento, geradas);
 }
 
-/** Turma e presenças da lista (confirmação de participantes ou envio à GP). */
+/** Turma e presenças da lista (envio da vídeo aula à GP). */
 export async function gravarLista(turma: TurmaPresenca, presencas: readonly PresencaHistorico[]): Promise<void> {
   return emDemonstracao() ? (await demo()).gravarLista(turma, presencas) : (await real()).gravarLista(turma, presencas);
 }

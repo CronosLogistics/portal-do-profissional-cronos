@@ -1,16 +1,16 @@
 /**
- * Painel da Gestão de Pessoas (T10): filas de aprovação e finalização, e as ações da GP sobre cada fila.
- * Puro: sem I/O, sem React e sem relógio implícito. A permissão é sempre conferida aqui, sobre o perfil que o
- * servidor calculou, nunca sobre dados vindos do navegador.
+ * Painel da Gestão de Pessoas (T10): filas de aprovação, turmas para finalizar e turmas que aguardam o responsável,
+ * e as ações da GP sobre cada fila. Puro: sem I/O, sem React e sem relógio implícito. A permissão é sempre conferida
+ * aqui, sobre o perfil que o servidor calculou, nunca sobre dados vindos do navegador.
  */
 import { normalizarEmail } from "./departamentos.rules";
 import type { DadosTreinamentos } from "./treinamentos-colaborador.rules";
 import { gerarTurmasEPresencas } from "./treinamentos-cadastro.rules";
+import type { PedidoPresenca } from "./treinamentos-fluxos.rules";
 import { dataCurta, horaBrasilia, rotuloDuracao } from "./treinamentos-formato";
-import { presencaEfetiva, statusListaEfetivo } from "./treinamentos-responsavel.rules";
+import { presencaEfetiva, statusListaEfetivo, turmaSoOnline } from "./treinamentos-responsavel.rules";
 import {
   agendamentoDeveFinalizar,
-  listaAtrasada,
   podeAprovarCadastroEAgendamento,
   podeFinalizarTreinamento,
   pontosPorClassificacao,
@@ -29,24 +29,40 @@ import type {
 export const MAX_MOTIVO_GP = 500;
 /** Intervalo mínimo entre dois lembretes ao mesmo responsável sobre a mesma turma. */
 export const HORAS_ENTRE_LEMBRETES = 24;
-/** Listas finalizadas continuam na fila por este período, para a GP conferir o que acabou de fazer. */
+/** Turmas finalizadas continuam na fila por este período, para a GP conferir o que acabou de fazer. */
 export const DIAS_FINALIZADAS_NA_FILA = 7;
 
 const ACAO_LEMBRETE = "Lembrou o responsável de enviar a lista";
-const DIA_MS = 24 * 3_600_000;
+const HORA_MS = 3_600_000;
+const DIA_MS = 24 * HORA_MS;
 
-const mesmoEmail = (a: string, b: string) => normalizarEmail(a) === normalizarEmail(b);
 const nomeDe = (dados: DadosTreinamentos, email: string) => dados.nomes[normalizarEmail(email)] ?? email;
 const rotuloTurma = (turma: Pick<TurmaPresenca, "codigoTurma">) => `Turma ${turma.codigoTurma.slice(1)}`;
 const dataHora = (utc: string) => `${dataCurta(utc)}, ${horaBrasilia(utc)}`;
+const ehVideo = (turma: Pick<TurmaPresenca, "formato">) => turma.formato === "Vídeo aula";
 const tituloDe = (treinamento: Pick<TreinamentoCatalogo, "titulo" | "formato">) =>
   treinamento.formato === "Vídeo aula" ? `${treinamento.titulo} (vídeo aula)` : treinamento.titulo;
 
+/** "há 40 minutos", "há 5 horas", "há 1 dia", "há 3 dias". */
+export function haQuantoTempo(desdeUtc: string, agoraUtc: string): string {
+  const ms = Math.max(0, Date.parse(agoraUtc) - Date.parse(desdeUtc));
+  if (ms < HORA_MS) {
+    const minutos = Math.max(1, Math.floor(ms / 60_000));
+    return `há ${minutos} ${minutos === 1 ? "minuto" : "minutos"}`;
+  }
+  if (ms < DIA_MS) {
+    const horas = Math.floor(ms / HORA_MS);
+    return `há ${horas} ${horas === 1 ? "hora" : "horas"}`;
+  }
+  const dias = Math.floor(ms / DIA_MS);
+  return `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
+
 // ---------------------------------------------------------------------------
-// Fila: o que a GP vê
+// Filas: o que a GP vê
 // ---------------------------------------------------------------------------
 
-export type FilaGestao = "cadastros" | "agendamentos" | "listas" | "atrasadas";
+export type FilaGestao = "cadastros" | "agendamentos" | "turmas" | "responsavel";
 
 export type CadastroParaAprovar = {
   id: string;
@@ -61,36 +77,41 @@ export type AgendamentoParaAprovar = {
   meta: string;
 };
 
-export type ListaParaFinalizar = {
+export type TurmaParaFinalizar = {
   turmaId: string;
   titulo: string;
   responsavel: string;
-  enviadaEm: string;
+  /** "03/12, 09h00" (início da turma) ou "Vídeo aula". */
+  quando: string;
   situacao: "para-finalizar" | "finalizada";
   compareceram: number;
   faltaram: number;
+  /** Presentes que assinaram no portal; nulo em turma só online e vídeo aula, que não têm assinatura. */
+  assinaram: number | null;
   observacao: string | null;
-  /** "Finalizada em 03/12 por Gabriela Torres", só nas já finalizadas. */
+  /** "Finalizada em 03/12 por Gabriela Torres", só nas finalizadas pelo portal. */
   finalizacao: string | null;
 };
 
-export type ListaAtrasada = {
+export type TurmaAguardandoResponsavel = {
   turmaId: string;
   titulo: string;
-  texto: string;
+  /** O que falta o responsável fazer. */
+  etapa: string;
+  /** "há 3 dias": desde que a turma passou (marcação) ou que o prazo das assinaturas venceu (conferência). */
+  desde: string;
+  desdeUtc: string;
   responsavel: string;
-  podeFinalizarDireto: boolean;
-  /** Por que não dá para finalizar direto (ex.: o responsável nem marcou a lista). */
-  motivoBloqueio: string | null;
   ultimoLembrete: string | null;
 };
 
 export type PainelGestao = {
+  /** Cadastros, agendamentos, turmas para finalizar e turmas aguardando o responsável. */
   contagens: Record<FilaGestao, number>;
   cadastros: CadastroParaAprovar[];
   agendamentos: AgendamentoParaAprovar[];
-  listas: ListaParaFinalizar[];
-  atrasadas: ListaAtrasada[];
+  turmas: TurmaParaFinalizar[];
+  aguardandoResponsavel: TurmaAguardandoResponsavel[];
 };
 
 type ContextoTurma = { turma: TurmaPresenca; agendamento: AgendamentoTreinamento; treinamento: TreinamentoCatalogo };
@@ -112,10 +133,12 @@ function datasDaProposta(agendamento: AgendamentoTreinamento): string {
   return `${unicas.slice(0, -1).join(", ")} e ${unicas[unicas.length - 1]}`;
 }
 
-function contarPresencas(presencas: readonly Pick<PresencaHistorico, "presenca">[]) {
+function contarPresencas(turma: TurmaPresenca, presencas: readonly Pick<PresencaHistorico, "presenca" | "respostaParticipante">[]) {
+  const presentes = presencas.filter((p) => p.presenca === "Compareceu");
   return {
-    compareceram: presencas.filter((p) => p.presenca === "Compareceu").length,
+    compareceram: presentes.length,
     faltaram: presencas.filter((p) => p.presenca === "Faltou").length,
+    assinaram: ehVideo(turma) || turmaSoOnline(turma) ? null : presentes.filter((p) => p.respostaParticipante === "Sim").length,
   };
 }
 
@@ -124,16 +147,17 @@ function ultimoLembrete(turma: TurmaPresenca): string | null {
   return registros.length ? registros.reduce((a, b) => (Date.parse(a.dataUtc) >= Date.parse(b.dataUtc) ? a : b)).dataUtc : null;
 }
 
-/** Turma cuja lista deveria ter chegado à GP: prazo dos participantes venceu e o responsável não enviou há 3 dias úteis. */
-function turmaAtrasada(dados: DadosTreinamentos, diretorio: readonly ProfissionalRef[], contexto: ContextoTurma, agoraUtc: string): boolean {
+/** O que a turma espera do responsável agora, e desde quando. Nulo quando não depende dele. */
+function pendenciaDoResponsavel(contexto: ContextoTurma, agoraUtc: string): { etapa: string; desdeUtc: string } | null {
   const { turma, agendamento } = contexto;
-  if (agendamento.statusAprovacao !== "Aprovado" || agendamento.situacao === "Cancelado" || agendamento.situacao === "Finalizado") return false;
-  if (turma.statusLista === "Com a GP" || turma.statusLista === "Finalizada") return false;
-  const responsavel = diretorio.find((p) => mesmoEmail(p.email, agendamento.responsavelEmail));
-  return listaAtrasada({ prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc, enviadaGp: false, escritorio: responsavel?.escritorio ?? null });
+  if (agendamento.statusAprovacao !== "Aprovado" || agendamento.situacao === "Cancelado") return null;
+  const status = statusListaEfetivo(turma, agoraUtc);
+  if (status === "Aguardando responsável") return { etapa: "Marcar quem participou", desdeUtc: turma.fimUtc };
+  if (status !== "Aguardando conferência") return null;
+  return { etapa: ehVideo(turma) ? "Enviar a vídeo aula à GP" : "Concluir a conferência", desdeUtc: turma.prazoConfirmacaoUtc };
 }
 
-export function montarPainelGestao(dados: DadosTreinamentos, diretorio: readonly ProfissionalRef[], agoraUtc: string): PainelGestao {
+export function montarPainelGestao(dados: DadosTreinamentos, _diretorio: readonly ProfissionalRef[], agoraUtc: string): PainelGestao {
   const agora = Date.parse(agoraUtc);
 
   const cadastros = dados.treinamentos
@@ -163,57 +187,59 @@ export function montarPainelGestao(dados: DadosTreinamentos, diretorio: readonly
       return [{ id: a.id, titulo: tituloDe(treinamento), meta: partes.join(" · ") }];
     });
 
-  const listas: ListaParaFinalizar[] = [];
-  const atrasadas: ListaAtrasada[] = [];
+  const turmas: TurmaParaFinalizar[] = [];
+  const aguardandoResponsavel: TurmaAguardandoResponsavel[] = [];
   for (const turma of dados.turmas) {
     const contexto = contextoDaTurma(dados, turma.id);
     if (!contexto) continue;
     const { agendamento, treinamento } = contexto;
-    const titulo = `${treinamento.titulo} · ${rotuloTurma(turma)}`;
+    const titulo = ehVideo(turma) ? tituloDe(treinamento) : `${treinamento.titulo} · ${rotuloTurma(turma)}`;
     const responsavel = nomeDe(dados, agendamento.responsavelEmail);
 
-    if (turma.statusLista === "Com a GP" || (turma.statusLista === "Finalizada" && turma.finalizadoEmUtc && agora - Date.parse(turma.finalizadoEmUtc) <= DIAS_FINALIZADAS_NA_FILA * DIA_MS)) {
-      if (!turma.enviadoGpEmUtc) continue;
-      const finalizada = turma.statusLista === "Finalizada";
-      listas.push({
+    const finalizadaRecente = turma.statusLista === "Finalizado" && turma.finalizadoEmUtc && agora - Date.parse(turma.finalizadoEmUtc) <= DIAS_FINALIZADAS_NA_FILA * DIA_MS;
+    if (turma.statusLista === "Aguardando GP" || finalizadaRecente) {
+      const finalizada = turma.statusLista === "Finalizado";
+      turmas.push({
         turmaId: turma.id,
         titulo,
         responsavel,
-        enviadaEm: dataHora(turma.enviadoGpEmUtc),
+        quando: ehVideo(turma) ? "Vídeo aula" : dataHora(turma.inicioUtc),
         situacao: finalizada ? "finalizada" : "para-finalizar",
-        ...contarPresencas(dados.presencas.filter((p) => p.turmaId === turma.id)),
+        ...contarPresencas(turma, dados.presencas.filter((p) => p.turmaId === turma.id)),
         observacao: turma.observacaoResponsavel ?? null,
         finalizacao: finalizada && turma.finalizadoEmUtc ? `Finalizada em ${dataCurta(turma.finalizadoEmUtc)} por ${nomeDe(dados, turma.finalizadoPorEmail ?? "")}` : null,
       });
       continue;
     }
 
-    if (turmaAtrasada(dados, diretorio, contexto, agoraUtc)) {
-      const status = statusListaEfetivo(turma, agoraUtc);
-      const confirmada = status === "Aguardando envio";
+    const pendencia = pendenciaDoResponsavel(contexto, agoraUtc);
+    if (pendencia) {
       const lembrete = ultimoLembrete(turma);
-      atrasadas.push({
+      aguardandoResponsavel.push({
         turmaId: turma.id,
         titulo,
-        texto: confirmada
-          ? `O prazo dos participantes venceu em ${dataCurta(turma.prazoConfirmacaoUtc)} e o responsável ainda não enviou a lista.`
-          : `A turma terminou em ${dataCurta(turma.fimUtc)} e o responsável ainda não marcou quem participou.`,
+        etapa: pendencia.etapa,
+        desde: haQuantoTempo(pendencia.desdeUtc, agoraUtc),
+        desdeUtc: pendencia.desdeUtc,
         responsavel,
-        podeFinalizarDireto: confirmada,
-        motivoBloqueio: confirmada ? null : "O responsável ainda não marcou a lista: lembre-o antes de finalizar.",
         ultimoLembrete: lembrete ? `Lembrado em ${dataHora(lembrete)}` : null,
       });
     }
   }
-  listas.sort((a, b) => Number(a.situacao === "finalizada") - Number(b.situacao === "finalizada") || a.titulo.localeCompare(b.titulo, "pt-BR"));
+  turmas.sort((a, b) => Number(a.situacao === "finalizada") - Number(b.situacao === "finalizada") || a.titulo.localeCompare(b.titulo, "pt-BR"));
+  aguardandoResponsavel.sort((a, b) => Date.parse(a.desdeUtc) - Date.parse(b.desdeUtc));
 
-  const abertas = listas.filter((l) => l.situacao === "para-finalizar").length;
   return {
-    contagens: { cadastros: cadastros.length, agendamentos: agendamentos.length, listas: abertas, atrasadas: atrasadas.length },
+    contagens: {
+      cadastros: cadastros.length,
+      agendamentos: agendamentos.length,
+      turmas: turmas.filter((t) => t.situacao === "para-finalizar").length,
+      responsavel: aguardandoResponsavel.length,
+    },
     cadastros,
     agendamentos,
-    listas,
-    atrasadas,
+    turmas,
+    aguardandoResponsavel,
   };
 }
 
@@ -309,74 +335,73 @@ export function devolverAgendamento(
 }
 
 // ---------------------------------------------------------------------------
-// Finalização
+// Finalização da turma
 // ---------------------------------------------------------------------------
 
 export type PontoLancado = { email: string; ano: number; semestre: 1 | 2; pontos: number };
 
-export type ResultadoFinalizacao =
-  | {
-      turma: TurmaPresenca;
-      presencas: PresencaHistorico[];
-      /** Preenchido só quando esta era a última turma aberta do agendamento. */
-      agendamento: AgendamentoTreinamento | null;
-      pontos: PontoLancado[];
-    }
-  | { erro: string };
+/** Presencial e Teams: o pedido "finalizar" ao fluxo de presença (valida, gera o RQ-02-16 e fecha a turma). */
+export type FinalizacaoPorFluxo = {
+  tipo: "fluxo";
+  turma: TurmaPresenca;
+  pedido: Extract<PedidoPresenca, { acao: "finalizar" }>;
+  /** Quem estava como Compareceu no clique: recebe o aviso da avaliação. */
+  presencas: PresencaHistorico[];
+};
 
-/**
- * Finaliza a turma: presenças ficam validadas, quem compareceu pontua e o agendamento fecha com a última turma.
- * `direto` finaliza sem o envio do responsável, só quando a lista já foi confirmada e está atrasada.
- */
+/** Vídeo aula (sem item em Anexos): o portal grava a validação das presenças e o fechamento da turma. */
+export type FinalizacaoGravada = {
+  tipo: "gravacao";
+  turma: TurmaPresenca;
+  presencas: PresencaHistorico[];
+  /** Preenchido só quando esta era a última turma aberta do agendamento. */
+  agendamento: AgendamentoTreinamento | null;
+  pontos: PontoLancado[];
+};
+
+export type ResultadoFinalizacao = FinalizacaoPorFluxo | FinalizacaoGravada | { erro: string };
+
+/** Finaliza a turma que está em Aguardando GP. O agendamento só fecha quando todas as turmas estão finalizadas. */
 export function finalizarTurma(
   dados: DadosTreinamentos,
   perfil: PerfilTreinamento,
-  diretorio: readonly ProfissionalRef[],
   autor: { email: string; nome: string },
   turmaId: string,
   agoraUtc: string,
-  direto: boolean,
 ): ResultadoFinalizacao {
-  if (!podeFinalizarTreinamento(perfil)) return { erro: "Só a Gestão de Pessoas finaliza treinamentos." };
+  if (!podeFinalizarTreinamento(perfil)) return { erro: "Só a Gestão de Pessoas finaliza turmas." };
   const contexto = contextoDaTurma(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
   const { turma, agendamento, treinamento } = contexto;
-  if (turma.statusLista === "Finalizada") return { erro: "Este treinamento já foi finalizado." };
+  if (turma.statusLista === "Finalizado") return { erro: "Esta turma já foi finalizada." };
   if (agendamento.statusAprovacao !== "Aprovado") return { erro: "O agendamento desta turma não está aprovado." };
+  if (turma.statusLista !== "Aguardando GP") return { erro: "A lista desta turma ainda não chegou à Gestão de Pessoas." };
+  const autorEmail = normalizarEmail(autor.email);
+  const presencasDaTurma = dados.presencas.filter((p) => p.turmaId === turma.id);
 
-  if (direto) {
-    if (!turmaAtrasada(dados, diretorio, contexto, agoraUtc)) return { erro: "A lista ainda está dentro do prazo do responsável." };
-    if (statusListaEfetivo(turma, agoraUtc) !== "Aguardando envio") return { erro: "O responsável ainda não marcou a lista: lembre-o antes de finalizar." };
-  } else if (turma.statusLista !== "Com a GP") {
-    return { erro: "A lista ainda não foi enviada pelo responsável." };
+  if (!ehVideo(turma)) {
+    if (!turma.anexoId) return { erro: "A lista de presença desta turma não está no SharePoint (Anexos - Treinamento)." };
+    return { tipo: "fluxo", turma, pedido: { acao: "finalizar", anexoId: turma.anexoId, email: autorEmail }, presencas: presencasDaTurma };
   }
 
-  const autorEmail = normalizarEmail(autor.email);
-  const base: TurmaPresenca = { ...turma, statusLista: "Aguardando envio" };
-  const presencas = dados.presencas
-    .filter((p) => p.turmaId === turma.id)
-    .map((p): PresencaHistorico => {
-      const final = p.presenca === "Pendente" ? presencaEfetiva(base, p, agoraUtc) : p.presenca;
-      return { ...p, presenca: final === "Pendente" ? "Faltou" : final, validadoPelaGp: true };
-    });
-
+  const base: TurmaPresenca = { ...turma, statusLista: "Aguardando conferência" };
+  const presencas = presencasDaTurma.map((p): PresencaHistorico => {
+    const final = p.presenca === "Pendente" ? presencaEfetiva(base, p, agoraUtc) : p.presenca;
+    return { ...p, presenca: final === "Pendente" ? "Faltou" : final, validadoPelaGp: true };
+  });
   const finalizada: TurmaPresenca = {
     ...turma,
-    statusLista: "Finalizada",
+    statusLista: "Finalizado",
     finalizadoPorEmail: autorEmail,
     finalizadoEmUtc: agoraUtc,
-    auditoria: [
-      ...turma.auditoria,
-      { acao: direto ? "Finalizou direto, sem o envio do responsável" : "Finalizou o treinamento", autorEmail, autorNome: autor.nome, dataUtc: agoraUtc },
-    ],
+    auditoria: [...turma.auditoria, { acao: "Finalizou a turma", autorEmail, autorNome: autor.nome, dataUtc: agoraUtc }],
   };
-
   const turmasDoAgendamento = dados.turmas.filter((t) => t.agendamentoId === agendamento.id).map((t) => (t.id === turma.id ? finalizada : t));
   const { ano, semestre } = semestreDe(turma.inicioUtc);
   const pontosDaTurma = pontosPorClassificacao(treinamento.classificacao);
   const pontos = presencas.filter((p) => p.presenca === "Compareceu" && pontosDaTurma > 0).map((p): PontoLancado => ({ email: normalizarEmail(p.participanteEmail), ano, semestre, pontos: pontosDaTurma }));
-
   return {
+    tipo: "gravacao",
     turma: finalizada,
     presencas,
     agendamento: agendamentoDeveFinalizar(turmasDoAgendamento) ? { ...agendamento, situacao: "Finalizado" } : null,
@@ -385,16 +410,15 @@ export function finalizarTurma(
 }
 
 // ---------------------------------------------------------------------------
-// Lembrete ao responsável
+// Lembrete ao responsável (só no portal; os fluxos mandam apenas e-mails de resultado)
 // ---------------------------------------------------------------------------
 
 export type ResultadoLembrete = { turma: TurmaPresenca; aviso: AvisoTreinamento } | { erro: string };
 
-/** GP e administradores lembram o responsável de uma lista atrasada; no máximo um lembrete por turma a cada 24 horas. */
+/** GP e administradores lembram o responsável de uma turma que aguarda por ele; no máximo um lembrete a cada 24 horas. */
 export function lembrarResponsavel(
   dados: DadosTreinamentos,
   perfil: PerfilTreinamento,
-  diretorio: readonly ProfissionalRef[],
   autor: { email: string; nome: string },
   turmaId: string,
   agoraUtc: string,
@@ -403,15 +427,15 @@ export function lembrarResponsavel(
   if (!perfil.gestaoPessoas && !perfil.admin) return { erro: "Só administradores e Gestão de Pessoas lembram responsáveis." };
   const contexto = contextoDaTurma(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
-  if (!turmaAtrasada(dados, diretorio, contexto, agoraUtc)) return { erro: "Esta lista não está atrasada." };
+  const pendencia = pendenciaDoResponsavel(contexto, agoraUtc);
+  if (!pendencia) return { erro: "Esta turma não aguarda o responsável." };
 
   const anterior = ultimoLembrete(contexto.turma);
-  if (anterior && Date.parse(agoraUtc) - Date.parse(anterior) < HORAS_ENTRE_LEMBRETES * 3_600_000) {
+  if (anterior && Date.parse(agoraUtc) - Date.parse(anterior) < HORAS_ENTRE_LEMBRETES * HORA_MS) {
     return { erro: `O responsável já foi lembrado em ${dataHora(anterior)}. Aguarde 24 horas para lembrar de novo.` };
   }
 
   const { turma, agendamento, treinamento } = contexto;
-  const confirmada = statusListaEfetivo(turma, agoraUtc) === "Aguardando envio";
   const turmaAtualizada: TurmaPresenca = {
     ...turma,
     auditoria: [...turma.auditoria, { acao: ACAO_LEMBRETE, autorEmail: normalizarEmail(autor.email), autorNome: autor.nome, dataUtc: agoraUtc }],
@@ -420,13 +444,11 @@ export function lembrarResponsavel(
     id: novoId("av"),
     destinatarioEmail: normalizarEmail(agendamento.responsavelEmail),
     tipo: "RESPONSAVEL",
-    titulo: `${confirmada ? "Envie a lista" : "Marque quem participou"}: ${treinamento.titulo} · ${rotuloTurma(turma)}`,
-    texto: confirmada
-      ? "A Gestão de Pessoas aguarda o envio da lista desta turma. O prazo dos participantes já terminou."
-      : "A Gestão de Pessoas aguarda você marcar quem participou desta turma.",
+    titulo: `${pendencia.etapa}: ${treinamento.titulo} · ${rotuloTurma(turma)}`,
+    texto: `A Gestão de Pessoas aguarda você: ${pendencia.etapa.toLowerCase()} desta turma.`,
     linkPortal: `/treinamentos/gerenciar/lista/${turma.id}`,
     lido: false,
-    enviarEmail: true,
+    enviarEmail: false,
     criadoEmUtc: agoraUtc,
   };
   return { turma: turmaAtualizada, aviso };

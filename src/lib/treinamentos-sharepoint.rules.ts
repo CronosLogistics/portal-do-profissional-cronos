@@ -1,17 +1,22 @@
 import { normalizarEmail } from "./departamentos.rules";
 import { gerarTurmasEPresencas } from "./treinamentos-cadastro.rules";
+import { rotuloInstrutores, separarEmails } from "./treinamentos.rules";
 import {
+  ANALISES_CONHECIMENTO,
   AVALIACAO_GERAL,
   CLASSIFICACOES_TREINAMENTO,
+  METODOLOGIAS_CADASTRO,
+  type DetalhesAgendamento,
+  type DetalhesCadastro,
   CODIGOS_TURMA,
   ESCALA_CONCORDANCIA,
+  STATUS_LISTA_TURMA,
   type AgendamentoTreinamento,
   type AvaliacaoGeral,
   type AvaliacaoTreinamento,
   type ClassificacaoTreinamento,
   type CodigoTurma,
   type Concordancia,
-  type ConfirmacaoVideoAula,
   type FormatoTreinamento,
   type PontuacaoSemestral,
   type PresencaHistorico,
@@ -21,6 +26,7 @@ import {
   type RegistroAuditoriaManual,
   type SituacaoAgendamento,
   type StatusAprovacaoAgendamento,
+  type StatusListaTurma,
   type TreinamentoCatalogo,
   type TurmaPresenca,
 } from "./treinamentos-types";
@@ -111,15 +117,35 @@ const FORMATO_PARA_SP: Record<FormatoTreinamento, string> = { Presencial: "Prese
 // 01 - Treinamentos
 // ---------------------------------------------------------------------------
 
+const escolha = <T extends string>(valor: unknown, opcoes: readonly T[], padrao: T): T => {
+  const t = texto(valor);
+  return (opcoes as readonly string[]).includes(t) ? (t as T) : padrao;
+};
+
+function detalhesDoItem(f: Record<string, unknown>): DetalhesCadastro {
+  const reciclagem = texto(f["NecessitaReciclagem_x003f_"]) === "Sim";
+  return {
+    resultadoEsperado: texto(f["ResultadoEsperado"]),
+    localInstituicao: texto(f["Local_x002f_Institui_x00e7__x00e"]),
+    localRealizacao: texto(f["LocaldeRealiza_x00e7__x00e3_o"]),
+    metodologia: escolha(f["Qualametodologiaqueser_x00e1_uti"], METODOLOGIAS_CADASTRO, "N/A"),
+    preRequisitos: texto(f["Otreinamentopossuipr_x00e9__x002"]) === "Sim" ? texto(f["Seotreinamentopossuipr_x00e9__x0"]) || "Sim" : null,
+    analiseConhecimento: escolha(f["NecessitaAn_x00e1_lisedeConhecim"], ANALISES_CONHECIMENTO, "Pendente de validação"),
+    prazoReciclagem: reciclagem ? numero(f["Prazodereciclagem"]) ?? 0 : null,
+  };
+}
+
 export function treinamentoDoItem(item: ItemSp, usuarios: UsuariosSp, complemento: ComplementoCadastro = {}): TreinamentoCatalogo {
   const f = item.fields;
-  const interno = pessoasDoCampo(f["Instrutor_x0020_interno"], usuarios)[0];
-  const externo = texto(f["InstrutorExterno"]);
-  const emailExterno = externo.match(/[^\s;,<>]+@[^\s;,<>]+/)?.[0] ?? "";
+  const internos = pessoasDoCampo(f["Instrutor_x0020_interno"], usuarios);
+  const externoTexto = texto(f["InstrutorExterno"]);
+  const externos = separarEmails(externoTexto);
+  const tipo = texto(f["Externo_x002f_Interno"]);
   const status = texto(f["Status"]);
   const motivo = texto(f["MotivodaReprova_x00e7__x00e3_o"]);
   const link = texto(f["LinkVideoValidacao"]);
   const material = complemento.materialApoioUrl?.trim();
+  const nomeExterno = internos.length === 0 ? complemento.instrutorNome?.trim() : undefined;
   return {
     id: item.id,
     titulo: texto(f["Title"]) || "Treinamento sem nome",
@@ -129,21 +155,43 @@ export function treinamentoDoItem(item: ItemSp, usuarios: UsuariosSp, complement
     setor: complemento.setor?.trim() || "Geral",
     objetivo: texto(f["Objetivo"]),
     conteudoProgramatico: texto(f["PrincipaisT_x00f3_picos"]),
-    instrutorNome: interno?.nome ?? (complemento.instrutorNome?.trim() || (emailExterno ? emailExterno : externo) || "Não informado"),
-    instrutorEmail: interno?.email ?? normalizarEmail(emailExterno),
-    instrutorExterno: !interno,
+    instrutorNome: nomeExterno || rotuloInstrutores(internos.map((i) => i.nome), externos) || externoTexto || "Não informado",
+    instrutorEmail: internos[0]?.email ?? externos[0] ?? "",
+    instrutorExterno: tipo ? tipo === "Externo" : internos.length === 0,
+    instrutoresInternos: internos,
+    instrutoresExternos: externos,
     responsavelEmail: normalizarEmail(complemento.responsavelEmail || usuarios.get(idDe(f["AuthorLookupId"]))?.email || ""),
     ...(link ? { linkVideoValidacao: link } : {}),
     ...(material ? { materialApoioUrl: material } : {}),
+    detalhes: detalhesDoItem(f),
     status: status === "Aprovado" || status === "Reprovado" ? status : "Pendente",
     ...(motivo ? { motivoReprovacao: motivo } : {}),
     criadoEmUtc: instante(f["Created"]) ?? new Date(0).toISOString(),
   };
 }
 
+function camposDosDetalhes(d: DetalhesCadastro): CamposSp {
+  return {
+    ResultadoEsperado: d.resultadoEsperado,
+    Local_x002f_Institui_x00e7__x00e: d.localInstituicao,
+    LocaldeRealiza_x00e7__x00e3_o: d.localRealizacao,
+    Qualametodologiaqueser_x00e1_uti: d.metodologia,
+    Otreinamentopossuipr_x00e9__x002: d.preRequisitos ? "Sim" : "Não",
+    Seotreinamentopossuipr_x00e9__x0: d.preRequisitos ?? "",
+    NecessitaAn_x00e1_lisedeConhecim: d.analiseConhecimento,
+    NecessitaReciclagem_x003f_: d.prazoReciclagem === null ? "Não" : "Sim",
+    Prazodereciclagem: d.prazoReciclagem,
+  };
+}
+
+/** Instrutores internos do cadastro (os antigos guardavam só o principal em `instrutorEmail`). */
+export const instrutoresInternosDe = (t: Pick<TreinamentoCatalogo, "instrutoresInternos" | "instrutorExterno" | "instrutorEmail" | "instrutorNome">): readonly { email: string; nome: string }[] =>
+  t.instrutoresInternos ?? (!t.instrutorExterno && t.instrutorEmail ? [{ email: t.instrutorEmail, nome: t.instrutorNome }] : []);
+
 /** Campos graváveis do cadastro. `idUsuario` devolve o ID de pesquisa do e-mail na lista de usuários do site. */
 export function camposDoTreinamento(t: TreinamentoCatalogo, idUsuario: (email: string) => number | undefined): CamposSp {
-  const interno = !t.instrutorExterno && t.instrutorEmail ? idUsuario(t.instrutorEmail) : undefined;
+  const internos = instrutoresInternosDe(t).map((i) => idUsuario(i.email)).filter((id): id is number => id !== undefined);
+  const externos = t.instrutoresExternos ? t.instrutoresExternos.join(";") : t.instrutorExterno ? t.instrutorEmail || t.instrutorNome : "";
   return {
     Title: t.titulo,
     TempodeDura_x00e7__x00e3_o: t.duracaoHoras,
@@ -154,14 +202,15 @@ export function camposDoTreinamento(t: TreinamentoCatalogo, idUsuario: (email: s
     Formato: FORMATO_PARA_SP[t.formato],
     Status: t.status,
     MotivodaReprova_x00e7__x00e3_o: t.motivoReprovacao ?? "",
-    InstrutorExterno: t.instrutorExterno ? t.instrutorEmail || t.instrutorNome : "",
+    InstrutorExterno: externos,
     "Instrutor_x0020_internoLookupId@odata.type": "Collection(Edm.Int32)",
-    Instrutor_x0020_internoLookupId: interno === undefined ? [] : [interno],
+    Instrutor_x0020_internoLookupId: internos,
     LinkVideoValidacao: t.linkVideoValidacao ?? "",
+    ...(t.detalhes ? camposDosDetalhes(t.detalhes) : {}),
   };
 }
 
-/** Colunas obrigatórias da lista 01 que a tela do portal não pergunta: entram só na criação. */
+/** Valores das colunas obrigatórias da lista 01 para cadastros sem `detalhes`: entram só na criação. */
 export function camposPadraoNovoTreinamento(t: TreinamentoCatalogo): CamposSp {
   const local = t.formato === "Vídeo aula" || t.formato === "Online (Teams)" ? "Online" : "Cronos Logistics";
   return {
@@ -217,6 +266,10 @@ export function agendamentoDoItem(
       ? treinamento.formato
       : precisaLink === "Só online" ? "Online (Teams)" : precisaLink === "Sim" ? "Híbrido" : "Presencial";
   const duracaoMs = Math.max(0.25, treinamento?.duracaoHoras ?? 1) * 3_600_000;
+  // A modalidade escolhida no agendamento vale mais que o formato do cadastro.
+  const modalidade: PropostaTurma["modalidadeTeams"] = video
+    ? "nao"
+    : precisaLink === "Só online" ? "online" : precisaLink === "Sim" ? "hibrido" : precisaLink === "Não" ? "nao" : MODALIDADE[formato];
 
   const turmas: PropostaTurma[] = [];
   for (const coluna of COLUNAS_TURMA) {
@@ -232,8 +285,8 @@ export function agendamentoDoItem(
       codigo: coluna.codigo,
       inicioUtc,
       fimUtc,
-      ...(sala && (formato === "Presencial" || formato === "Híbrido") ? { sala } : {}),
-      modalidadeTeams: MODALIDADE[formato],
+      ...(sala && !video ? { sala } : {}),
+      modalidadeTeams: modalidade,
       participantesEmails: [...new Set(participantes)],
     });
   }
@@ -241,6 +294,15 @@ export function agendamentoDoItem(
   const mensagem = texto(f["CorpoEmailVideo"]);
   const prazo = instante(f["PrazoVideo"]);
   const motivo = texto(f["Motivodareprova_x00e7__x00e3_o"]);
+  const departamentosIds = Array.isArray(f["Departamento"])
+    ? (f["Departamento"] as unknown[]).map((d) => (d && typeof d === "object" ? idDe((d as Record<string, unknown>)["LookupId"]) : "")).filter(Boolean)
+    : [];
+  const detalhes: DetalhesAgendamento = {
+    analiseConhecimento: texto(f["H_x00e1_necessidadedeAn_x00e1_li"]) === "Sim",
+    reciclagemPrevistaUtc: texto(f["NecessidadedeReciclagem"]) === "Sim" ? instante(f["DataPrevistaparaReciclagem"]) ?? null : null,
+    departamentosIds,
+    todaEmpresa: video && texto(f["Aplica_x00e7__x00e3_oatodaaempre"]) === "Sim",
+  };
   return {
     id: item.id,
     treinamentoId: idDe(f["TreinamentoLookupId"]),
@@ -252,6 +314,7 @@ export function agendamentoDoItem(
     turmas,
     ...(video && mensagem ? { mensagemVideoAula: mensagem } : {}),
     ...(video && prazo ? { prazoVideoAulaUtc: prazo } : {}),
+    detalhes,
     ...(motivo ? { motivoReprovacaoOuCancelamento: motivo } : {}),
     criadoEmUtc,
   };
@@ -306,6 +369,16 @@ export function camposDoAgendamento(agendamento: AgendamentoTreinamento, titulo:
     campos[`${coluna.pessoas}LookupId@odata.type`] = "Collection(Edm.Int32)";
     campos[`${coluna.pessoas}LookupId`] = (turma?.participantesEmails ?? []).map(idDaPessoa).filter((id): id is number => id !== undefined);
     campos[`${coluna.sala}LookupId`] = turma?.sala ? resolver.idSala(turma.sala) ?? null : null;
+  }
+  const d = agendamento.detalhes;
+  if (d) {
+    campos["H_x00e1_necessidadedeAn_x00e1_li"] = d.analiseConhecimento ? "Sim" : "Não";
+    campos["NecessidadedeReciclagem"] = d.reciclagemPrevistaUtc ? "Sim" : "Não";
+    campos["DataPrevistaparaReciclagem"] = d.reciclagemPrevistaUtc;
+    campos["DepartamentoLookupId@odata.type"] = "Collection(Edm.Int32)";
+    campos["DepartamentoLookupId"] = d.departamentosIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+    campos["Aplica_x00e7__x00e3_oatodaaempre"] = video && d.todaEmpresa ? "Sim" : "Não";
+    campos["DataSugerida_x0028_todaempresa_x"] = video && d.todaEmpresa ? agendamento.criadoEmUtc : null;
   }
   return { campos, semCadastro: [...new Set(semCadastro)] };
 }
@@ -441,18 +514,6 @@ export function camposDaAvaliacao(a: AvaliacaoTreinamento, idParticipante: numbe
   };
 }
 
-export function camposDaConfirmacaoVideo(c: ConfirmacaoVideoAula, titulo: string, idParticipante: number | undefined): CamposSp {
-  return {
-    Title: titulo,
-    ...(idParticipante === undefined ? {} : { ParticipanteLookupId: idParticipante }),
-    AgendamentoId: Number(c.agendamentoId),
-    Resposta: c.assistiuIntegralmente ? "Sim" : "Não",
-    DataResposta: c.respondidoEmUtc,
-    EmailParticipante: normalizarEmail(c.participanteEmail),
-    Situacao: "Dentro do prazo",
-  };
-}
-
 export function pontuacaoDoItem(item: ItemSp, usuarios: UsuariosSp): PontuacaoSemestral | null {
   const f = item.fields;
   const titulo = texto(f["Title"]);
@@ -475,16 +536,59 @@ export function comIdsDefinitivos<G extends { turmas: readonly TurmaPresenca[]; 
   };
 }
 
+// ---------------------------------------------------------------------------
+// Anexos - Treinamento: a lista de presença de cada turma (o Status é a etapa da turma)
+// ---------------------------------------------------------------------------
+
+export type AnexoTurma = { id: string; agendamentoId: string; codigoTurma: CodigoTurma; status: StatusListaTurma; prazoParticipantesUtc?: string };
+
+const STATUS_ANTIGOS: Readonly<Record<string, StatusListaTurma>> = {
+  "Aguardando turma": "Pendente",
+  "Aguardando envio": "Aguardando conferência",
+  "Com a GP": "Aguardando GP",
+  Finalizada: "Finalizado",
+};
+
+/** Etapa gravada no banco do portal antes dos fluxos (nomes antigos) ou vinda do SharePoint. */
+export function normalizarStatusLista(valor: unknown): StatusListaTurma {
+  const t = texto(valor);
+  if ((STATUS_LISTA_TURMA as readonly string[]).includes(t)) return t as StatusListaTurma;
+  return STATUS_ANTIGOS[t] ?? "Pendente";
+}
+
+/** "Turma 1" (Anexos) ou "T1" (Presença) viram o código da turma. */
+export function codigoDaTurma(valor: unknown): CodigoTurma | null {
+  const t = texto(valor).replace(/^turma\s*/i, "T").toUpperCase();
+  return (CODIGOS_TURMA as readonly string[]).includes(t) ? (t as CodigoTurma) : null;
+}
+
+export function anexoDoItem(item: ItemSp): AnexoTurma | null {
+  const f = item.fields;
+  const agendamentoId = idDe(f["Solicita_x00e7__x00e3_odeTreinamLookupId"]);
+  const codigoTurma = codigoDaTurma(f["Turma"]);
+  if (!agendamentoId || !codigoTurma) return null;
+  const prazo = instante(f["PrazoParticipantes"]);
+  return { id: item.id, agendamentoId, codigoTurma, status: normalizarStatusLista(f["Status"]), ...(prazo ? { prazoParticipantesUtc: prazo } : {}) };
+}
+
 /**
  * Turmas de todos os agendamentos aprovados. As que o portal já gravou valem como estão; as demais (agendamentos
  * aprovados antes do portal) são derivadas da proposta, e ficam finalizadas quando a lista 02 já diz Finalizado.
+ * Quando a turma tem item em Anexos - Treinamento, a etapa e o prazo das assinaturas vêm de lá (os fluxos os mudam).
  */
 export function montarTurmas(entrada: {
   agendamentos: readonly AgendamentoTreinamento[];
   links: Readonly<Record<string, Partial<Record<CodigoTurma, string>>>>;
   gravadas: readonly TurmaPresenca[];
   diretorio: readonly ProfissionalRef[];
+  anexos?: readonly AnexoTurma[];
 }): TurmaPresenca[] {
+  const anexos = new Map<string, AnexoTurma>();
+  for (const anexo of entrada.anexos ?? []) {
+    const chave = idTurma(anexo.agendamentoId, anexo.codigoTurma);
+    const atual = anexos.get(chave);
+    if (!atual || Number(anexo.id) > Number(atual.id)) anexos.set(chave, anexo);
+  }
   const turmas: TurmaPresenca[] = [];
   for (const agendamento of entrada.agendamentos) {
     const gravadas = entrada.gravadas.filter((t) => t.agendamentoId === agendamento.id);
@@ -492,10 +596,18 @@ export function montarTurmas(entrada: {
     if (agendamento.situacao === "Cancelado" && gravadas.length === 0) continue;
     const derivadas = gerarTurmasEPresencas({ agendamento, turmasExistentes: [], presencasExistentes: [], diretorio: entrada.diretorio, agoraUtc: agendamento.criadoEmUtc, novoId: () => "" }).turmas;
     for (const derivada of derivadas) {
+      const id = idTurma(agendamento.id, derivada.codigoTurma);
       const gravada = gravadas.find((t) => t.codigoTurma === derivada.codigoTurma);
       const link = entrada.links[agendamento.id]?.[derivada.codigoTurma];
-      const base: TurmaPresenca = { ...(gravada ?? derivada), id: idTurma(agendamento.id, derivada.codigoTurma), ...(link ? { linkReuniaoTeams: link } : {}) };
-      turmas.push(agendamento.situacao === "Finalizado" && base.statusLista !== "Finalizada" ? { ...base, statusLista: "Finalizada" } : base);
+      const anexo = derivada.formato === "Vídeo aula" ? undefined : anexos.get(id);
+      const origem = gravada ?? derivada;
+      let base: TurmaPresenca = { ...origem, id, statusLista: normalizarStatusLista(origem.statusLista), ...(link ? { linkReuniaoTeams: link } : {}) };
+      if (anexo) {
+        base = { ...base, anexoId: anexo.id, statusLista: anexo.status, ...(anexo.prazoParticipantesUtc ? { prazoConfirmacaoUtc: anexo.prazoParticipantesUtc } : {}) };
+      } else if (agendamento.situacao === "Finalizado" && base.statusLista !== "Finalizado") {
+        base = { ...base, statusLista: "Finalizado" };
+      }
+      turmas.push(base);
     }
   }
   return turmas;

@@ -41,11 +41,11 @@ describe("relatório de presença (T11)", () => {
     );
   });
 
-  it("conta quem faltou sem responder dentro do prazo", () => {
+  it("presencial: falta é a desmarcação do responsável e não conta como sem resposta (isso é da vídeo aula)", () => {
     const r = montarRelatorioPresenca(DADOS, "todos", PESSOAS.gabriela.email, { treinamentoId: "trn-007" }, AGORA);
-    // Expedição T1 finalizada: Diego C, Elisa C, Fábio F(sem resposta).
-    expect(r.indicadores.percentualSemRespostaNoPrazo).toBeCloseTo(1 / 3, 5);
-    expect(r.porDepartamento.find((l) => l.departamento === "Tecnologia")).toMatchObject({ faltaram: 1, semResposta: 1 });
+    // Expedição T1 finalizada: Diego e Elisa compareceram; Fábio foi desmarcado pelo responsável.
+    expect(r.indicadores.percentualSemRespostaNoPrazo).toBe(0);
+    expect(r.porDepartamento.find((l) => l.departamento === "Tecnologia")).toMatchObject({ faltaram: 1, semResposta: 0 });
   });
 
   it("filtra por departamento, classificação e mês, sem esconder as opções", () => {

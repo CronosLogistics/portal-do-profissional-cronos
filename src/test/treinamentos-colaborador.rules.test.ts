@@ -5,8 +5,9 @@ import {
 } from "@/lib/mocks/treinamentos-mock";
 import { blocoData, dataCompleta, faixaHorario, horaBrasilia, rotuloAte, rotuloDuracao, rotuloPrazo } from "@/lib/treinamentos-formato";
 import {
-  FILTRO_TODOS, FILTRO_VIDEO_AULA, ORIGEM_SHAREPOINT_TREINAMENTOS, aplicarRespostaPresenca, estadoConfirmacao, extrairLinkVideo, filtrarCatalogo,
-  montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, normalizarLinkSharePoint, opcoesCatalogo, prepararMensagemVideo, quando,
+  FILTRO_TODOS, FILTRO_VIDEO_AULA, ORIGEM_SHAREPOINT_TREINAMENTOS, estadoConfirmacao, extrairLinkVideo, filtrarCatalogo,
+  montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, normalizarLinkSharePoint, opcoesCatalogo,
+  pedidoDoParticipante, prepararMensagemVideo, quando,
   type DadosTreinamentos,
 } from "@/lib/treinamentos-colaborador.rules";
 import { ehTreinamentoDeCatalogo } from "@/lib/treinamentos.rules";
@@ -59,9 +60,9 @@ describe("formatação no horário de Brasília", () => {
 describe("T1 · Meus treinamentos", () => {
   const visao = montarVisaoMeusTreinamentos(DADOS, ANA, AGORA);
 
-  it("lista as pendências por prazo: presença de hoje e vídeo aula", () => {
+  it("lista as pendências por prazo: assinatura de hoje e vídeo aula", () => {
     expect(visao.pendencias.map((p) => [p.tipo, p.turmaId])).toEqual([["PRESENCA", "tur-001"], ["VIDEO_AULA", "tur-005"]]);
-    expect(visao.pendencias[0]).toMatchObject({ rotulo: "Prazo: hoje, 15h00", urgente: true, titulo: "Confirme sua presença" });
+    expect(visao.pendencias[0]).toMatchObject({ rotulo: "Prazo: hoje, 15h00", urgente: true, titulo: "Assine sua presença" });
     expect(visao.pendencias[0]?.texto).toContain("Excel Avançado · Turma 1. Terminou ontem às 15h00");
     expect(visao.pendencias[1]).toMatchObject({ rotulo: "Até 12/12", urgente: false });
   });
@@ -102,12 +103,30 @@ describe("T1 · Meus treinamentos", () => {
     expect(depois.pendencias.map((p) => p.turmaId)).toEqual(["tur-005"]);
   });
 
-  it("sem marcação do responsável a presença não vira pendência", () => {
-    const semMarcacao: DadosTreinamentos = {
+  it("quem o responsável marcou como ausente não recebe pedido de assinatura", () => {
+    const ausente: DadosTreinamentos = {
       ...DADOS,
-      presencas: PRESENCAS.map((p) => (p.id === "pre-001" ? { ...p, marcadoPeloResponsavel: false } : p)),
+      presencas: PRESENCAS.map((p) => (p.id === "pre-001" ? { ...p, marcadoPeloResponsavel: false, presenca: "Faltou" } : p)),
     };
-    expect(montarVisaoMeusTreinamentos(semMarcacao, ANA, AGORA).pendencias.map((p) => p.turmaId)).toEqual(["tur-005"]);
+    expect(montarVisaoMeusTreinamentos(ausente, ANA, AGORA).pendencias.map((p) => p.turmaId)).toEqual(["tur-005"]);
+  });
+
+  it("a pendência de presença só aparece depois que a turma passou e o responsável enviou a lista", () => {
+    // Comunicação Assertiva terminou hoje e ainda aguarda o responsável marcar quem participou.
+    expect(montarVisaoMeusTreinamentos(DADOS, CARLA, AGORA).pendencias.some((p) => p.turmaId === "tur-011")).toBe(false);
+    expect(montarHistorico(DADOS, CARLA, AGORA).linhas.find((l) => l.turmaId === "tur-011")?.situacao).toBe("aguardando-responsavel");
+    const enviada: DadosTreinamentos = {
+      ...DADOS,
+      turmas: TURMAS.map((t) => (t.id === "tur-011" ? { ...t, statusLista: "Aguardando participantes" as const } : t)),
+      presencas: PRESENCAS.map((p) => (p.id === "pre-036" ? { ...p, presenca: "Compareceu" as const, marcadoPeloResponsavel: true } : p)),
+    };
+    expect(montarVisaoMeusTreinamentos(enviada, CARLA, AGORA).pendencias.find((p) => p.turmaId === "tur-011")).toMatchObject({ titulo: "Assine sua presença" });
+  });
+
+  it("turma só online não tem assinatura", () => {
+    const soOnline: DadosTreinamentos = { ...DADOS, turmas: TURMAS.map((t) => (t.id === "tur-001" ? { ...t, formato: "Online (Teams)" as const } : t)) };
+    expect(montarVisaoMeusTreinamentos(soOnline, ANA, AGORA).pendencias.map((p) => p.turmaId)).toEqual(["tur-005"]);
+    expect(montarDetalhePresenca(DADOS, CARLA, "tur-012", AGORA)).toMatchObject({ tipo: "online", estado: "indisponivel" });
   });
 });
 
@@ -241,33 +260,43 @@ describe("T2/T3 · Confirmar presença e vídeo aula", () => {
     expect(montarDetalhePresenca(DADOS, ANA, "tur-inexistente", AGORA)).toBeNull();
   });
 
-  it("estadoConfirmacao: resposta prevalece, depois prazo, depois lista", () => {
-    const base = { formato: "Presencial", statusLista: "Aguardando participantes", prazoUtc: "2026-12-05T18:00:00.000Z", marcadoPeloResponsavel: true, resposta: "Sem resposta" } as const;
+  it("estadoConfirmacao: assinou prevalece; só quem está como Compareceu assina, na etapa e no prazo", () => {
+    const base = { formato: "Presencial", statusLista: "Aguardando participantes", prazoUtc: "2026-12-05T18:00:00.000Z", marcadoPeloResponsavel: true, resposta: "Sem resposta", presenca: "Compareceu" } as const;
     expect(estadoConfirmacao(base, AGORA)).toBe("pendente");
     expect(estadoConfirmacao({ ...base, resposta: "Sim" }, "2027-01-01T00:00:00.000Z")).toBe("sim");
     expect(estadoConfirmacao(base, "2026-12-05T18:00:00.000Z")).toBe("encerrado");
-    expect(estadoConfirmacao({ ...base, marcadoPeloResponsavel: false }, AGORA)).toBe("indisponivel");
-    expect(estadoConfirmacao({ ...base, formato: "Vídeo aula", statusLista: "Aguardando turma", marcadoPeloResponsavel: false }, AGORA)).toBe("pendente");
+    expect(estadoConfirmacao({ ...base, statusLista: "Aguardando conferência" }, AGORA)).toBe("encerrado");
+    expect(estadoConfirmacao({ ...base, presenca: "Faltou", marcadoPeloResponsavel: false }, AGORA)).toBe("indisponivel");
+    expect(estadoConfirmacao({ ...base, statusLista: "Aguardando responsável", presenca: "Pendente" }, AGORA)).toBe("indisponivel");
+    expect(estadoConfirmacao({ ...base, formato: "Online (Teams)" }, AGORA)).toBe("indisponivel");
+    expect(estadoConfirmacao({ ...base, formato: "Vídeo aula", statusLista: "Pendente", marcadoPeloResponsavel: false, presenca: "Pendente" }, AGORA)).toBe("pendente");
   });
 
-  it("responder Sim vira Compareceu e Não vira Faltou, sem alterar os dados originais", () => {
-    const sim = aplicarRespostaPresenca(DADOS, ANA, "tur-001", "Sim", AGORA);
-    const nao = aplicarRespostaPresenca(DADOS, ANA, "tur-001", "Nao", AGORA);
-    expect("presenca" in sim && sim.presenca).toMatchObject({ respostaParticipante: "Sim", presenca: "Compareceu", dataRespostaUtc: AGORA, validadoPelaGp: false });
-    expect("presenca" in nao && nao.presenca).toMatchObject({ respostaParticipante: "Nao", presenca: "Faltou" });
+  it("assinar vira o pedido ao fluxo de presença com o e-mail da sessão, sem alterar os dados", () => {
+    expect(pedidoDoParticipante(DADOS, ` ${ANA.toUpperCase()} `, "tur-001", "Sim", AGORA)).toEqual({
+      tipo: "assinar", turmaId: "tur-001", pedido: { acao: "assinar", anexoId: "anx-001", email: ANA },
+    });
+    expect(pedidoDoParticipante(DADOS, ANA, "tur-001", "Nao", AGORA)).toEqual({ erro: "A lista de presença só aceita a sua assinatura." });
     expect(PRESENCAS.find((p) => p.id === "pre-001")?.respostaParticipante).toBe("Sem resposta");
   });
 
-  it("vídeo aula: assistiu vira Compareceu", () => {
-    const resultado = aplicarRespostaPresenca(DADOS, ANA, "tur-005", "Sim", AGORA);
-    expect("presenca" in resultado && resultado.presenca.presenca).toBe("Compareceu");
+  it("vídeo aula vira a confirmação ao fluxo, com o título do treinamento", () => {
+    expect(pedidoDoParticipante(DADOS, ANA, "tur-005", "Sim", AGORA)).toEqual({
+      tipo: "video", turmaId: "tur-005", agendamentoId: "agd-004", email: ANA, assistiu: true, treinamento: "Integração de Segurança",
+    });
+    expect(pedidoDoParticipante(DADOS, ANA, "tur-005", "Nao", AGORA)).toMatchObject({ tipo: "video", assistiu: false });
   });
 
-  it("recusa resposta repetida, fora do prazo, sem marcação e de quem não participa", () => {
-    expect(aplicarRespostaPresenca(DADOS, CARLA, "tur-001", "Sim", AGORA)).toEqual({ erro: "Você já respondeu a esta confirmação." });
-    expect(aplicarRespostaPresenca(DADOS, ANA, "tur-001", "Sim", "2026-12-04T18:00:00.000Z")).toEqual({ erro: "O prazo para responder terminou." });
-    expect(aplicarRespostaPresenca(DADOS, ANA, "tur-003", "Sim", AGORA)).toEqual({ erro: "O responsável ainda não confirmou a lista desta turma." });
-    expect(aplicarRespostaPresenca(DADOS, FABIO, "tur-002", "Sim", AGORA)).toEqual({ erro: "Treinamento não encontrado para você." });
+  it("recusa assinatura repetida, fora do prazo, sem marcação, sem item em Anexos e de quem não participa", () => {
+    expect(pedidoDoParticipante(DADOS, CARLA, "tur-001", "Sim", AGORA)).toEqual({ erro: "Você já assinou esta lista de presença." });
+    expect(pedidoDoParticipante(DADOS, BRUNO, "tur-005", "Sim", AGORA)).toEqual({ erro: "Você já respondeu a esta confirmação." });
+    expect(pedidoDoParticipante(DADOS, ANA, "tur-001", "Sim", "2026-12-04T18:00:00.000Z")).toEqual({ erro: "O prazo para assinar terminou. O responsável conclui a conferência." });
+    const indisponivel = { erro: "A assinatura só abre depois que a turma passa e o responsável marca você como presente." };
+    expect(pedidoDoParticipante(DADOS, ANA, "tur-003", "Sim", AGORA)).toEqual(indisponivel);
+    expect(pedidoDoParticipante(DADOS, PESSOAS.elisa.email, "tur-001", "Sim", AGORA)).toEqual(indisponivel);
+    expect(pedidoDoParticipante(DADOS, FABIO, "tur-002", "Sim", AGORA)).toEqual({ erro: "Treinamento não encontrado para você." });
+    const semAnexo: DadosTreinamentos = { ...DADOS, turmas: TURMAS.map((t) => (t.id === "tur-001" ? (({ anexoId: _anexo, ...resto }) => resto)(t) : t)) };
+    expect(pedidoDoParticipante(semAnexo, ANA, "tur-001", "Sim", AGORA)).toMatchObject({ erro: expect.stringContaining("ainda não foi criada") });
   });
 
   it("extrairLinkVideo aceita só https e atalhos relativos do SharePoint", () => {

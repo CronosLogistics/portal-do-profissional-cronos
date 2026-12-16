@@ -5,22 +5,22 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { normalizarEmail } from "./departamentos.rules";
 import {
-  aplicarRespostaPresenca,
   montarCatalogo,
   montarDetalheAvaliacao,
   montarDetalhePresenca,
   montarHistorico,
   montarVisaoMeusTreinamentos,
+  pedidoDoParticipante,
   type CartaoCatalogo,
   type DetalheAvaliacao,
   type DetalhePresenca,
   type VisaoHistorico,
   type VisaoMeusTreinamentos,
 } from "./treinamentos-colaborador.rules";
-import { atualizarAvisos, agoraUtc, avisosTreinamento, dadosTreinamentos, emailEfetivo, gravarAvaliacao, gravarRespostaPresenca, proximoId } from "./treinamentos-fonte";
+import { acionarFluxo, atualizarAvisos, agoraUtc, avisosTreinamento, dadosTreinamentos, emailEfetivo, gravarAvaliacao, proximoId } from "./treinamentos-fonte";
 import { marcarAvisosComoLidos, montarCentralAvisos, type CentralAvisos } from "./treinamentos-avisos.rules";
 import { dataBrasilia, validarAvaliacao } from "./treinamentos.rules";
-import { AVALIACAO_GERAL, ESCALA_CONCORDANCIA, type AvaliacaoTreinamento, type ConfirmacaoVideoAula } from "./treinamentos-types";
+import { AVALIACAO_GERAL, ESCALA_CONCORDANCIA, type AvaliacaoTreinamento } from "./treinamentos-types";
 
 type ContextoServidor = { supabase: SupabaseClient<Database>; userId: string };
 
@@ -68,24 +68,28 @@ export const detalhePresenca = createServerFn({ method: "GET" })
     return montarDetalhePresenca(await dadosTreinamentos(), email, data.turmaId, await agoraUtc());
   });
 
-/** Sim/Não do participante (T2) ou "assisti o vídeo inteiro" (T3). Prazo e status da lista são conferidos no servidor. */
+export type RespostaRegistrada = { detalhe: DetalhePresenca; mensagem: string };
+
+/**
+ * Assinar a presença (presencial e presencial + Teams) ou confirmar a vídeo aula. O e-mail enviado ao fluxo é o da
+ * sessão, que vale como assinatura; prazo, etapa da lista e convite são conferidos aqui e de novo pelo fluxo.
+ */
 export const responderPresenca = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => turmaSchema.extend({ resposta: z.enum(["Sim", "Nao"]) }).parse(input))
-  .handler(async ({ data, context }): Promise<DetalhePresenca> => {
+  .handler(async ({ data, context }): Promise<RespostaRegistrada> => {
     const email = await emailDoColaborador(context);
     const agora = await agoraUtc();
-    const dados = await dadosTreinamentos();
-    const resultado = aplicarRespostaPresenca(dados, email, data.turmaId, data.resposta, agora);
+    const resultado = pedidoDoParticipante(await dadosTreinamentos(), email, data.turmaId, data.resposta, agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
-    const video = dados.turmas.find((turma) => turma.id === data.turmaId)?.formato === "Vídeo aula";
-    const confirmacao: ConfirmacaoVideoAula | undefined = video
-      ? { id: proximoId("vid"), agendamentoId: resultado.presenca.agendamentoId, turmaId: data.turmaId, participanteEmail: email, assistiuIntegralmente: data.resposta === "Sim", respondidoEmUtc: agora }
-      : undefined;
-    await gravarRespostaPresenca(resultado.presenca, confirmacao);
+    if (resultado.tipo === "assinar") await acionarFluxo({ fluxo: "presencaTurma", pedido: resultado.pedido });
+    else await acionarFluxo({ fluxo: "confirmacaoVideo", email: resultado.email, agendamentoId: resultado.agendamentoId, assistiu: resultado.assistiu, treinamento: resultado.treinamento });
     const atualizado = montarDetalhePresenca(await dadosTreinamentos(), email, data.turmaId, agora);
     if (!atualizado) throw new Error("Não foi possível confirmar sua resposta.");
-    return atualizado;
+    return {
+      detalhe: atualizado,
+      mensagem: resultado.tipo === "assinar" ? "Assinatura enviada. Ela aparece na lista de presença em instantes." : "Resposta enviada. Ela aparece aqui em instantes.",
+    };
   });
 
 export const detalheAvaliacao = createServerFn({ method: "GET" })

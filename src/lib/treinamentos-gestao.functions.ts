@@ -14,6 +14,8 @@ import {
 } from "./treinamentos-gestao.rules";
 import { montarRelatorioPresenca, type RelatorioPresenca } from "./treinamentos-relatorios.rules";
 import {
+  acionarDepoisDeGravar,
+  acionarFluxo,
   agoraUtc,
   dadosTreinamentos,
   diretorioProfissionais,
@@ -67,9 +69,11 @@ export const decidirCadastroGp = createServerFn({ method: "POST" })
       data.decisao === "aprovar" ? { tipo: "aprovar" } : { tipo: "reprovar", motivo: data.motivo ?? "" },
     );
     if ("erro" in resultado) throw new Error(resultado.erro);
-    await gravarTreinamento(resultado.treinamento);
+    const id = await gravarTreinamento(resultado.treinamento);
     await gravarAvisos([avisoDeDecisaoCadastro({ treinamento: resultado.treinamento, agoraUtc: await agoraUtc(), novoId: proximoId })]);
-    return { mensagem: data.decisao === "aprovar" ? "Cadastro aprovado. O responsável já pode agendar turmas." : "Cadastro reprovado. O responsável vê o motivo." };
+    const decisao = data.decisao === "aprovar" ? "aprovado" : "reprovado";
+    await acionarDepoisDeGravar({ fluxo: "aprovacaoCadastro", treinamentoId: id, email: ctx.email }, `O cadastro foi ${decisao}`);
+    return { mensagem: data.decisao === "aprovar" ? "Cadastro aprovado. O responsável já pode agendar turmas e recebe o e-mail de aprovação." : "Cadastro reprovado. O responsável vê o motivo e recebe o e-mail." };
   });
 
 export const aprovarAgendamentoGp = createServerFn({ method: "POST" })
@@ -113,20 +117,25 @@ export const devolverAgendamentoGp = createServerFn({ method: "POST" })
     return { mensagem: "Agendamento devolvido ao responsável com o motivo." };
   });
 
-export const finalizarTreinamentoGp = createServerFn({ method: "POST" })
+export const finalizarTurmaGp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ turmaId: idSchema, direto: z.boolean().optional() }).parse(input))
+  .inputValidator((input) => z.object({ turmaId: idSchema }).parse(input))
   .handler(async ({ data, context }): Promise<ResultadoAcaoGestao> => {
     const ctx = await contextoDaGestao(context);
     const agora = await agoraUtc();
     const dados = await dadosTreinamentos();
-    const resultado = finalizarTurma(dados, ctx.perfil, await diretorioProfissionais(), { email: ctx.email, nome: ctx.nome }, data.turmaId, agora, data.direto === true);
+    const resultado = finalizarTurma(dados, ctx.perfil, { email: ctx.email, nome: ctx.nome }, data.turmaId, agora);
     if ("erro" in resultado) throw new Error(resultado.erro);
-    await gravarFinalizacao(resultado);
+    if (resultado.tipo === "fluxo") await acionarFluxo({ fluxo: "presencaTurma", pedido: resultado.pedido });
+    else await gravarFinalizacao(resultado);
     const agendamento = dados.agendamentos.find((a) => a.id === resultado.turma.agendamentoId);
     const treinamento = agendamento && dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
     if (treinamento) await gravarAvisos(avisosDeFinalizacao({ turma: resultado.turma, treinamento, presencas: resultado.presencas, agoraUtc: agora, novoId: proximoId }));
-    return { mensagem: "Treinamento finalizado. A avaliação foi liberada e os pontos entram pela rotina de pontuação." };
+    return {
+      mensagem: resultado.tipo === "fluxo"
+        ? "Turma enviada para finalização. O fluxo valida as presenças, gera o RQ-02-16 e muda a turma para Finalizado em instantes."
+        : "Turma finalizada. A avaliação foi liberada e os pontos entram pela rotina de pontuação.",
+    };
   });
 
 export const lembrarResponsavelGp = createServerFn({ method: "POST" })
@@ -137,7 +146,6 @@ export const lembrarResponsavelGp = createServerFn({ method: "POST" })
     const resultado = lembrarResponsavel(
       await dadosTreinamentos(),
       ctx.perfil,
-      await diretorioProfissionais(),
       { email: ctx.email, nome: ctx.nome },
       data.turmaId,
       await agoraUtc(),

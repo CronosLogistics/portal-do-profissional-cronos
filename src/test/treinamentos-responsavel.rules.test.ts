@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { AGENDAMENTOS, AGORA_REFERENCIA_UTC, AVALIACOES, PESSOAS, PONTUACOES, PRESENCAS, TREINAMENTOS, TURMAS } from "@/lib/mocks/treinamentos-mock";
-import { montarHistorico, montarVisaoMeusTreinamentos, type DadosTreinamentos } from "@/lib/treinamentos-colaborador.rules";
+import type { DadosTreinamentos } from "@/lib/treinamentos-colaborador.rules";
 import {
   agendamentoAntesDaData,
-  aplicarConfirmacaoParticipantes,
   aplicarEnvioParaGp,
   montarListaTurma,
   montarVisaoResponsavel,
+  pedidoDaListaDoResponsavel,
   presencaEfetiva,
   statusListaEfetivo,
 } from "@/lib/treinamentos-responsavel.rules";
-import type { PerfilTreinamento } from "@/lib/treinamentos-types";
+import type { PerfilTreinamento, TurmaPresenca } from "@/lib/treinamentos-types";
 
 const AGORA = AGORA_REFERENCIA_UTC;
 const NOMES = Object.fromEntries(Object.values(PESSOAS).map((pessoa) => [pessoa.email.toLowerCase(), pessoa.nome]));
@@ -29,31 +29,37 @@ const HELENA = PESSOAS.helena.email;
 const DIEGO = PESSOAS.diego.email;
 const BRUNO = PESSOAS.bruno.email;
 const ANA = PESSOAS.ana.email;
-const CARLA = PESSOAS.carla.email;
 
-const aplicar = (dados: DadosTreinamentos, resultado: { turma: DadosTreinamentos["turmas"][number]; presencas: DadosTreinamentos["presencas"] }): DadosTreinamentos => ({
-  ...dados,
-  turmas: dados.turmas.map((t) => (t.id === resultado.turma.id ? resultado.turma : t)),
-  presencas: dados.presencas.map((p) => resultado.presencas.find((nova) => nova.id === p.id) ?? p),
+const comTurma = (turmaId: string, mudancas: Partial<TurmaPresenca>): DadosTreinamentos => ({
+  ...DADOS,
+  turmas: DADOS.turmas.map((t) => (t.id === turmaId ? { ...t, ...mudancas } : t)),
 });
+const semAnexo = (turmaId: string): DadosTreinamentos => ({
+  ...DADOS,
+  turmas: DADOS.turmas.map((t) => (t.id === turmaId ? (({ anexoId: _anexo, ...resto }) => resto)(t) : t)),
+});
+/** Vídeo aula com o prazo já vencido: a conferência do responsável está liberada. */
+const VIDEO_VENCIDO = comTurma("tur-005", { prazoConfirmacaoUtc: "2026-12-01T02:59:00.000Z" });
 
-describe("status efetivo da lista (o tempo move a lista)", () => {
-  it("turma presencial que terminou passa a aguardar o responsável", () => {
-    expect(statusListaEfetivo({ statusLista: "Aguardando turma", formato: "Presencial", fimUtc: "2026-12-04T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-07T14:00:00.000Z" }, AGORA)).toBe("Aguardando responsável");
-    expect(statusListaEfetivo({ statusLista: "Aguardando turma", formato: "Presencial", fimUtc: "2026-12-10T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-11T14:00:00.000Z" }, AGORA)).toBe("Aguardando turma");
+describe("status efetivo da lista (presencial segue o Anexos; vídeo aula segue o prazo)", () => {
+  it("presencial e Teams mostram exatamente o Status do item em Anexos: só os fluxos o mudam", () => {
+    expect(statusListaEfetivo({ statusLista: "Pendente", formato: "Presencial", fimUtc: "2026-12-04T14:00:00.000Z", prazoConfirmacaoUtc: "2026-12-07T14:00:00.000Z" }, AGORA)).toBe("Pendente");
+    expect(statusListaEfetivo({ statusLista: "Aguardando participantes", formato: "Híbrido", fimUtc: "2026-11-25T18:30:00.000Z", prazoConfirmacaoUtc: "2026-11-26T18:30:00.000Z" }, AGORA)).toBe("Aguardando participantes");
   });
 
-  it("prazo vencido leva a lista confirmada a aguardar o envio; vídeo aula nunca aguarda marcação", () => {
-    expect(statusListaEfetivo({ statusLista: "Aguardando participantes", formato: "Presencial", fimUtc: "2026-11-25T18:30:00.000Z", prazoConfirmacaoUtc: "2026-11-26T18:30:00.000Z" }, AGORA)).toBe("Aguardando envio");
-    expect(statusListaEfetivo({ statusLista: "Aguardando turma", formato: "Vídeo aula", fimUtc: "2026-11-01T12:00:00.000Z", prazoConfirmacaoUtc: "2026-12-30T12:00:00.000Z" }, AGORA)).toBe("Aguardando turma");
+  it("vídeo aula: vencido o prazo, a lista aguarda a conferência do responsável", () => {
+    const video = { statusLista: "Aguardando participantes", formato: "Vídeo aula", fimUtc: "2026-11-01T12:00:00.000Z" } as const;
+    expect(statusListaEfetivo({ ...video, prazoConfirmacaoUtc: "2026-12-01T12:00:00.000Z" }, AGORA)).toBe("Aguardando conferência");
+    expect(statusListaEfetivo({ ...video, prazoConfirmacaoUtc: "2026-12-30T12:00:00.000Z" }, AGORA)).toBe("Aguardando participantes");
   });
 
-  it("presença efetiva: sem resposta depois do prazo é Faltou; antes do prazo segue Pendente", () => {
-    const aberta = { statusLista: "Aguardando participantes", formato: "Presencial", prazoConfirmacaoUtc: "2026-12-05T18:00:00.000Z" } as const;
-    const marcado = { presenca: "Pendente", marcadoPeloResponsavel: true, respostaParticipante: "Sem resposta" } as const;
-    expect(presencaEfetiva(aberta, marcado, AGORA)).toBe("Pendente");
-    expect(presencaEfetiva({ ...aberta, prazoConfirmacaoUtc: "2026-12-04T10:00:00.000Z" }, marcado, AGORA)).toBe("Faltou");
-    expect(presencaEfetiva(aberta, { ...marcado, marcadoPeloResponsavel: false }, AGORA)).toBe("Faltou");
+  it("presença efetiva: presencial vale o que o fluxo gravou; vídeo aula sem resposta depois do prazo é Faltou", () => {
+    const presencial = { statusLista: "Aguardando participantes", formato: "Presencial", prazoConfirmacaoUtc: "2026-12-04T10:00:00.000Z" } as const;
+    expect(presencaEfetiva(presencial, { presenca: "Compareceu", marcadoPeloResponsavel: true, respostaParticipante: "Sem resposta" }, AGORA)).toBe("Compareceu");
+    const video = { statusLista: "Aguardando participantes", formato: "Vídeo aula", prazoConfirmacaoUtc: "2026-12-05T18:00:00.000Z" } as const;
+    const semResposta = { presenca: "Pendente", marcadoPeloResponsavel: false, respostaParticipante: "Sem resposta" } as const;
+    expect(presencaEfetiva(video, semResposta, AGORA)).toBe("Pendente");
+    expect(presencaEfetiva({ ...video, prazoConfirmacaoUtc: "2026-12-04T10:00:00.000Z" }, semResposta, AGORA)).toBe("Faltou");
   });
 });
 
@@ -62,7 +68,7 @@ describe("T6 · Meus treinamentos como responsável", () => {
     const visao = montarVisaoResponsavel(DADOS, HELENA, AGORA);
     expect(visao.linhas.map((l) => [l.titulo, l.situacao.chave, l.acao.rotulo])).toEqual([
       ["Comunicação Assertiva", "voce", "Marcar participantes"],
-      ["Procedimento de Expedição", "envio", "Enviar à GP"],
+      ["Procedimento de Expedição", "conferencia", "Concluir conferência"],
       ["Excel Avançado", "part", "Acompanhar"],
       ["Liderança Situacional", "finalizado", "Ver lista"],
     ]);
@@ -74,12 +80,12 @@ describe("T6 · Meus treinamentos como responsável", () => {
     expect(linhas.find((l) => l.titulo === "Liderança Situacional")).toMatchObject({ turmas: "1 turma", proximaData: "25/11" });
   });
 
-  it("avisa que há turma aguardando o responsável, com o link da lista", () => {
+  it("avisa as turmas que aguardam o responsável (marcação e conferência), com o link da mais antiga", () => {
     const aviso = montarVisaoResponsavel(DADOS, HELENA, AGORA).aguardandoVoce;
     expect(aviso).toEqual({
-      titulo: "1 turma aguarda você.",
-      texto: "Comunicação Assertiva · Turma 1 terminou hoje às 11h00: marque quem participou.",
-      turmaId: "tur-011",
+      titulo: "2 turmas aguardam você.",
+      texto: "Procedimento de Expedição · Turma 2: o prazo das assinaturas venceu. Confira a lista e conclua. E mais 1.",
+      turmaId: "tur-009",
     });
     expect(montarVisaoResponsavel(DADOS, BRUNO, AGORA).aguardandoVoce).toBeNull();
   });
@@ -131,51 +137,70 @@ describe("T6 · Meus treinamentos como responsável", () => {
   });
 });
 
-describe("T9 · Lista de participantes", () => {
-  it("etapa 1: tudo marcado por padrão, sem resposta, e o responsável pode confirmar", () => {
+describe("T9 · Lista de presença", () => {
+  it("Aguardando responsável: todos começam marcados e o responsável envia a lista para assinatura", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, HELENA, "tur-011", AGORA)!;
     expect(lista.titulo).toBe("Comunicação Assertiva · Turma 1");
     expect(lista.subtitulo).toBe("04/12 · 09h00 às 11h00 · Sala de Reuniões 1 · 3 participantes");
     expect(lista.status).toEqual({ rotulo: "Aguardando você", tom: "alerta" });
-    expect(lista.acao).toBe("confirmar");
+    expect(lista.acao).toBe("enviar-assinatura");
     expect(lista.podeAgir).toBe(true);
+    expect(lista.soOnline).toBe(false);
     expect(lista.linhas.every((l) => l.marcado && l.resposta.rotulo === "—")).toBe(true);
     expect(lista.etapas.map((e) => e.estado)).toEqual(["atual", "futura", "futura", "futura"]);
-    expect(lista.banner.texto).toContain("A turma terminou hoje às 11h00.");
+    expect(lista.banner.texto).toContain("Enviar lista para assinatura");
   });
 
-  it("etapa 2: respostas dos marcados e prazo para o envio", () => {
+  it("Aguardando participantes: presentes assinando, faltas desmarcadas e prazo das assinaturas", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, HELENA, "tur-001", AGORA)!;
-    expect(lista.status.rotulo).toBe("Participantes confirmando");
+    expect(lista.status.rotulo).toBe("Participantes assinando");
     expect(lista.acao).toBe("aguardar-prazo");
-    expect(lista.liberaEm).toBe("O envio libera em 04/12, 15h00.");
+    expect(lista.liberaEm).toBe("As assinaturas vão até 04/12, 15h00.");
     const respostas = Object.fromEntries(lista.linhas.map((l) => [l.nome, l.resposta.rotulo]));
-    expect(respostas).toMatchObject({ "Ana Souza": "Aguardando", "Carla Mendes": "Sim", "Elisa Prado": "Não" });
+    expect(respostas).toMatchObject({ "Ana Souza": "Aguardando assinatura", "Carla Mendes": "Assinou", "Elisa Prado": "Faltou" });
+    expect(lista.linhas.find((l) => l.nome === "Elisa Prado")!.marcado).toBe(false);
     expect(lista.etapas.map((e) => e.estado)).toEqual(["feita", "atual", "futura", "futura"]);
   });
 
-  it("etapa 3: prazo vencido libera o envio e mostra o resultado final de cada pessoa", () => {
+  it("Aguardando conferência: mostra quem assinou e quem não, e o responsável conclui", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, HELENA, "tur-009", AGORA)!;
-    expect(lista.acao).toBe("enviar");
+    expect(lista.acao).toBe("concluir-conferencia");
     const respostas = Object.fromEntries(lista.linhas.map((l) => [l.nome, l.resposta.rotulo]));
-    expect(respostas).toMatchObject({ "Ana Souza": "Compareceu", "Carla Mendes": "Faltou (sem resposta)" });
+    expect(respostas).toEqual({ "Ana Souza": "Assinou", "Carla Mendes": "Não assinou", "Elisa Prado": "Faltou" });
+    expect(lista.linhas.filter((l) => l.marcado).map((l) => l.nome)).toEqual(["Ana Souza", "Carla Mendes"]);
+    expect(lista.etapas.map((e) => e.estado)).toEqual(["feita", "feita", "atual", "futura"]);
   });
 
-  it("finalizada: desmarcado e respondeu não aparecem como Faltou, sem ação", () => {
+  it("finalizada: só consulta, com quem assinou e quem faltou", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, HELENA, "tur-006", AGORA)!;
     const respostas = Object.fromEntries(lista.linhas.map((l) => [l.nome, l.resposta.rotulo]));
-    expect(respostas).toMatchObject({ "Diego Rocha": "Faltou (desmarcado)", "Carla Mendes": "Faltou (respondeu não)", "Ana Souza": "Compareceu" });
+    expect(respostas).toMatchObject({ "Diego Rocha": "Faltou", "Carla Mendes": "Faltou", "Ana Souza": "Assinou" });
     expect(lista.status.rotulo).toBe("Finalizado");
     expect(lista.acao).toBe("nenhuma");
     expect(lista.etapas.every((e) => e.estado === "feita")).toBe(true);
   });
 
-  it("vídeo aula tem três etapas e não tem marcação", () => {
+  it("só online: duas etapas, sem assinatura", () => {
+    const lista = montarListaTurma(DADOS, RESPONSAVEL, PESSOAS.elisa.email, "tur-012", AGORA)!;
+    expect(lista.soOnline).toBe(true);
+    expect(lista.etapas.map((e) => [e.rotulo, e.estado])).toEqual([["Marcar quem participou", "feita"], ["Finalização pela GP", "atual"]]);
+    const respostas = Object.fromEntries(lista.linhas.map((l) => [l.nome, l.resposta.rotulo]));
+    expect(respostas).toEqual({ "Carla Mendes": "Compareceu", "Diego Rocha": "Compareceu", "Fábio Nunes": "Faltou" });
+  });
+
+  it("vídeo aula tem três etapas, sem marcação, e a conferência libera no fim do prazo", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, DIEGO, "tur-005", AGORA)!;
     expect(lista.video).toBe(true);
     expect(lista.etapas).toHaveLength(3);
     expect(lista.acao).toBe("aguardar-prazo");
     expect(lista.subtitulo).toBe("Vídeo aula · Prazo até 12/12 · 4 participantes");
+    expect(montarListaTurma(VIDEO_VENCIDO, RESPONSAVEL, DIEGO, "tur-005", AGORA)!.acao).toBe("enviar-gp");
+  });
+
+  it("sem item em Anexos - Treinamento não há ação e o responsável é orientado a avisar a GP", () => {
+    const lista = montarListaTurma(semAnexo("tur-011"), RESPONSAVEL, HELENA, "tur-011", AGORA)!;
+    expect(lista.acao).toBe("nenhuma");
+    expect(lista.banner.texto).toContain("ainda não foi criada no SharePoint");
   });
 
   it("turma futura é só consulta", () => {
@@ -184,92 +209,64 @@ describe("T9 · Lista de participantes", () => {
     expect(lista.acao).toBe("nenhuma");
   });
 
-  it("quem não é responsável, instrutor, GP ou admin não vê a lista; instrutor só consulta; GP vê todas", () => {
+  it("quem não é responsável, instrutor, GP ou admin não vê a lista; instrutor e GP só consultam", () => {
     expect(montarListaTurma(DADOS, SEM_PAPEL, ANA, "tur-011", AGORA)).toBeNull();
     expect(montarListaTurma(DADOS, RESPONSAVEL, BRUNO, "tur-011", AGORA)).toBeNull();
     const instrutor = montarListaTurma(DADOS, INSTRUTOR, PESSOAS.juliana.email, "tur-011", AGORA)!;
     expect(instrutor.podeAgir).toBe(false);
     expect(instrutor.acao).toBe("nenhuma");
-    expect(montarListaTurma(DADOS, GP, PESSOAS.gabriela.email, "tur-011", AGORA)).not.toBeNull();
+    expect(montarListaTurma(DADOS, GP, PESSOAS.gabriela.email, "tur-011", AGORA)).toMatchObject({ acao: "nenhuma" });
     expect(montarListaTurma(DADOS, RESPONSAVEL, HELENA, "inexistente", AGORA)).toBeNull();
   });
 });
 
-describe("Confirmar participantes", () => {
+describe("pedido do responsável ao fluxo de presença", () => {
   const ids = (turmaId: string) => PRESENCAS.filter((p) => p.turmaId === turmaId).map((p) => p.id);
 
-  it("marcados passam a responder; desmarcado vira Faltou com auditoria; a lista passa a aguardar os participantes", () => {
-    const resultado = aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, HELENA, "tur-011", ["pre-036", "pre-037"], AGORA);
-    if ("erro" in resultado) throw new Error(resultado.erro);
-    expect(resultado.turma).toMatchObject({ statusLista: "Aguardando participantes", marcadoEmUtc: AGORA });
-    const porId = Object.fromEntries(resultado.presencas.map((p) => [p.id, p]));
-    expect(porId["pre-036"]).toMatchObject({ marcadoPeloResponsavel: true, presenca: "Pendente", respostaParticipante: "Sem resposta" });
-    expect(porId["pre-038"]).toMatchObject({ marcadoPeloResponsavel: false, presenca: "Faltou" });
-    expect(porId["pre-038"]!.auditoria.at(-1)).toMatchObject({ acao: "Desmarcado da lista", autorNome: "Helena Costa" });
+  it("Aguardando responsável vira enviar_assinatura: marcados participaram, os demais faltaram", () => {
+    const r = pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, ` ${HELENA.toUpperCase()} `, "tur-011", ["pre-036", "pre-037"], AGORA);
+    if ("erro" in r) throw new Error(r.erro);
+    expect(r.pedido).toEqual({ acao: "enviar_assinatura", anexoId: "anx-011", email: HELENA, participaram: ["pre-036", "pre-037"], faltaram: ["pre-038"] });
   });
 
-  it("integra com o colaborador: só o marcado recebe a pendência de confirmação", () => {
-    const resultado = aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, HELENA, "tur-011", ["pre-036"], AGORA);
-    if ("erro" in resultado) throw new Error(resultado.erro);
-    const depois = aplicar(DADOS, resultado);
-    const carla = montarVisaoMeusTreinamentos(depois, CARLA, AGORA);
-    expect(carla.pendencias.some((p) => p.turmaId === "tur-011")).toBe(true);
-    const diego = montarVisaoMeusTreinamentos(depois, DIEGO, AGORA);
-    expect(diego.pendencias.some((p) => p.turmaId === "tur-011")).toBe(false);
-    expect(montarHistorico(depois, DIEGO, AGORA).linhas.find((l) => l.titulo === "Comunicação Assertiva" && l.data === "04/12/2026")?.situacao).toBe("aguardando-finalizacao");
-    expect(montarListaTurma(depois, RESPONSAVEL, HELENA, "tur-011", AGORA)!.status.rotulo).toBe("Participantes confirmando");
+  it("Aguardando conferência vira concluir_conferencia", () => {
+    const r = pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, HELENA, "tur-009", ["pre-030"], AGORA);
+    if ("erro" in r) throw new Error(r.erro);
+    expect(r.pedido).toMatchObject({ acao: "concluir_conferencia", anexoId: "anx-009", participaram: ["pre-030"], faltaram: ["pre-031", "pre-032"] });
   });
 
-  it("antes de o responsável marcar, o participante vê 'aguardando o responsável' e nenhuma pendência", () => {
-    expect(montarVisaoMeusTreinamentos(DADOS, CARLA, AGORA).pendencias.some((p) => p.turmaId === "tur-011")).toBe(false);
-    expect(montarHistorico(DADOS, CARLA, AGORA).linhas.find((l) => l.data === "04/12/2026" && l.titulo === "Comunicação Assertiva")?.situacao).toBe("aguardando-responsavel");
+  it("ninguém marcado é aceito: todos faltaram e o fluxo manda direto para a GP", () => {
+    const r = pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, HELENA, "tur-011", [], AGORA);
+    if ("erro" in r) throw new Error(r.erro);
+    expect(r.pedido).toMatchObject({ participaram: [], faltaram: ids("tur-011") });
   });
 
-  it("recusa: ninguém marcado, id de outra turma, quem não é responsável, turma futura, lista já confirmada e vídeo aula", () => {
-    const erro = (r: ReturnType<typeof aplicarConfirmacaoParticipantes>) => ("erro" in r ? r.erro : null);
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, HELENA, "tur-011", [], AGORA))).toContain("Marque ao menos uma pessoa");
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, HELENA, "tur-011", ["pre-001"], AGORA))).toContain("A lista mudou");
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, BRUNO, "tur-011", ids("tur-011"), AGORA))).toContain("responsável");
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, BRUNO, "tur-003", ids("tur-003"), AGORA))).toContain("depois que a turma terminar");
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, HELENA, "tur-001", ids("tur-001"), AGORA))).toContain("já foi confirmada");
-    expect(erro(aplicarConfirmacaoParticipantes(DADOS, RESPONSAVEL, DIEGO, "tur-005", ids("tur-005"), AGORA))).toContain("Vídeo aula");
-  });
-
-  it("a GP marca no lugar do responsável", () => {
-    const resultado = aplicarConfirmacaoParticipantes(DADOS, GP, PESSOAS.gabriela.email, "tur-011", ids("tur-011"), AGORA);
-    expect("erro" in resultado).toBe(false);
+  it("recusa: id de outra turma, quem não é responsável (nem a GP), turma futura, assinaturas abertas, vídeo aula e sem item em Anexos", () => {
+    const erro = (r: ReturnType<typeof pedidoDaListaDoResponsavel>) => ("erro" in r ? r.erro : null);
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, HELENA, "tur-011", ["pre-001"], AGORA))).toContain("A lista mudou");
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, BRUNO, "tur-011", ids("tur-011"), AGORA))).toContain("Só o responsável");
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, GP, PESSOAS.gabriela.email, "tur-011", ids("tur-011"), AGORA))).toContain("Só o responsável");
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, BRUNO, "tur-003", ids("tur-003"), AGORA))).toContain("depois que a turma passar");
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, HELENA, "tur-001", ids("tur-001"), AGORA))).toContain("não aguarda você");
+    expect(erro(pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, DIEGO, "tur-005", ids("tur-005"), AGORA))).toContain("Vídeo aula");
+    expect(erro(pedidoDaListaDoResponsavel(semAnexo("tur-011"), RESPONSAVEL, HELENA, "tur-011", ids("tur-011"), AGORA))).toContain("ainda não foi criada");
   });
 });
 
-describe("Enviar à Gestão de Pessoas", () => {
-  it("envia depois do prazo; observação fica registrada e a lista fica com a GP", () => {
-    const resultado = aplicarEnvioParaGp(DADOS, RESPONSAVEL, HELENA, "tur-009", "  Elisa chegou atrasada.  ", AGORA);
+describe("vídeo aula: enviar à Gestão de Pessoas", () => {
+  it("envia depois do prazo; quem não respondeu vira Faltou e a observação fica registrada", () => {
+    const resultado = aplicarEnvioParaGp(VIDEO_VENCIDO, RESPONSAVEL, DIEGO, "tur-005", "  Bruno estava de férias.  ", AGORA);
     if ("erro" in resultado) throw new Error(resultado.erro);
-    expect(resultado.turma).toMatchObject({ statusLista: "Com a GP", enviadoGpEmUtc: AGORA, observacaoResponsavel: "Elisa chegou atrasada." });
-    expect(resultado.presencas.map((p) => p.presenca).sort()).toEqual(["Compareceu", "Faltou", "Faltou"]);
-    const depois = aplicar(DADOS, resultado);
-    expect(montarListaTurma(depois, RESPONSAVEL, HELENA, "tur-009", AGORA)).toMatchObject({ acao: "nenhuma", observacao: "Elisa chegou atrasada." });
-    expect(montarVisaoResponsavel(depois, HELENA, AGORA).linhas.find((l) => l.titulo === "Procedimento de Expedição")?.situacao.chave).toBe("com-gp");
+    expect(resultado.turma).toMatchObject({ statusLista: "Aguardando GP", enviadoGpEmUtc: AGORA, observacaoResponsavel: "Bruno estava de férias." });
+    expect(resultado.presencas.map((p) => p.presenca)).toEqual(["Faltou", "Faltou", "Faltou", "Faltou"]);
   });
 
-  it("quem ainda estava Pendente vira Faltou no envio", () => {
-    const dados: DadosTreinamentos = {
-      ...DADOS,
-      turmas: DADOS.turmas.map((t) => (t.id === "tur-009" ? { ...t, statusLista: "Aguardando participantes" } : t)),
-      presencas: DADOS.presencas.map((p) => (p.id === "pre-031" ? { ...p, presenca: "Pendente", respostaParticipante: "Sem resposta", marcadoPeloResponsavel: true } : p)),
-    };
-    const resultado = aplicarEnvioParaGp(dados, RESPONSAVEL, HELENA, "tur-009", "", AGORA);
-    if ("erro" in resultado) throw new Error(resultado.erro);
-    expect(resultado.presencas.find((p) => p.id === "pre-031")?.presenca).toBe("Faltou");
-    expect(resultado.turma.observacaoResponsavel).toBeUndefined();
-  });
-
-  it("recusa antes do prazo, de quem não é responsável, repetido e observação longa", () => {
+  it("recusa turma presencial, antes do prazo, de quem não é responsável, repetido e observação longa", () => {
     const erro = (r: ReturnType<typeof aplicarEnvioParaGp>) => ("erro" in r ? r.erro : null);
-    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, HELENA, "tur-001", "", AGORA))).toContain("libera quando o prazo");
-    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, BRUNO, "tur-009", "", AGORA))).toContain("responsável");
-    expect(erro(aplicarEnvioParaGp(DADOS, GP, PESSOAS.gabriela.email, "tur-009", "", AGORA))).toContain("responsável");
-    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, HELENA, "tur-006", "", AGORA))).toContain("já foi enviada");
-    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, HELENA, "tur-009", "x".repeat(1001), AGORA))).toContain("1000");
+    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, HELENA, "tur-009", "", AGORA))).toContain("Concluir conferência");
+    expect(erro(aplicarEnvioParaGp(DADOS, RESPONSAVEL, DIEGO, "tur-005", "", AGORA))).toContain("quando o prazo do vídeo terminar");
+    expect(erro(aplicarEnvioParaGp(VIDEO_VENCIDO, RESPONSAVEL, HELENA, "tur-005", "", AGORA))).toContain("Só o responsável");
+    expect(erro(aplicarEnvioParaGp(comTurma("tur-005", { statusLista: "Aguardando GP" }), RESPONSAVEL, DIEGO, "tur-005", "", AGORA))).toContain("já foi enviada");
+    expect(erro(aplicarEnvioParaGp(VIDEO_VENCIDO, RESPONSAVEL, DIEGO, "tur-005", "x".repeat(1001), AGORA))).toContain("1000");
   });
 });

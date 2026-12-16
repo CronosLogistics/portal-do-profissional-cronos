@@ -1,11 +1,13 @@
 import type { Json } from "@/integrations/supabase/types";
 import { normalizarEmail } from "./departamentos.rules";
 import type { DadosTreinamentos } from "./treinamentos-colaborador.rules";
+import { chamadaDoPedido, type PedidoFluxo } from "./treinamentos-fluxos.rules";
+import { chamarFluxo } from "./treinamentos-fluxos.server";
 import {
   agendamentoDoItem,
+  anexoDoItem,
   avaliacaoDoItem,
   camposDaAvaliacao,
-  camposDaConfirmacaoVideo,
   camposDaPresenca,
   camposDoAgendamento,
   camposDoTreinamento,
@@ -17,6 +19,7 @@ import {
   diferencaDeCampos,
   ehIdSharePoint,
   idTurma,
+  instrutoresInternosDe,
   linksDeReuniao,
   montarTurmas,
   nomeSemSufixo,
@@ -36,8 +39,8 @@ import type {
   AvaliacaoTreinamento,
   AvisoTreinamento,
   CodigoTurma,
-  ConfirmacaoVideoAula,
   PresencaHistorico,
+  DepartamentoOpcao,
   ProfissionalRef,
   RegistroAuditoriaManual,
   TipoAviso,
@@ -59,12 +62,14 @@ const LISTAS = {
   agendamentos: "6735becd-120c-4c36-bf50-b87c93bd2ddb",
   presencas: "cf99c2bc-d02e-4592-ab6f-5e2a3865ecce",
   avaliacoes: "a930a5c3-f2b1-4728-bab2-4acab8436d7a",
-  videos: "befc1732-84d2-4976-94ca-a68e27e63ef2",
   pontuacoes: "887d02b2-e357-41bb-acf2-2b9b4f70eb41",
   salas: "3deb8fe4-f361-4b8b-a631-9b9d67417de4",
   usuarios: "dcbf95ce-8b48-451e-b14f-eab5d8fa098f",
   profissionais: "0e37d734-d94f-4832-9802-d3c2e7daf395",
+  anexos: "e1f03eae-fb54-40ee-bf5a-d09835cd32ce",
+  departamentos: "d51e41a8-32ca-41b8-bd98-76b9027db451",
 } as const;
+const CAMPOS_ANEXOS = "Solicita_x00e7__x00e3_odeTreinamLookupId,Turma,Status,PrazoParticipantes";
 const VALIDADE_CACHE_MS = 20_000;
 const CAMPOS_PRESENCA = "Title,TreinamentoLookupId,ProfissionalLookupId,Presen_x00e7_a,Turma,Contabilizado,Departamento,Marcadopelorespons_x00e1_vel,Respostadoparticipante,Dataehoradaresposta,ValidadopelaGest_x00e3_odePessoa";
 
@@ -129,6 +134,7 @@ type Estado = {
   diretorio: ProfissionalRef[];
   idPorEmail: Map<string, number>;
   idSalaPorNome: Map<string, number>;
+  departamentos: DepartamentoOpcao[];
   complementos: Complementos;
 };
 let cache: Estado | null = null;
@@ -158,7 +164,7 @@ async function lerBanco(): Promise<{ turmas: TurmaPresenca[]; complementos: Comp
 }
 
 async function carregar(): Promise<Estado> {
-  const [usuariosSp, itens01, itens02, itensPresenca, itens06, itensPontos, itensSalas, itensProfissionais, doBanco] = await Promise.all([
+  const [usuariosSp, itens01, itens02, itensPresenca, itens06, itensPontos, itensSalas, itensProfissionais, itensAnexos, itensDepartamentos, doBanco] = await Promise.all([
     lerLista(LISTAS.usuarios, "Title,EMail"),
     lerLista(LISTAS.treinamentos),
     lerLista(LISTAS.agendamentos),
@@ -167,6 +173,8 @@ async function carregar(): Promise<Estado> {
     lerLista(LISTAS.pontuacoes, "Title,NomeLookupId,TotaldePontua_x00e7__x00e3_o,Ano,Semestre"),
     lerLista(LISTAS.salas, "Title"),
     lerLista(LISTAS.profissionais, "field_1,field_3,DEPARTAMENTOATUAL,E_x002d_MAILCORPORATIVOLookupId"),
+    lerLista(LISTAS.anexos, CAMPOS_ANEXOS),
+    lerLista(LISTAS.departamentos, "Title"),
     lerBanco(),
   ]);
 
@@ -228,7 +236,7 @@ async function carregar(): Promise<Estado> {
     dados: {
       treinamentos,
       agendamentos,
-      turmas: montarTurmas({ agendamentos, links, gravadas: doBanco.turmas, diretorio }),
+      turmas: montarTurmas({ agendamentos, links, gravadas: doBanco.turmas, diretorio, anexos: itensAnexos.map(anexoDoItem).filter((a) => a !== null) }),
       presencas,
       avaliacoes,
       pontuacoes: itensPontos.map((item) => pontuacaoDoItem(item, usuarios)).filter((p) => p !== null),
@@ -237,6 +245,10 @@ async function carregar(): Promise<Estado> {
     diretorio,
     idPorEmail,
     idSalaPorNome,
+    departamentos: itensDepartamentos
+      .map((item) => ({ id: item.id, nome: typeof item.fields["Title"] === "string" ? item.fields["Title"].trim() : "" }))
+      .filter((d) => d.nome)
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     complementos: doBanco.complementos,
   };
 }
@@ -294,20 +306,24 @@ export async function catalogoTreinamentos(): Promise<readonly TreinamentoCatalo
 export async function diretorioProfissionais(): Promise<readonly ProfissionalRef[]> {
   return (await estado()).diretorio;
 }
+export async function departamentosAgendamento(): Promise<readonly DepartamentoOpcao[]> {
+  return (await estado()).departamentos;
+}
 
 // ---------------------------------------------------------------------------
 // Gravação
 // ---------------------------------------------------------------------------
 
-export async function gravarRespostaPresenca(presenca: PresencaHistorico, confirmacao?: ConfirmacaoVideoAula): Promise<void> {
-  const e = await estado();
-  await gravarPresencas(e, [presenca]);
-  if (confirmacao) {
-    const agendamento = e.dados.agendamentos.find((a) => a.id === confirmacao.agendamentoId);
-    const titulo = e.dados.treinamentos.find((t) => t.id === agendamento?.treinamentoId)?.titulo ?? "Vídeo aula";
-    await criarItem(LISTAS.videos, camposDaConfirmacaoVideo(confirmacao, titulo, e.idPorEmail.get(normalizarEmail(confirmacao.participanteEmail))));
+/**
+ * Chama um dos fluxos do Power Automate (aprovação do cadastro, atualizar agendamento, vídeo aula, presença) e
+ * descarta o cache: o fluxo responde 202 e muda as listas em segundo plano, então a próxima leitura busca de novo.
+ */
+export async function acionarFluxo(pedido: PedidoFluxo): Promise<void> {
+  try {
+    await chamarFluxo(chamadaDoPedido(pedido));
+  } finally {
+    invalidar();
   }
-  invalidar();
 }
 
 export async function gravarAvaliacao(avaliacao: AvaliacaoTreinamento, presenca: PresencaHistorico): Promise<void> {
@@ -323,6 +339,10 @@ export async function gravarAvaliacao(avaliacao: AvaliacaoTreinamento, presenca:
 export async function gravarTreinamento(treinamento: TreinamentoCatalogo): Promise<string> {
   const e = await estado();
   const { idUsuario } = resolucao(e);
+  const semId = instrutoresInternosDe(treinamento).filter((i) => idUsuario(i.email) === undefined);
+  if (semId.length) {
+    throw new Error(`${semId.map((i) => i.nome).join(", ")} ainda não ${semId.length === 1 ? "está" : "estão"} na lista de pessoas do SharePoint de Gestão de Pessoas. Peça à GP para incluir antes de cadastrar.`);
+  }
   const campos = camposDoTreinamento(treinamento, idUsuario);
   const atual = e.dados.treinamentos.find((t) => t.id === treinamento.id);
   let id = treinamento.id;
@@ -333,7 +353,7 @@ export async function gravarTreinamento(treinamento: TreinamentoCatalogo): Promi
   }
   const complemento: ComplementoCadastro = {
     ...(e.complementos.cadastro.get(id) ?? {}),
-    ...(atual ? {} : { responsavelEmail: normalizarEmail(treinamento.responsavelEmail), setor: treinamento.setor, instrutorNome: treinamento.instrutorNome }),
+    ...(atual ? {} : { responsavelEmail: normalizarEmail(treinamento.responsavelEmail), setor: treinamento.setor }),
     ...(treinamento.materialApoioUrl ? { materialApoioUrl: treinamento.materialApoioUrl } : {}),
   };
   if (!atual || e.complementos.cadastro.has(id)) await gravarComplemento("cadastro", id, complemento);

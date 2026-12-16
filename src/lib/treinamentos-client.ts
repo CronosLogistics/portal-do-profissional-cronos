@@ -37,7 +37,7 @@ export const CONTEUDO_PADRAO: ConteudoTreinamentos = {
   certificados: CERTIFICADOS.map(({ title, description }) => ({ title, description })),
   pontuacao: PONTUACAO.map((p) => ({ ...p })),
   notaPontuacao:
-    "*Demais categorias de treinamento, como Mudança de Função, Onboarding, Intradepartamental, Campanhas e outras capacitações obrigatórias, não geram pontuação na gamificação.",
+    "*Demais categorias de treinamento, como Mudança de Função, Onboarding, Intradepartamental, Campanhas, Treinamento Obrigatório (Normativo/Regulatório), ANT e outras capacitações obrigatórias, não geram pontuação na gamificação.",
   etapas: STEPS.map((s, i) => ({
     num: s.num,
     icone: ICONE_PADRAO[i] ?? "cadastro",

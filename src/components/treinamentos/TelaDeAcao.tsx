@@ -43,11 +43,12 @@ export function CabecalhoTela({ rotulo, titulo, subtitulo, direita }: { rotulo: 
 }
 
 /** Campo de formulário com rótulo visível associado ao controle (clicar no texto foca o campo). */
-export function Campo({ rotulo, ajuda, className, children }: { rotulo: string; ajuda?: string; className?: string; children: ReactNode }) {
+export function Campo({ rotulo, ajuda, erro, className, children }: { rotulo: string; ajuda?: ReactNode; erro?: string | undefined; className?: string; children: ReactNode }) {
   return (
     <label className={cn("flex flex-col gap-1.5 text-[13px] font-bold", className)}>
       {rotulo}
       {children}
+      {erro ? <span role="alert" className="text-xs font-bold text-destructive">{erro}</span> : null}
       {ajuda ? <span className="text-xs font-normal text-muted-foreground">{ajuda}</span> : null}
     </label>
   );

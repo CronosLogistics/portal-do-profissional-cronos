@@ -12,17 +12,24 @@ import {
   useAprovarAgendamento,
   useDecidirCadastro,
   useDevolverAgendamento,
-  useFinalizarTreinamento,
+  useFinalizarTurma,
   useLembrarResponsavel,
 } from "@/hooks/useTreinamentosGestao";
-import { MAX_MOTIVO_GP, type FilaGestao, type ListaAtrasada, type ListaParaFinalizar, type PainelGestao as DadosPainel } from "@/lib/treinamentos-gestao.rules";
+import {
+  MAX_MOTIVO_GP,
+  type FilaGestao,
+  type PainelGestao as DadosPainel,
+  type TurmaAguardandoResponsavel,
+  type TurmaParaFinalizar,
+} from "@/lib/treinamentos-gestao.rules";
 import { cn } from "@/lib/utils";
 
-const FILAS: { id: FilaGestao; rotulo: string }[] = [
-  { id: "cadastros", rotulo: "Cadastros para aprovar" },
-  { id: "agendamentos", rotulo: "Agendamentos para aprovar" },
-  { id: "listas", rotulo: "Listas para finalizar" },
-  { id: "atrasadas", rotulo: "Atrasadas com o responsável" },
+/** O contador de cada aba diz o que conta: cadastros, agendamentos ou turmas. */
+const FILAS: { id: FilaGestao; rotulo: string; unidade: [string, string] }[] = [
+  { id: "cadastros", rotulo: "Aprovar cadastros", unidade: ["cadastro", "cadastros"] },
+  { id: "agendamentos", rotulo: "Aprovar agendamentos", unidade: ["agendamento", "agendamentos"] },
+  { id: "turmas", rotulo: "Finalizar turmas", unidade: ["turma", "turmas"] },
+  { id: "responsavel", rotulo: "Aguardando ação do responsável", unidade: ["turma", "turmas"] },
 ];
 
 type Retorno = { tom: "sucesso" | "erro"; texto: string };
@@ -93,13 +100,13 @@ function SemItens({ children }: { children: ReactNode }) {
   return <li className="px-5 py-10 text-center text-sm text-muted-foreground">{children}</li>;
 }
 
-function PainelDaLista({ lista, userId, aoRetornar }: { lista: ListaParaFinalizar; userId: string; aoRetornar: (retorno: Retorno) => void }) {
-  const finalizar = useFinalizarTreinamento(userId);
-  const finalizada = lista.situacao === "finalizada";
+function PainelDaTurma({ turma, userId, aoRetornar }: { turma: TurmaParaFinalizar; userId: string; aoRetornar: (retorno: Retorno) => void }) {
+  const finalizar = useFinalizarTurma(userId);
+  const finalizada = turma.situacao === "finalizada";
 
   async function executar() {
     try {
-      const resultado = await finalizar.mutateAsync({ turmaId: lista.turmaId });
+      const resultado = await finalizar.mutateAsync(turma.turmaId);
       aoRetornar({ tom: "sucesso", texto: resultado.mensagem });
     } catch (erro) {
       aoRetornar({ tom: "erro", texto: mensagemDeErro(erro) });
@@ -107,41 +114,47 @@ function PainelDaLista({ lista, userId, aoRetornar }: { lista: ListaParaFinaliza
   }
 
   return (
-    <aside aria-label={`Detalhe de ${lista.titulo}`} className="glass-card space-y-4 rounded-lg p-5">
+    <aside aria-label={`Detalhe de ${turma.titulo}`} className="glass-card space-y-4 rounded-lg p-5">
       <div className="space-y-1">
-        <h3 className="font-display text-lg font-bold">{lista.titulo}</h3>
-        <p className="text-[13px] text-muted-foreground">Responsável: {lista.responsavel} · enviada em {lista.enviadaEm}</p>
+        <h3 className="font-display text-lg font-bold">{turma.titulo}</h3>
+        <p className="text-[13px] text-muted-foreground">Responsável: {turma.responsavel} · {turma.quando}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3">
+      <dl className={cn("grid gap-3", turma.assinaram === null ? "grid-cols-2" : "grid-cols-3")}>
         <div className="rounded-md bg-emerald-50 px-3 py-2.5 text-emerald-900">
           <dt className="text-xs font-semibold">Compareceram</dt>
-          <dd className="font-display text-2xl font-bold">{lista.compareceram}</dd>
+          <dd className="font-display text-2xl font-bold">{turma.compareceram}</dd>
         </div>
+        {turma.assinaram === null ? null : (
+          <div className="rounded-md bg-sky-50 px-3 py-2.5 text-sky-900">
+            <dt className="text-xs font-semibold">Assinaram</dt>
+            <dd className="font-display text-2xl font-bold">{turma.assinaram}</dd>
+          </div>
+        )}
         <div className="rounded-md bg-rose-50 px-3 py-2.5 text-rose-900">
           <dt className="text-xs font-semibold">Faltaram</dt>
-          <dd className="font-display text-2xl font-bold">{lista.faltaram}</dd>
+          <dd className="font-display text-2xl font-bold">{turma.faltaram}</dd>
         </div>
       </dl>
-      {lista.observacao ? (
+      {turma.observacao ? (
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Observação do responsável</p>
-          <p className="rounded-md bg-muted px-3 py-2.5 text-sm">{lista.observacao}</p>
+          <p className="rounded-md bg-muted px-3 py-2.5 text-sm">{turma.observacao}</p>
         </div>
       ) : null}
-      <Link to="/treinamentos/gerenciar/lista/$turmaId" params={{ turmaId: lista.turmaId }} className="block text-sm font-bold text-secondary underline-offset-4 hover:underline">
+      <Link to="/treinamentos/gerenciar/lista/$turmaId" params={{ turmaId: turma.turmaId }} className="block text-sm font-bold text-secondary underline-offset-4 hover:underline">
         Ver lista completa
       </Link>
       {finalizada ? (
         <p role="status" className="rounded-md bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-900">
-          {lista.finalizacao ?? "Treinamento finalizado."} Pontos lançados e avaliação enviada.
+          {turma.finalizacao ?? "Turma finalizada."} Presenças validadas e avaliação enviada.
         </p>
       ) : (
         <div className="space-y-2">
           <Button className="w-full" size="lg" disabled={finalizar.isPending} onClick={() => void executar()}>
-            Finalizar treinamento
+            {finalizar.isPending ? "Finalizando…" : "Finalizar turma"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Ao finalizar, as presenças ficam validadas, os pontos são lançados, o RQ-02-16 é gerado pelo fluxo da Gestão de Pessoas e quem compareceu recebe a avaliação.
+            Ao finalizar, o fluxo valida as presenças, gera o RQ-02-16 com as assinaturas e o anexa à turma. Quem compareceu recebe a avaliação. O agendamento só fecha quando todas as turmas estiverem finalizadas.
           </p>
         </div>
       )}
@@ -149,37 +162,37 @@ function PainelDaLista({ lista, userId, aoRetornar }: { lista: ListaParaFinaliza
   );
 }
 
-function FilaListas({ listas, userId, aoRetornar }: { listas: ListaParaFinalizar[]; userId: string; aoRetornar: (retorno: Retorno) => void }) {
+function FilaTurmas({ turmas, userId, aoRetornar }: { turmas: TurmaParaFinalizar[]; userId: string; aoRetornar: (retorno: Retorno) => void }) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const atual = listas.find((l) => l.turmaId === escolhida) ?? listas.find((l) => l.situacao === "para-finalizar") ?? listas[0];
+  const atual = turmas.find((t) => t.turmaId === escolhida) ?? turmas.find((t) => t.situacao === "para-finalizar") ?? turmas[0];
 
-  if (!listas.length) return <ul className="glass-card rounded-lg"><SemItens>Nenhuma lista com a Gestão de Pessoas no momento.</SemItens></ul>;
+  if (!turmas.length) return <ul className="glass-card rounded-lg"><SemItens>Nenhuma turma aguardando a Gestão de Pessoas.</SemItens></ul>;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-      <section className="glass-card overflow-x-auto rounded-lg" aria-label="Listas enviadas pelos responsáveis">
+      <section className="glass-card overflow-x-auto rounded-lg" aria-label="Turmas aguardando a Gestão de Pessoas">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th scope="col" className="px-5 py-3.5 font-semibold">Treinamento</th>
+              <th scope="col" className="px-5 py-3.5 font-semibold">Turma</th>
               <th scope="col" className="px-5 py-3.5 font-semibold">Responsável</th>
-              <th scope="col" className="px-5 py-3.5 font-semibold">Enviada em</th>
+              <th scope="col" className="px-5 py-3.5 font-semibold">Data</th>
               <th scope="col" className="px-5 py-3.5 font-semibold">Situação</th>
             </tr>
           </thead>
           <tbody>
-            {listas.map((lista) => {
-              const selecionada = lista.turmaId === atual?.turmaId;
+            {turmas.map((turma) => {
+              const selecionada = turma.turmaId === atual?.turmaId;
               return (
-                <tr key={lista.turmaId} className={cn("border-t border-border", selecionada && "bg-primary/5")}>
+                <tr key={turma.turmaId} className={cn("border-t border-border", selecionada && "bg-primary/5")}>
                   <th scope="row" className="px-5 py-3.5 text-left font-bold">
-                    <button type="button" aria-pressed={selecionada} onClick={() => setEscolhida(lista.turmaId)} className="text-left underline-offset-4 hover:underline">
-                      {lista.titulo}
+                    <button type="button" aria-pressed={selecionada} onClick={() => setEscolhida(turma.turmaId)} className="text-left underline-offset-4 hover:underline">
+                      {turma.titulo}
                     </button>
                   </th>
-                  <td className="px-5 py-3.5">{lista.responsavel}</td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">{lista.enviadaEm}</td>
+                  <td className="px-5 py-3.5">{turma.responsavel}</td>
+                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">{turma.quando}</td>
                   <td className="px-5 py-3.5">
-                    <Selo tom={lista.situacao === "finalizada" ? "sucesso" : "alerta"} className="whitespace-nowrap">{lista.situacao === "finalizada" ? "Finalizada" : "Para finalizar"}</Selo>
+                    <Selo tom={turma.situacao === "finalizada" ? "sucesso" : "alerta"} className="whitespace-nowrap">{turma.situacao === "finalizada" ? "Finalizada" : "Para finalizar"}</Selo>
                   </td>
                 </tr>
               );
@@ -187,50 +200,41 @@ function FilaListas({ listas, userId, aoRetornar }: { listas: ListaParaFinalizar
           </tbody>
         </table>
       </section>
-      {atual ? <PainelDaLista key={atual.turmaId} lista={atual} userId={userId} aoRetornar={aoRetornar} /> : null}
+      {atual ? <PainelDaTurma key={atual.turmaId} turma={atual} userId={userId} aoRetornar={aoRetornar} /> : null}
     </div>
   );
 }
 
-function FilaAtrasadas({ atrasadas, userId, aoRetornar }: { atrasadas: ListaAtrasada[]; userId: string; aoRetornar: (retorno: Retorno) => void }) {
-  const finalizar = useFinalizarTreinamento(userId);
+function FilaResponsavel({ itens, userId, aoRetornar }: { itens: TurmaAguardandoResponsavel[]; userId: string; aoRetornar: (retorno: Retorno) => void }) {
   const lembrar = useLembrarResponsavel(userId);
-  const ocupado = finalizar.isPending || lembrar.isPending;
 
-  async function agir(acao: () => Promise<{ mensagem: string }>) {
+  async function lembrarDe(turmaId: string) {
     try {
-      aoRetornar({ tom: "sucesso", texto: (await acao()).mensagem });
+      aoRetornar({ tom: "sucesso", texto: (await lembrar.mutateAsync(turmaId)).mensagem });
     } catch (erro) {
       aoRetornar({ tom: "erro", texto: mensagemDeErro(erro) });
     }
   }
 
   return (
-    <ul className="glass-card rounded-lg" aria-label="Listas atrasadas com o responsável">
-      {atrasadas.length ? (
-        atrasadas.map((item) => (
+    <ul className="glass-card rounded-lg" aria-label="Turmas aguardando ação do responsável">
+      {itens.length ? (
+        itens.map((item) => (
           <LinhaDeFila
             key={item.turmaId}
             titulo={item.titulo}
-            meta={`${item.texto} Responsável: ${item.responsavel}.`}
-            extra={
-              <>
-                {item.ultimoLembrete ? <p className="text-xs text-muted-foreground">{item.ultimoLembrete}</p> : null}
-                {item.motivoBloqueio ? <p className="text-xs text-amber-800">{item.motivoBloqueio}</p> : null}
-              </>
-            }
+            meta={`${item.etapa} · aguardando ${item.desde} · Responsável: ${item.responsavel}`}
+            extra={item.ultimoLembrete ? <p className="text-xs text-muted-foreground">{item.ultimoLembrete}</p> : null}
             acoes={
               <>
-                <Button variant="outline" disabled={!item.podeFinalizarDireto || ocupado} onClick={() => void agir(() => finalizar.mutateAsync({ turmaId: item.turmaId, direto: true }))}>
-                  Finalizar direto
-                </Button>
-                <Button disabled={ocupado} onClick={() => void agir(() => lembrar.mutateAsync(item.turmaId))}>Lembrar responsável</Button>
+                <Link to="/treinamentos/gerenciar/lista/$turmaId" params={{ turmaId: item.turmaId }} className="text-sm font-bold text-secondary underline-offset-4 hover:underline">Ver lista</Link>
+                <Button disabled={lembrar.isPending} onClick={() => void lembrarDe(item.turmaId)}>Lembrar responsável</Button>
               </>
             }
           />
         ))
       ) : (
-        <SemItens>Nenhuma lista atrasada. Tudo dentro do prazo.</SemItens>
+        <SemItens>Nenhuma turma esperando o responsável.</SemItens>
       )}
     </ul>
   );
@@ -243,7 +247,7 @@ export function PainelGestao() {
   const me = useCurrentUser();
   const userId = me.data?.id;
   const consulta = useQuery({ ...painelGestaoQuery(userId ?? ""), enabled: !!userId });
-  const [fila, setFila] = useState<FilaGestao>("listas");
+  const [fila, setFila] = useState<FilaGestao>("turmas");
   const [retorno, setRetorno] = useState<Retorno | null>(null);
   const [pedido, setPedido] = useState<PedidoMotivo | null>(null);
 
@@ -289,7 +293,8 @@ export function PainelGestao() {
         O que está <span className="text-gradient">esperando por você</span>
       </TituloSecao>
 
-      <div role="tablist" aria-label="Filas da Gestão de Pessoas" className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-2.5">
+      <div role="tablist" aria-label="Filas da Gestão de Pessoas" className="contents">
         {FILAS.map((item) => {
           const ativa = item.id === fila;
           return (
@@ -305,10 +310,19 @@ export function PainelGestao() {
               )}
             >
               {item.rotulo}
-              <span className={cn("inline-flex min-w-6 justify-center rounded-full px-1.5 text-xs", ativa ? "bg-white/25" : "bg-muted text-muted-foreground")}>{painel.contagens[item.id]}</span>
+              <span className={cn("inline-flex justify-center rounded-full px-2 text-xs", ativa ? "bg-white/25" : "bg-muted text-muted-foreground")}>
+                {painel.contagens[item.id]} {item.unidade[painel.contagens[item.id] === 1 ? 0 : 1]}
+              </span>
             </button>
           );
         })}
+      </div>
+        <Link
+          to="/treinamentos/gestao/relatorios"
+          className="flex items-center rounded-full border border-border bg-card px-4 py-2 text-sm font-bold text-foreground transition-colors hover:border-primary/50"
+        >
+          Relatórios
+        </Link>
       </div>
 
       {retorno ? (
@@ -371,8 +385,8 @@ export function PainelGestao() {
           </ul>
         ) : null}
 
-        {fila === "listas" ? <FilaListas listas={painel.listas} userId={userId} aoRetornar={setRetorno} /> : null}
-        {fila === "atrasadas" ? <FilaAtrasadas atrasadas={painel.atrasadas} userId={userId} aoRetornar={setRetorno} /> : null}
+        {fila === "turmas" ? <FilaTurmas turmas={painel.turmas} userId={userId} aoRetornar={setRetorno} /> : null}
+        {fila === "responsavel" ? <FilaResponsavel itens={painel.aguardandoResponsavel} userId={userId} aoRetornar={setRetorno} /> : null}
       </div>
 
       <DialogoMotivo

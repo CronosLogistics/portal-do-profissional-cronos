@@ -4,7 +4,7 @@
  * para os fluxos do Power Automate e a lista "Avisos - Portal" continua sendo lida por aqui.
  */
 import { normalizarEmail } from "./departamentos.rules";
-import { dataCurta, faixaHorario, horaBrasilia, rotuloPrazo } from "./treinamentos-formato";
+import { dataCurta, faixaHorario, horaBrasilia } from "./treinamentos-formato";
 import type { DestinoLinha } from "./treinamentos-responsavel.rules";
 import { DIAS_RETENCAO_AVISO_LIDO, dataBrasilia } from "./treinamentos.rules";
 import type {
@@ -173,7 +173,7 @@ export function avisosDeAgendamentoAprovado(entrada: {
       avisos.push(
         video
           ? aviso({
-              novoId, destinatarioEmail: presenca.participanteEmail, tipo: "VIDEO_AULA", enviarEmail: true, criadoEmUtc: agoraUtc,
+              novoId, destinatarioEmail: presenca.participanteEmail, tipo: "VIDEO_AULA", enviarEmail: false, criadoEmUtc: agoraUtc,
               titulo: `Vídeo aula liberada: ${treinamento.titulo}`,
               texto: `Assista e responda até ${dataCurta(turma.prazoConfirmacaoUtc)}.`,
               linkPortal: `/treinamentos/video/${turma.id}`,
@@ -207,7 +207,7 @@ export function avisoDeAgendamentoDevolvido(entrada: {
 }): AvisoTreinamento {
   const { agendamento, treinamento } = entrada;
   return aviso({
-    novoId: entrada.novoId, destinatarioEmail: agendamento.responsavelEmail, tipo: "RESPONSAVEL", enviarEmail: true, criadoEmUtc: entrada.agoraUtc,
+    novoId: entrada.novoId, destinatarioEmail: agendamento.responsavelEmail, tipo: "RESPONSAVEL", enviarEmail: false, criadoEmUtc: entrada.agoraUtc,
     titulo: `Agendamento devolvido: ${treinamento.titulo}`,
     texto: agendamento.motivoReprovacaoOuCancelamento ?? "A Gestão de Pessoas pediu ajustes.",
     linkPortal: `/treinamentos/gerenciar/agendamento/${agendamento.id}`,
@@ -219,29 +219,35 @@ export function avisoDeDecisaoCadastro(entrada: { treinamento: TreinamentoCatalo
   const { treinamento } = entrada;
   const aprovado = treinamento.status === "Aprovado";
   return aviso({
-    novoId: entrada.novoId, destinatarioEmail: treinamento.responsavelEmail, tipo: "RESPONSAVEL", enviarEmail: true, criadoEmUtc: entrada.agoraUtc,
+    novoId: entrada.novoId, destinatarioEmail: treinamento.responsavelEmail, tipo: "RESPONSAVEL", enviarEmail: false, criadoEmUtc: entrada.agoraUtc,
     titulo: `${aprovado ? "Cadastro aprovado" : "Cadastro reprovado"}: ${treinamento.titulo}`,
     texto: aprovado ? "Você já pode agendar turmas deste treinamento." : treinamento.motivoReprovacao ?? "A Gestão de Pessoas reprovou o cadastro.",
     linkPortal: `/treinamentos/gerenciar/cadastro/${treinamento.id}`,
   });
 }
 
-/** Responsável confirmou a lista: só quem ficou marcado recebe o pedido de confirmação de presença. */
-export function avisosDeListaConfirmada(entrada: {
+/**
+ * Responsável enviou a lista para assinatura: só quem ele marcou como presente recebe o pedido, e só em turma
+ * presencial ou presencial + Teams (só online vai direto à GP).
+ */
+export function avisosDeAssinatura(entrada: {
   turma: TurmaPresenca;
   treinamento: Pick<TreinamentoCatalogo, "titulo">;
   presencas: readonly PresencaHistorico[];
+  participaramIds: readonly string[];
   agoraUtc: string;
   novoId: NovoId;
 }): AvisoTreinamento[] {
   const { turma, treinamento, agoraUtc, novoId } = entrada;
+  if (turma.formato === "Online (Teams)" || turma.formato === "Vídeo aula") return [];
+  const presentes = new Set(entrada.participaramIds);
   return entrada.presencas
-    .filter((p) => p.turmaId === turma.id && p.marcadoPeloResponsavel)
+    .filter((p) => p.turmaId === turma.id && presentes.has(p.id))
     .map((p) =>
       aviso({
-        novoId, destinatarioEmail: p.participanteEmail, tipo: "PRESENCA", enviarEmail: true, criadoEmUtc: agoraUtc,
-        titulo: `Confirme sua presença em ${treinamento.titulo}`,
-        texto: `O responsável marcou você como participante da ${rotuloTurma(turma)}. ${rotuloPrazo(turma.prazoConfirmacaoUtc, agoraUtc)}.`,
+        novoId, destinatarioEmail: p.participanteEmail, tipo: "PRESENCA", enviarEmail: false, criadoEmUtc: agoraUtc,
+        titulo: `Assine sua presença em ${treinamento.titulo}`,
+        texto: `O responsável marcou você como presente na ${rotuloTurma(turma)}. A assinatura fica aberta até o fim do próximo dia útil.`,
         linkPortal: `/treinamentos/presenca/${turma.id}`,
       }),
     );

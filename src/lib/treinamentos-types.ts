@@ -18,6 +18,8 @@ export const CLASSIFICACOES_TREINAMENTO = [
   "Mudança de Função",
   "Onboarding",
   "Campanhas",
+  "Treinamento Obrigatório (Normativo/Regulatório)",
+  "Levantamento de Necessidades de Treinamento - ANT",
 ] as const;
 export type ClassificacaoTreinamento = (typeof CLASSIFICACOES_TREINAMENTO)[number];
 
@@ -36,14 +38,17 @@ export type StatusAprovacaoAgendamento = "Pendente" | "Aguardando aprovação GP
 /** Lista 02 - Agendamento, coluna Situação. */
 export type SituacaoAgendamento = "Pendente" | "Agendado" | "Finalizado" | "Cancelado";
 
-/** Lista Turmas - Presença, coluna Status da lista. */
-export type StatusListaTurma =
-  | "Aguardando turma"
-  | "Aguardando responsável"
-  | "Aguardando participantes"
-  | "Aguardando envio"
-  | "Com a GP"
-  | "Finalizada";
+/** Lista Anexos - Treinamento, coluna Status: a etapa da turma, mudada pelos fluxos de presença. */
+export const STATUS_LISTA_TURMA = [
+  "Pendente",
+  "Aguardando responsável",
+  "Aguardando participantes",
+  "Aguardando conferência",
+  "Aguardando GP",
+  "Finalizado",
+  "Treinamento Cancelado",
+] as const;
+export type StatusListaTurma = (typeof STATUS_LISTA_TURMA)[number];
 
 /** Lista Presença - Histórico Treinamento, coluna Presença. */
 export type PresencaStatus = "Pendente" | "Compareceu" | "Faltou" | "Treinamento Cancelado";
@@ -105,16 +110,46 @@ export type TreinamentoCatalogo = {
   setor: string;
   objetivo: string;
   conteudoProgramatico: string;
+  /** Nomes de todos os instrutores, para exibição ("Ana Souza e consultor@empresa.com"). */
   instrutorNome: string;
+  /** Primeiro instrutor interno (ou o e-mail externo, quando não há interno). */
   instrutorEmail: string;
+  /** Externo_x002f_Interno = "Externo" (terceiro). */
   instrutorExterno: boolean;
+  /** Instrutor_x0020_interno (pessoa, vários). */
+  instrutoresInternos?: readonly { email: string; nome: string }[];
+  /** InstrutorExterno: e-mails separados por ";". */
+  instrutoresExternos?: readonly string[];
   responsavelEmail: string;
   /** Link SharePoint para a GP validar o vídeo (obrigatório em Vídeo aula). */
   linkVideoValidacao?: string;
   materialApoioUrl?: string;
+  /** Demais colunas obrigatórias da lista 01. Ausente nos cadastros que o portal ainda não leu do SharePoint. */
+  detalhes?: DetalhesCadastro;
   status: StatusCadastroTreinamento;
   motivoReprovacao?: string;
   criadoEmUtc: string;
+};
+
+export const METODOLOGIAS_CADASTRO = ["Ativas", "Tradicionais", "Ambas", "N/A"] as const;
+export const ANALISES_CONHECIMENTO = ["Sim", "Não", "Pendente de validação"] as const;
+
+/** Colunas da lista 01 que o formulário do SharePoint exige além de título, classificação, formato e textos. */
+export type DetalhesCadastro = {
+  /** ResultadoEsperado */
+  resultadoEsperado: string;
+  /** Local_x002f_Institui_x00e7__x00e */
+  localInstituicao: string;
+  /** LocaldeRealiza_x00e7__x00e3_o */
+  localRealizacao: string;
+  /** Qualametodologiaqueser_x00e1_uti */
+  metodologia: (typeof METODOLOGIAS_CADASTRO)[number];
+  /** Otreinamentopossuipr_x00e9__x002 (Sim/Não) e Seotreinamentopossuipr_x00e9__x0 (quais). */
+  preRequisitos: string | null;
+  /** NecessitaAn_x00e1_lisedeConhecim */
+  analiseConhecimento: (typeof ANALISES_CONHECIMENTO)[number];
+  /** NecessitaReciclagem_x003f_ (Sim/Não) e Prazodereciclagem (número). */
+  prazoReciclagem: number | null;
 };
 
 /** Turma proposta no agendamento (fica na lista 02 até a GP aprovar). */
@@ -127,6 +162,27 @@ export type PropostaTurma = {
   modalidadeTeams: "nao" | "hibrido" | "online";
   participantesEmails: string[];
 };
+
+/** Coluna "Precisa de link de reunião?" (Online_x003f_) da lista 02: Não / Sim / Só online. */
+export const MODALIDADES_TURMA: readonly { valor: PropostaTurma["modalidadeTeams"]; rotulo: string }[] = [
+  { valor: "nao", rotulo: "Presencial" },
+  { valor: "hibrido", rotulo: "Presencial + Teams" },
+  { valor: "online", rotulo: "Só online" },
+];
+export const SALA_SO_ONLINE = "Online – Microsoft Teams";
+
+/** Colunas da lista 02 que não são de turma. */
+export type DetalhesAgendamento = {
+  analiseConhecimento: boolean;
+  /** Data prevista para a reciclagem (meio-dia de Brasília, em UTC); nulo quando não há reciclagem. */
+  reciclagemPrevistaUtc: string | null;
+  /** IDs dos itens da lista Departamentos do SharePoint. */
+  departamentosIds: readonly string[];
+  /** Vídeo aula: o fluxo preenche a turma com todos os ativos, menos sócios. */
+  todaEmpresa: boolean;
+};
+
+export type DepartamentoOpcao = { id: string; nome: string };
 
 /** Lista 02 - Agendamento de Treinamentos. */
 export type AgendamentoTreinamento = {
@@ -142,6 +198,8 @@ export type AgendamentoTreinamento = {
   /** Somente Vídeo aula: mensagem enviada aos participantes e prazo informado (se vazio, 7 dias). */
   mensagemVideoAula?: string;
   prazoVideoAulaUtc?: string;
+  /** Ausente nos agendamentos lidos antes destes campos existirem no portal. */
+  detalhes?: DetalhesAgendamento;
   motivoReprovacaoOuCancelamento?: string;
   /** Campos de controle dos fluxos: somente leitura para o portal. */
   readonly fluxoControle?: Partial<Record<(typeof CAMPOS_CONTROLE_FLUXO)[number], string | number | boolean>>;
@@ -156,18 +214,23 @@ export type RegistroAuditoriaManual = {
   motivo?: string;
 };
 
-/** Nova lista Turmas - Presença: uma linha por turma, criada quando a GP aprova o agendamento. */
+/**
+ * Turma de um agendamento aprovado. Presencial e Teams têm um item em Anexos - Treinamento (`anexoId`), cujo Status
+ * manda na etapa da lista; vídeo aula não tem item e segue o prazo do vídeo.
+ */
 export type TurmaPresenca = {
   id: string;
   /** Sempre o ID do agendamento (lista 02), nunca o do catálogo. */
   agendamentoId: string;
   codigoTurma: CodigoTurma;
+  /** ID do item da turma em Anexos - Treinamento: é o que os fluxos de presença recebem. */
+  anexoId?: string;
   formato: FormatoTreinamento;
   sala?: string;
   linkReuniaoTeams?: string;
   inicioUtc: string;
   fimUtc: string;
-  /** Fim da turma + 24 h úteis (ou prazo do vídeo aula), calculado pelo portal. */
+  /** Prazo dos participantes (Anexos: até o fim do próximo dia útil) ou prazo do vídeo aula. */
   prazoConfirmacaoUtc: string;
   statusLista: StatusListaTurma;
   marcadoEmUtc?: string;

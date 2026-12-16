@@ -14,14 +14,13 @@ import {
   lembreteVideoAulaUtc,
   menusTreinamento,
   podeAcessarPortal,
+  podeAgirNaLista,
   podeAprovarCadastroEAgendamento,
   podeCadastrarEAgendar,
-  podeConfirmarParticipantes,
   podeEditarOuCancelarAgendamento,
   podeEnviarListaGp,
   podeFinalizarTreinamento,
   podeIncluirParticipante,
-  podeMarcarPresenca,
   podeReabrirPrazo,
   podeVerListaTurma,
   podeVerRespostasAvaliacao,
@@ -133,26 +132,19 @@ describe("Janela de confirmação e alertas", () => {
 });
 
 describe("Ciclo da lista de presença", () => {
-  it("responsável só marca participantes depois do fim da turma", () => {
-    const fim = "2026-12-03T18:00:00.000Z";
-    expect(podeConfirmarParticipantes({ statusLista: "Aguardando responsável", fimUtc: fim, agoraUtc: "2026-12-03T17:00:00.000Z" })).toBe(false);
-    expect(podeConfirmarParticipantes({ statusLista: "Aguardando responsável", fimUtc: fim, agoraUtc: "2026-12-03T19:00:00.000Z" })).toBe(true);
-    expect(podeConfirmarParticipantes({ statusLista: "Aguardando turma", fimUtc: fim, agoraUtc: "2026-12-03T19:00:00.000Z" })).toBe(false);
-  });
-
-  it("envio à GP só depois do prazo e com a lista já confirmada", () => {
+  it("vídeo aula: envio à GP só depois do prazo do vídeo", () => {
     expect(podeEnviarListaGp({ statusLista: "Aguardando participantes", prazoUtc: "2026-12-04T18:00:00.000Z", agoraUtc: AGORA_REFERENCIA_UTC })).toBe(false);
-    expect(podeEnviarListaGp({ statusLista: "Aguardando envio", prazoUtc: "2026-11-26T18:30:00.000Z", agoraUtc: AGORA_REFERENCIA_UTC })).toBe(true);
+    expect(podeEnviarListaGp({ statusLista: "Aguardando conferência", prazoUtc: "2026-11-26T18:30:00.000Z", agoraUtc: AGORA_REFERENCIA_UTC })).toBe(true);
     expect(podeEnviarListaGp({ statusLista: "Aguardando responsável", prazoUtc: "2026-11-26T18:30:00.000Z", agoraUtc: AGORA_REFERENCIA_UTC })).toBe(false);
   });
 
   it("agendamento só finaliza quando todas as turmas estão finalizadas", () => {
-    expect(agendamentoDeveFinalizar([{ statusLista: "Finalizada" }, { statusLista: "Aguardando envio" }])).toBe(false);
-    expect(agendamentoDeveFinalizar([{ statusLista: "Finalizada" }, { statusLista: "Finalizada" }])).toBe(true);
+    expect(agendamentoDeveFinalizar([{ statusLista: "Finalizado" }, { statusLista: "Aguardando conferência" }])).toBe(false);
+    expect(agendamentoDeveFinalizar([{ statusLista: "Finalizado" }, { statusLista: "Finalizado" }])).toBe(true);
     expect(agendamentoDeveFinalizar([])).toBe(false);
   });
 
-  it("remarcação apaga marcações e recalcula o prazo pela nova data", () => {
+  it("remarcação apaga marcações, volta a lista para Pendente e recalcula o prazo pela nova data", () => {
     const remarcada = recalcularTurmaAposRemarcacao({
       novoInicioUtc: "2026-12-10T12:00:00.000Z",
       novoFimUtc: "2026-12-10T14:00:00.000Z",
@@ -162,7 +154,7 @@ describe("Ciclo da lista de presença", () => {
       inicioUtc: "2026-12-10T12:00:00.000Z",
       fimUtc: "2026-12-10T14:00:00.000Z",
       prazoConfirmacaoUtc: "2026-12-11T14:00:00.000Z",
-      statusLista: "Aguardando responsável",
+      statusLista: "Pendente",
       marcacoesApagadas: true,
     });
   });
@@ -171,22 +163,15 @@ describe("Ciclo da lista de presença", () => {
 describe("Presença: dupla confirmação", () => {
   const base = { formato: "Presencial" as const, listaConfirmada: true, marcadoPeloResponsavel: true, prazoEncerrado: false };
 
-  it("sem a lista confirmada pelo responsável a presença fica pendente", () => {
+  it("antes de o responsável enviar a lista a presença fica pendente", () => {
     expect(resolverPresencaFinal({ ...base, listaConfirmada: false, resposta: "Sim" })).toBe("Pendente");
   });
 
-  it("desmarcado pelo responsável vira Faltou, mesmo que responda Sim", () => {
+  it("presencial e Teams: a marcação do responsável decide, assinando ou não", () => {
     expect(resolverPresencaFinal({ ...base, marcadoPeloResponsavel: false, resposta: "Sim" })).toBe("Faltou");
-  });
-
-  it("marcado e respondeu Sim dentro do prazo = Compareceu; Não = Faltou", () => {
     expect(resolverPresencaFinal({ ...base, resposta: "Sim" })).toBe("Compareceu");
-    expect(resolverPresencaFinal({ ...base, resposta: "Nao" })).toBe("Faltou");
-  });
-
-  it("sem resposta: pendente enquanto o prazo está aberto e Faltou depois", () => {
-    expect(resolverPresencaFinal({ ...base, resposta: "Sem resposta" })).toBe("Pendente");
-    expect(resolverPresencaFinal({ ...base, resposta: "Sem resposta", prazoEncerrado: true })).toBe("Faltou");
+    expect(resolverPresencaFinal({ ...base, resposta: "Sem resposta" })).toBe("Compareceu");
+    expect(resolverPresencaFinal({ ...base, resposta: "Sem resposta", prazoEncerrado: true })).toBe("Compareceu");
   });
 
   it("vídeo aula ignora a marcação do responsável e segue a resposta do participante", () => {
@@ -206,7 +191,7 @@ describe("Presença: dupla confirmação", () => {
     expect(rotuloPresencaParticipante({ presenca: "Compareceu", validadoPelaGp: true })).toBe("Compareceu");
     expect(rotuloPresencaParticipante({ presenca: "Pendente", validadoPelaGp: false })).toBe("Aguardando sua resposta");
     expect(rotuloStatusLista("Aguardando responsável")).toBe("Aguardando você marcar");
-    expect(rotuloStatusLista("Aguardando participantes")).toBe("Participantes confirmando");
+    expect(rotuloStatusLista("Aguardando participantes")).toBe("Participantes assinando");
   });
 });
 
@@ -245,11 +230,9 @@ describe("Permissões", () => {
     expect(podeEditarOuCancelarAgendamento(ADMIN, { ehResponsavelDoAgendamento: false, antesDaData: false })).toBe(true);
   });
 
-  it("marcar presença e enviar lista: só o responsável da turma (GP e Admin marcam)", () => {
-    expect(podeMarcarPresenca(PARTICIPANTE, { ehResponsavelDaTurma: false })).toBe(false);
-    expect(podeMarcarPresenca(RESPONSAVEL, { ehResponsavelDaTurma: true })).toBe(true);
-    expect(podeMarcarPresenca(RESPONSAVEL, { ehResponsavelDaTurma: false })).toBe(false);
-    expect(podeMarcarPresenca(GP, { ehResponsavelDaTurma: false })).toBe(true);
+  it("marcar presença e enviar lista: só o responsável da turma, nem a GP no lugar dele", () => {
+    expect(podeAgirNaLista({ ehResponsavelDaTurma: false })).toBe(false);
+    expect(podeAgirNaLista({ ehResponsavelDaTurma: true })).toBe(true);
   });
 
   it("lista de participantes: responsável e instrutor só das suas turmas; GP e Admin de todas", () => {
@@ -383,15 +366,19 @@ describe("Validação de formulários", () => {
     expect(validarAgendamento({ ...base, turmas: seis })).toEqual(expect.arrayContaining(["Agende de 1 a 5 turmas.", "Cada turma aparece uma única vez."]));
     const semSala: PropostaTurma = { codigo: "T1", inicioUtc: "2026-12-10T12:00:00.000Z", fimUtc: "2026-12-10T14:00:00.000Z", modalidadeTeams: "nao", participantesEmails: ["ana@x"] };
     expect(validarAgendamento({ ...base, turmas: [semSala] })).toContain("T1: informe a sala.");
-    expect(validarAgendamento({ ...base, formato: "Online (Teams)", turmas: [turma("T1")] })).toContain("T1: Online (Teams) exige link de reunião do Teams.");
+    expect(validarAgendamento({ ...base, turmas: [{ ...semSala, modalidadeTeams: "online" }] })).toEqual([]);
+    expect(validarAgendamento({ ...base, turmas: [{ ...semSala, modalidadeTeams: "hibrido" }] })).toContain("T1: informe a sala.");
     expect(validarAgendamento({ ...base, turmas: [turma("T1", { inicioUtc: "2026-11-01T12:00:00.000Z", fimUtc: "2026-11-01T14:00:00.000Z" })] })).toContain("T1: a data precisa estar no futuro.");
     expect(validarAgendamento({ ...base, turmas: [turma("T1", { participantesEmails: [] })] })).toContain("T1: inclua ao menos um participante.");
   });
 
-  it("agendamento de vídeo aula: uma turma, mensagem obrigatória e prazo no futuro", () => {
+  it("agendamento de vídeo aula: uma turma, prazo no futuro e participantes ou toda a empresa", () => {
     const videoTurma: PropostaTurma = { codigo: "T1", inicioUtc: "2026-11-28T12:00:00.000Z", fimUtc: "2026-11-28T12:00:00.000Z", modalidadeTeams: "nao", participantesEmails: ["ana@x"] };
-    expect(validarAgendamento({ agoraUtc: AGORA_REFERENCIA_UTC, formato: "Vídeo aula", turmas: [videoTurma], mensagemVideoAula: "Assista até sexta", prazoVideoAulaUtc: "2026-12-13T02:59:00.000Z" })).toEqual([]);
-    expect(validarAgendamento({ agoraUtc: AGORA_REFERENCIA_UTC, formato: "Vídeo aula", turmas: [videoTurma] })).toContain("Informe a mensagem com o link do vídeo.");
+    const base = { agoraUtc: AGORA_REFERENCIA_UTC, formato: "Vídeo aula" as const };
+    expect(validarAgendamento({ ...base, turmas: [videoTurma], prazoVideoAulaUtc: "2026-12-13T02:59:00.000Z" })).toEqual([]);
+    expect(validarAgendamento({ ...base, turmas: [videoTurma], prazoVideoAulaUtc: "2026-11-01T02:59:00.000Z" })).toContain("O prazo do vídeo precisa estar no futuro.");
+    expect(validarAgendamento({ ...base, turmas: [{ ...videoTurma, participantesEmails: [] }] })).toContain("Inclua ao menos um participante ou aplique a toda a empresa.");
+    expect(validarAgendamento({ ...base, turmas: [{ ...videoTurma, participantesEmails: [] }], todaEmpresa: true })).toEqual([]);
   });
 
   it("avaliação: perguntas de 6 a 12 obrigatórias; a escala precisa ser válida", () => {

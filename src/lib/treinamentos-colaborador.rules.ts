@@ -14,12 +14,12 @@ import {
   rotuloDuracao,
   rotuloPrazo,
 } from "./treinamentos-formato";
+import type { PedidoPresenca } from "./treinamentos-fluxos.rules";
 import {
   dataBrasilia,
   ehTreinamentoDeCatalogo,
   elegivelParaAvaliacao,
   pontosDaPresenca,
-  resolverPresencaFinal,
   semestreDe,
 } from "./treinamentos.rules";
 import type {
@@ -29,6 +29,7 @@ import type {
   FormatoTreinamento,
   PontuacaoSemestral,
   PresencaHistorico,
+  PresencaStatus,
   RespostaParticipante,
   StatusListaTurma,
   TreinamentoCatalogo,
@@ -48,7 +49,6 @@ export type DadosTreinamentos = {
 
 type Contexto = { turma: TurmaPresenca; agendamento: AgendamentoTreinamento; treinamento: TreinamentoCatalogo };
 
-const LISTA_CONFIRMADA: readonly StatusListaTurma[] = ["Aguardando participantes", "Aguardando envio", "Com a GP", "Finalizada"];
 
 const nomeDe = (dados: DadosTreinamentos, email: string) => dados.nomes[normalizarEmail(email)] ?? email;
 const rotuloTurma = (turma: Pick<TurmaPresenca, "codigoTurma">) => `Turma ${turma.codigoTurma.slice(1)}`;
@@ -213,21 +213,20 @@ export function montarVisaoMeusTreinamentos(dados: DadosTreinamentos, email: str
     const prazo = Date.parse(turma.prazoConfirmacaoUtc);
     const video = ehVideo(turma);
 
-    if (presenca.presenca === "Pendente" && presenca.respostaParticipante === "Sem resposta" && prazo > agora) {
-      if (video) {
-        pendencias.push({
-          tipo: "VIDEO_AULA", turmaId: turma.id, titulo: "Vídeo aula para assistir",
-          texto: `${treinamento.titulo}. Assista e responda se assistiu o vídeo inteiro.`,
-          prazoUtc: turma.prazoConfirmacaoUtc, rotulo: rotuloAte(turma.prazoConfirmacaoUtc), urgente: false,
-        });
-      } else if (turma.statusLista === "Aguardando participantes" && presenca.marcadoPeloResponsavel) {
-        pendencias.push({
-          tipo: "PRESENCA", turmaId: turma.id, titulo: "Confirme sua presença",
-          texto: `${treinamento.titulo} · ${rotuloTurma(turma)}. Terminou ${quando(turma.fimUtc, agoraUtc)} e o responsável marcou você como participante.`,
-          prazoUtc: turma.prazoConfirmacaoUtc, rotulo: rotuloPrazo(turma.prazoConfirmacaoUtc, agoraUtc),
-          urgente: prazo - agora <= 24 * 3_600_000,
-        });
-      }
+    if (video && presenca.presenca === "Pendente" && presenca.respostaParticipante === "Sem resposta" && prazo > agora) {
+      pendencias.push({
+        tipo: "VIDEO_AULA", turmaId: turma.id, titulo: "Vídeo aula para assistir",
+        texto: `${treinamento.titulo}. Assista e responda se assistiu o vídeo inteiro.`,
+        prazoUtc: turma.prazoConfirmacaoUtc, rotulo: rotuloAte(turma.prazoConfirmacaoUtc), urgente: false,
+      });
+    } else if (!video && assinaturaAberta(turma, presenca, agoraUtc)) {
+      // Só depois que a turma passou e o responsável enviou a lista (status do item em Anexos - Treinamento).
+      pendencias.push({
+        tipo: "PRESENCA", turmaId: turma.id, titulo: "Assine sua presença",
+        texto: `${treinamento.titulo} · ${rotuloTurma(turma)}. Terminou ${quando(turma.fimUtc, agoraUtc)} e o responsável marcou você como presente.`,
+        prazoUtc: turma.prazoConfirmacaoUtc, rotulo: rotuloPrazo(turma.prazoConfirmacaoUtc, agoraUtc),
+        urgente: prazo - agora <= 24 * 3_600_000,
+      });
     }
 
     if (!video && Date.parse(turma.fimUtc) > agora) {
@@ -240,7 +239,7 @@ export function montarVisaoMeusTreinamentos(dados: DadosTreinamentos, email: str
     }
 
     const jaAvaliou = presenca.avaliacaoRespondida || dados.avaliacoes.some((a) => a.Agendamento === turma.agendamentoId && a.Turma === turma.codigoTurma && normalizarEmail(a.Participante) === alvo);
-    if (elegivelParaAvaliacao({ presenca: presenca.presenca, validadoPelaGp: presenca.validadoPelaGp, turmaFinalizada: turma.statusLista === "Finalizada", jaRespondeu: jaAvaliou })) {
+    if (elegivelParaAvaliacao({ presenca: presenca.presenca, validadoPelaGp: presenca.validadoPelaGp, turmaFinalizada: turma.statusLista === "Finalizado", jaRespondeu: jaAvaliou })) {
       avaliacoes.push({ turmaId: turma.id, titulo: treinamento.titulo, texto: `${treinamento.titulo} foi finalizado. Conte como foi.` });
     }
   }
@@ -297,13 +296,13 @@ export function montarHistorico(
     if (!contexto || presenca.presenca === "Treinamento Cancelado") continue;
     const { turma, treinamento } = contexto;
     if (Date.parse(turma.fimUtc) > agora) continue;
-    const finalizada = turma.statusLista === "Finalizada";
-    const estado = estadoConfirmacao({ formato: turma.formato, statusLista: turma.statusLista, prazoUtc: turma.prazoConfirmacaoUtc, marcadoPeloResponsavel: presenca.marcadoPeloResponsavel, resposta: presenca.respostaParticipante }, agoraUtc);
-    const aguardandoMarcacao = !ehVideo(turma) && turma.statusLista === "Aguardando responsável";
+    const finalizada = turma.statusLista === "Finalizado";
+    const estado = estadoConfirmacao(entradaDoEstado(turma, presenca), agoraUtc);
+    const aguardandoMarcacao = !ehVideo(turma) && (turma.statusLista === "Pendente" || turma.statusLista === "Aguardando responsável");
     const situacao: SituacaoHistorico = finalizada
       ? presenca.presenca === "Compareceu" ? "compareceu" : presenca.presenca === "Faltou" ? "faltou" : "aguardando-finalizacao"
       : aguardandoMarcacao ? "aguardando-responsavel"
-      : presenca.presenca === "Pendente" && estado === "pendente" ? "aguardando-resposta" : "aguardando-finalizacao";
+      : estado === "pendente" ? "aguardando-resposta" : "aguardando-finalizacao";
     todas.push({
       turmaId: turma.id, titulo: treinamento.titulo, data: dataCompleta(turma.inicioUtc), classificacao: treinamento.classificacao,
       situacao, inicioUtc: turma.inicioUtc,
@@ -403,7 +402,8 @@ export type EstadoConfirmacao = "pendente" | "sim" | "nao" | "encerrado" | "indi
 
 export type DetalhePresenca = {
   turmaId: string;
-  tipo: "presencial" | "video";
+  /** "online" é a turma só online: o responsável marca a presença e não há assinatura. */
+  tipo: "presencial" | "online" | "video";
   titulo: string;
   turma: string;
   dataHorario: string;
@@ -419,15 +419,37 @@ export type DetalhePresenca = {
   linkVideo: string | null;
 };
 
+/**
+ * Vídeo aula: Sim/Não do próprio participante até o prazo. Presencial e Teams: "sim" é a assinatura; só quem o
+ * responsável marcou como presente assina, enquanto o item em Anexos está em Aguardando participantes e no prazo.
+ */
 export function estadoConfirmacao(
-  entrada: { formato: FormatoTreinamento; statusLista: StatusListaTurma; prazoUtc: string; marcadoPeloResponsavel: boolean; resposta: RespostaParticipante },
+  entrada: { formato: FormatoTreinamento; statusLista: StatusListaTurma; prazoUtc: string; marcadoPeloResponsavel: boolean; resposta: RespostaParticipante; presenca: PresencaStatus },
   agoraUtc: string,
 ): EstadoConfirmacao {
+  if (entrada.formato === "Online (Teams)") return "indisponivel";
   if (entrada.resposta === "Sim") return "sim";
-  if (entrada.resposta === "Nao") return "nao";
-  if (Date.parse(entrada.prazoUtc) <= Date.parse(agoraUtc)) return "encerrado";
-  if (entrada.formato !== "Vídeo aula" && !(LISTA_CONFIRMADA.includes(entrada.statusLista) && entrada.marcadoPeloResponsavel)) return "indisponivel";
-  return "pendente";
+  const video = entrada.formato === "Vídeo aula";
+  if (video && entrada.resposta === "Nao") return "nao";
+  const prazoVencido = Date.parse(entrada.prazoUtc) <= Date.parse(agoraUtc);
+  if (video) return prazoVencido ? "encerrado" : "pendente";
+  if (entrada.statusLista === "Aguardando participantes" && entrada.presenca === "Compareceu") return prazoVencido ? "encerrado" : "pendente";
+  if (entrada.presenca === "Compareceu" && (entrada.statusLista === "Aguardando conferência" || entrada.statusLista === "Aguardando GP" || entrada.statusLista === "Finalizado")) return "encerrado";
+  return "indisponivel";
+}
+
+const entradaDoEstado = (turma: TurmaPresenca, presenca: PresencaHistorico) => ({
+  formato: turma.formato,
+  statusLista: turma.statusLista,
+  prazoUtc: turma.prazoConfirmacaoUtc,
+  marcadoPeloResponsavel: presenca.marcadoPeloResponsavel,
+  resposta: presenca.respostaParticipante,
+  presenca: presenca.presenca,
+});
+
+/** Turma presencial ou presencial + Teams com a assinatura aberta para esta pessoa. "Só online" não tem assinatura. */
+function assinaturaAberta(turma: TurmaPresenca, presenca: PresencaHistorico, agoraUtc: string): boolean {
+  return estadoConfirmacao(entradaDoEstado(turma, presenca), agoraUtc) === "pendente";
 }
 
 export function montarDetalhePresenca(dados: DadosTreinamentos, email: string, turmaId: string, agoraUtc: string): DetalhePresenca | null {
@@ -437,10 +459,10 @@ export function montarDetalhePresenca(dados: DadosTreinamentos, email: string, t
   const { turma, agendamento, treinamento } = contexto;
   const video = ehVideo(turma);
   return {
-    turmaId, tipo: video ? "video" : "presencial", titulo: treinamento.titulo, turma: rotuloTurma(turma),
+    turmaId, tipo: video ? "video" : turma.formato === "Online (Teams)" ? "online" : "presencial", titulo: treinamento.titulo, turma: rotuloTurma(turma),
     dataHorario: video ? "" : `${dataCurta(turma.inicioUtc)}, ${faixaHorario(turma.inicioUtc, turma.fimUtc)}`,
     local: localDaTurma(turma), instrutor: treinamento.instrutorNome, responsavel: nomeDe(dados, treinamento.responsavelEmail),
-    estado: estadoConfirmacao({ formato: turma.formato, statusLista: turma.statusLista, prazoUtc: turma.prazoConfirmacaoUtc, marcadoPeloResponsavel: presenca.marcadoPeloResponsavel, resposta: presenca.respostaParticipante }, agoraUtc),
+    estado: estadoConfirmacao(entradaDoEstado(turma, presenca), agoraUtc),
     prazoRotulo: video ? rotuloAte(turma.prazoConfirmacaoUtc) : rotuloPrazo(turma.prazoConfirmacaoUtc, agoraUtc),
     encerradoEm: `${dataCurta(turma.prazoConfirmacaoUtc)}, ${horaBrasilia(turma.prazoConfirmacaoUtc)}`,
     respondidoQuando: presenca.dataRespostaUtc ? quando(presenca.dataRespostaUtc, agoraUtc) : null,
@@ -449,27 +471,35 @@ export function montarDetalhePresenca(dados: DadosTreinamentos, email: string, t
   };
 }
 
-/** Resultado de gravar a resposta: a presença final segue sempre a regra (nunca decidida pela tela). */
-export function aplicarRespostaPresenca(
+export type PedidoParticipante =
+  | { tipo: "assinar"; turmaId: string; pedido: Extract<PedidoPresenca, { acao: "assinar" }> }
+  | { tipo: "video"; turmaId: string; agendamentoId: string; email: string; assistiu: boolean; treinamento: string };
+
+/**
+ * O que o participante pode pedir ao fluxo agora: assinar a presença (presencial e presencial + Teams) ou confirmar a
+ * vídeo aula. O e-mail é sempre o da sessão; prazo, convite e etapa da lista são conferidos aqui e de novo no fluxo.
+ */
+export function pedidoDoParticipante(
   dados: DadosTreinamentos,
   email: string,
   turmaId: string,
   resposta: "Sim" | "Nao",
   agoraUtc: string,
-): { presenca: PresencaHistorico } | { erro: string } {
+): PedidoParticipante | { erro: string } {
   const contexto = contextoDaTurma(turmaId, dados);
   const presenca = minhaPresenca(dados, email, turmaId);
   if (!contexto || !presenca) return { erro: "Treinamento não encontrado para você." };
-  const { turma } = contexto;
-  const estado = estadoConfirmacao({ formato: turma.formato, statusLista: turma.statusLista, prazoUtc: turma.prazoConfirmacaoUtc, marcadoPeloResponsavel: presenca.marcadoPeloResponsavel, resposta: presenca.respostaParticipante }, agoraUtc);
-  if (estado === "encerrado") return { erro: "O prazo para responder terminou." };
-  if (estado === "indisponivel") return { erro: "O responsável ainda não confirmou a lista desta turma." };
-  if (estado !== "pendente") return { erro: "Você já respondeu a esta confirmação." };
-  const final = resolverPresencaFinal({
-    formato: turma.formato, listaConfirmada: LISTA_CONFIRMADA.includes(turma.statusLista), marcadoPeloResponsavel: presenca.marcadoPeloResponsavel,
-    resposta, prazoEncerrado: false,
-  });
-  return { presenca: { ...presenca, respostaParticipante: resposta, dataRespostaUtc: agoraUtc, presenca: final } };
+  const { turma, treinamento } = contexto;
+  const video = ehVideo(turma);
+  const estado = estadoConfirmacao(entradaDoEstado(turma, presenca), agoraUtc);
+  if (estado === "sim" || estado === "nao") return { erro: video ? "Você já respondeu a esta confirmação." : "Você já assinou esta lista de presença." };
+  if (estado === "encerrado") return { erro: video ? "O prazo para responder terminou." : "O prazo para assinar terminou. O responsável conclui a conferência." };
+  if (estado === "indisponivel") return { erro: "A assinatura só abre depois que a turma passa e o responsável marca você como presente." };
+  if (video) return { tipo: "video", turmaId, agendamentoId: turma.agendamentoId, email: normalizarEmail(email), assistiu: resposta === "Sim", treinamento: treinamento.titulo };
+  if (turma.formato === "Online (Teams)") return { erro: "Turma só online não tem assinatura de presença." };
+  if (resposta !== "Sim") return { erro: "A lista de presença só aceita a sua assinatura." };
+  if (!turma.anexoId) return { erro: "A lista de presença desta turma ainda não foi criada no SharePoint. Avise a Gestão de Pessoas." };
+  return { tipo: "assinar", turmaId, pedido: { acao: "assinar", anexoId: turma.anexoId, email: normalizarEmail(email) } };
 }
 
 // ---------------------------------------------------------------------------
@@ -491,7 +521,7 @@ export function montarDetalheAvaliacao(dados: DadosTreinamentos, email: string, 
   if (!contexto || !presenca) return null;
   const { turma, treinamento } = contexto;
   const jaAvaliou = presenca.avaliacaoRespondida || dados.avaliacoes.some((a) => a.Agendamento === turma.agendamentoId && a.Turma === turma.codigoTurma && normalizarEmail(a.Participante) === normalizarEmail(email));
-  const elegivel = elegivelParaAvaliacao({ presenca: presenca.presenca, validadoPelaGp: presenca.validadoPelaGp, turmaFinalizada: turma.statusLista === "Finalizada", jaRespondeu: false });
+  const elegivel = elegivelParaAvaliacao({ presenca: presenca.presenca, validadoPelaGp: presenca.validadoPelaGp, turmaFinalizada: turma.statusLista === "Finalizado", jaRespondeu: false });
   return {
     turmaId, respondente: presenca.participanteNome, treinamento: `${treinamento.titulo} · ${rotuloTurma(turma)}`,
     instrutor: treinamento.instrutorNome, data: dataCompleta(turma.inicioUtc),

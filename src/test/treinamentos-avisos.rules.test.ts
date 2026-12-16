@@ -6,13 +6,12 @@ import {
   avisoDeDecisaoCadastro,
   avisosDeAgendamentoAprovado,
   avisosDeFinalizacao,
-  avisosDeListaConfirmada,
+  avisosDeAssinatura,
   destinoDoAviso,
   marcarAvisosComoLidos,
   montarCentralAvisos,
   rotuloQuandoAviso,
 } from "@/lib/treinamentos-avisos.rules";
-import { aplicarConfirmacaoParticipantes } from "@/lib/treinamentos-responsavel.rules";
 import { aprovarAgendamento, finalizarTurma } from "@/lib/treinamentos-gestao.rules";
 import type { DadosTreinamentos } from "@/lib/treinamentos-colaborador.rules";
 import type { AvisoTreinamento, PerfilTreinamento } from "@/lib/treinamentos-types";
@@ -23,7 +22,6 @@ const DIRETORIO = Object.values(PESSOAS);
 const NOMES = Object.fromEntries(DIRETORIO.map((p) => [p.email.toLowerCase(), p.nome]));
 const DADOS: DadosTreinamentos = { treinamentos: TREINAMENTOS, agendamentos: AGENDAMENTOS, turmas: TURMAS, presencas: PRESENCAS, avaliacoes: [], pontuacoes: [], nomes: NOMES };
 const GP: PerfilTreinamento = { lider: false, gestaoPessoas: true, admin: false, responsavelEmAlgum: false, instrutorEmAlgum: false };
-const RESP: PerfilTreinamento = { ...GP, gestaoPessoas: false, responsavelEmAlgum: true };
 
 let contador = 0;
 const novoId = (prefixo: string) => `${prefixo}-${++contador}`;
@@ -119,22 +117,23 @@ describe("avisos gerados pelas ações", () => {
     const avisos = avisosDeAgendamentoAprovado({ agendamento: r.agendamento, treinamento: TREINAMENTOS.find((t) => t.id === "trn-004")!, turmas: r.geradas!.turmas, presencas: r.geradas!.presencas, agoraUtc: AGORA, novoId });
     const videos = avisos.filter((a) => a.tipo === "VIDEO_AULA");
     expect(videos).toHaveLength(4);
-    expect(videos[0]).toMatchObject({ titulo: "Vídeo aula liberada: Integração de Segurança", linkPortal: `/treinamentos/video/${r.geradas!.turmas[0]!.id}`, enviarEmail: true });
+    expect(videos[0]).toMatchObject({ titulo: "Vídeo aula liberada: Integração de Segurança", linkPortal: `/treinamentos/video/${r.geradas!.turmas[0]!.id}`, enviarEmail: false });
   });
 
-  it("confirmar a lista avisa só quem ficou marcado", () => {
+  it("enviar a lista para assinatura avisa só quem foi marcado como presente, e nunca em turma só online", () => {
     const turmaId = "tur-011";
-    const marcados = PRESENCAS.filter((p) => p.turmaId === turmaId && p.participanteEmail !== PESSOAS.elisa.email).map((p) => p.id);
-    const r = aplicarConfirmacaoParticipantes(DADOS, RESP, PESSOAS.helena.email, turmaId, marcados, AGORA);
-    if ("erro" in r) throw new Error(r.erro);
-    const avisos = avisosDeListaConfirmada({ turma: r.turma, treinamento: TREINAMENTOS.find((t) => t.id === "trn-008")!, presencas: r.presencas, agoraUtc: AGORA, novoId });
+    const turma = TURMAS.find((t) => t.id === turmaId)!;
+    const participaramIds = PRESENCAS.filter((p) => p.turmaId === turmaId && p.participanteEmail !== PESSOAS.elisa.email).map((p) => p.id);
+    const entrada = { turma, treinamento: TREINAMENTOS.find((t) => t.id === "trn-008")!, presencas: PRESENCAS, participaramIds, agoraUtc: AGORA, novoId };
+    const avisos = avisosDeAssinatura(entrada);
     expect(avisos.map((a) => a.destinatarioEmail).sort()).toEqual([PESSOAS.carla.email, PESSOAS.diego.email].sort());
-    expect(avisos[0]).toMatchObject({ tipo: "PRESENCA", titulo: "Confirme sua presença em Comunicação Assertiva", linkPortal: `/treinamentos/presenca/${turmaId}` });
-    expect(avisos[0]!.texto).toBe("O responsável marcou você como participante da Turma 1. Prazo: 07/12, 11h00.");
+    expect(avisos[0]).toMatchObject({ tipo: "PRESENCA", titulo: "Assine sua presença em Comunicação Assertiva", linkPortal: `/treinamentos/presenca/${turmaId}`, enviarEmail: false });
+    expect(avisos[0]!.texto).toBe("O responsável marcou você como presente na Turma 1. A assinatura fica aberta até o fim do próximo dia útil.");
+    expect(avisosDeAssinatura({ ...entrada, turma: { ...turma, formato: "Online (Teams)" } })).toEqual([]);
   });
 
   it("finalizar avisa quem compareceu para avaliar, e ninguém mais", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, { email: PESSOAS.gabriela.email, nome: "Gabriela Torres" }, "tur-012", AGORA, false);
+    const r = finalizarTurma(DADOS, GP, { email: PESSOAS.gabriela.email, nome: "Gabriela Torres" }, "tur-012", AGORA);
     if ("erro" in r) throw new Error(r.erro);
     const avisos = avisosDeFinalizacao({ turma: r.turma, treinamento: TREINAMENTOS.find((t) => t.id === "trn-003")!, presencas: r.presencas, agoraUtc: AGORA, novoId });
     expect(avisos.map((a) => a.destinatarioEmail).sort()).toEqual([PESSOAS.carla.email, PESSOAS.diego.email].sort());
@@ -150,12 +149,12 @@ describe("avisos gerados pelas ações", () => {
 
     const devolvido = { ...AGENDAMENTOS.find((a) => a.id === "agd-009")!, statusAprovacao: "Pendente" as const, motivoReprovacaoOuCancelamento: "Troque a sala." };
     expect(avisoDeAgendamentoDevolvido({ agendamento: devolvido, treinamento: TREINAMENTOS.find((t) => t.id === "trn-002")!, agoraUtc: AGORA, novoId })).toMatchObject({
-      destinatarioEmail: PESSOAS.bruno.email, titulo: "Agendamento devolvido: Atendimento ao Cliente", texto: "Troque a sala.", enviarEmail: true,
+      destinatarioEmail: PESSOAS.bruno.email, titulo: "Agendamento devolvido: Atendimento ao Cliente", texto: "Troque a sala.", enviarEmail: false,
     });
   });
 
   it("todo link gerado vira uma rota tipada conhecida", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, { email: PESSOAS.gabriela.email, nome: "G" }, "tur-012", AGORA, false);
+    const r = finalizarTurma(DADOS, GP, { email: PESSOAS.gabriela.email, nome: "G" }, "tur-012", AGORA);
     if ("erro" in r) throw new Error(r.erro);
     const todos = avisosDeFinalizacao({ turma: r.turma, treinamento: TREINAMENTOS[2]!, presencas: r.presencas, agoraUtc: AGORA, novoId });
     for (const aviso of todos) expect(destinoDoAviso(aviso.linkPortal).tipo).not.toBe("rota");

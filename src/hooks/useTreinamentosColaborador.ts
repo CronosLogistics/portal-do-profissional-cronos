@@ -57,7 +57,7 @@ export function useResponderPresenca(userId: string, turmaId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (resposta: "Sim" | "Nao") => responderPresenca({ data: { turmaId, resposta } }),
-    onSuccess: (detalhe) => {
+    onSuccess: ({ detalhe }) => {
       queryClient.setQueryData(presencaQuery(userId, turmaId).queryKey, detalhe);
       void queryClient.invalidateQueries({ queryKey: chave(userId), predicate: (q) => q.queryKey[2] !== "presenca" });
     },

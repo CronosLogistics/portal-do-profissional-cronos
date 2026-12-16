@@ -9,8 +9,10 @@ import {
   decidirCadastro,
   devolverAgendamento,
   finalizarTurma,
+  haQuantoTempo,
   lembrarResponsavel,
   montarPainelGestao,
+  type FinalizacaoGravada,
 } from "@/lib/treinamentos-gestao.rules";
 import type { PerfilTreinamento, PresencaHistorico, TurmaPresenca } from "@/lib/treinamentos-types";
 
@@ -32,8 +34,8 @@ const novoId = (prefixo: string) => `${prefixo}-novo`;
 describe("painel da GP: filas", () => {
   const painel = montarPainelGestao(DADOS, DIRETORIO, AGORA);
 
-  it("conta o que espera por ação em cada fila", () => {
-    expect(painel.contagens).toEqual({ cadastros: 2, agendamentos: 1, listas: 1, atrasadas: 1 });
+  it("cada contador diz o que conta: cadastros, agendamentos e turmas", () => {
+    expect(painel.contagens).toEqual({ cadastros: 2, agendamentos: 1, turmas: 1, responsavel: 2 });
   });
 
   it("cadastros pendentes: o mais antigo primeiro, com o link do vídeo só em vídeo aula", () => {
@@ -50,33 +52,45 @@ describe("painel da GP: filas", () => {
     ]);
   });
 
-  it("lista com a GP aparece para finalizar, com contagem e observação; finalizadas recentes ficam depois", () => {
-    expect(painel.listas[0]).toEqual({
+  it("Finalizar turmas: só as que estão em Aguardando GP, com presentes, faltas e observação; finalizadas recentes ficam depois", () => {
+    expect(painel.turmas[0]).toEqual({
       turmaId: "tur-012",
       titulo: "LGPD na Prática · Turma 1",
       responsavel: "Elisa Prado",
-      enviadaEm: "03/12, 17h00",
+      quando: "01/12, 09h00",
       situacao: "para-finalizar",
       compareceram: 2,
       faltaram: 1,
+      assinaram: null,
       observacao: "Fábio saiu antes do fim da turma por um chamado urgente.",
       finalizacao: null,
     });
-    const finalizadaRecente = painel.listas.find((l) => l.turmaId === "tur-006");
-    expect(finalizadaRecente).toMatchObject({ situacao: "finalizada", finalizacao: "Finalizada em 01/12 por Gabriela Torres" });
-    expect(painel.listas.some((l) => l.turmaId === "tur-007")).toBe(false);
+    expect(painel.turmas.find((t) => t.turmaId === "tur-006")).toMatchObject({ situacao: "finalizada", finalizacao: "Finalizada em 01/12 por Gabriela Torres", assinaram: 3 });
+    expect(painel.turmas.some((t) => t.turmaId === "tur-007")).toBe(false);
+    expect(painel.turmas.some((t) => t.turmaId === "tur-009" || t.turmaId === "tur-001")).toBe(false);
   });
 
-  it("atrasada: prazo dos participantes venceu há mais de 3 dias úteis e a lista não foi enviada", () => {
-    expect(painel.atrasadas).toHaveLength(1);
-    expect(painel.atrasadas[0]).toMatchObject({ turmaId: "tur-009", responsavel: "Helena Costa", podeFinalizarDireto: true, motivoBloqueio: null, ultimoLembrete: null });
-    expect(painel.atrasadas[0]!.texto).toContain("O prazo dos participantes venceu em 26/11");
+  it("Aguardando ação do responsável: marcação e conferência, da mais antiga para a mais recente, com há quanto tempo", () => {
+    expect(painel.aguardandoResponsavel).toEqual([
+      { turmaId: "tur-009", titulo: "Procedimento de Expedição · Turma 2", etapa: "Concluir a conferência", desde: "há 7 dias", desdeUtc: "2026-11-26T18:30:00.000Z", responsavel: "Helena Costa", ultimoLembrete: null },
+      { turmaId: "tur-011", titulo: "Comunicação Assertiva · Turma 1", etapa: "Marcar quem participou", desde: "há 3 horas", desdeUtc: "2026-12-04T14:00:00.000Z", responsavel: "Helena Costa", ultimoLembrete: null },
+    ]);
   });
 
-  it("turma que terminou há pouco e ainda aguarda o responsável não é atrasada", () => {
-    expect(painel.atrasadas.some((a) => a.turmaId === "tur-011")).toBe(false);
+  it("turma com os participantes assinando ou ainda futura não depende do responsável", () => {
+    const ids = painel.aguardandoResponsavel.map((a) => a.turmaId);
+    expect(ids).not.toContain("tur-001");
+    expect(ids).not.toContain("tur-002");
+  });
+
+  it("há quanto tempo: minutos, horas e dias", () => {
+    expect(haQuantoTempo("2026-12-04T17:00:00.000Z", AGORA)).toBe("há 8 minutos");
+    expect(haQuantoTempo("2026-12-04T16:00:00.000Z", AGORA)).toBe("há 1 hora");
+    expect(haQuantoTempo("2026-12-03T17:00:00.000Z", AGORA)).toBe("há 1 dia");
+    expect(haQuantoTempo(AGORA, AGORA)).toBe("há 1 minuto");
   });
 });
+
 
 describe("aprovar ou reprovar cadastro", () => {
   it("só a GP decide", () => {
@@ -110,7 +124,7 @@ describe("aprovar ou devolver agendamento", () => {
     if ("erro" in r) throw new Error(r.erro);
     expect(r.agendamento).toMatchObject({ statusAprovacao: "Aprovado", situacao: "Agendado" });
     expect(r.geradas!.turmas).toHaveLength(1);
-    expect(r.geradas!.turmas[0]).toMatchObject({ agendamentoId: "agd-009", codigoTurma: "T1", statusLista: "Aguardando turma" });
+    expect(r.geradas!.turmas[0]).toMatchObject({ agendamentoId: "agd-009", codigoTurma: "T1", statusLista: "Pendente" });
     expect(r.geradas!.presencas.map((p) => p.participanteEmail).sort()).toEqual([PESSOAS.ana.email, PESSOAS.bruno.email].sort());
     expect(r.geradas!.presencas.every((p) => p.presenca === "Pendente" && !p.validadoPelaGp)).toBe(true);
   });
@@ -148,7 +162,17 @@ describe("aprovar ou devolver agendamento", () => {
   });
 });
 
-function aplicar(dados: DadosTreinamentos, r: Exclude<ReturnType<typeof finalizarTurma>, { erro: string }>): DadosTreinamentos {
+
+/** Vídeo aula (sem item em Anexos) que chegou à GP: Ana assistiu, Bruno não, Carla e Diego não responderam. */
+function comVideoNaGp(): DadosTreinamentos {
+  return {
+    ...DADOS,
+    turmas: TURMAS.map((t) => (t.id === "tur-005" ? { ...t, statusLista: "Aguardando GP" as const, prazoConfirmacaoUtc: "2026-12-01T02:59:00.000Z" } : t)),
+    presencas: PRESENCAS.map((p): PresencaHistorico => (p.id === "pre-014" ? { ...p, respostaParticipante: "Sim", presenca: "Compareceu" } : p)),
+  };
+}
+
+function aplicar(dados: DadosTreinamentos, r: FinalizacaoGravada): DadosTreinamentos {
   return {
     ...dados,
     turmas: dados.turmas.map((t) => (t.id === r.turma.id ? r.turma : t)),
@@ -157,94 +181,69 @@ function aplicar(dados: DadosTreinamentos, r: Exclude<ReturnType<typeof finaliza
   };
 }
 
-describe("finalizar treinamento", () => {
+describe("finalizar turma", () => {
   it("só a GP finaliza", () => {
     for (const perfil of [SEM_PAPEL, ADMIN, RESPONSAVEL]) {
-      expect(finalizarTurma(DADOS, perfil, DIRETORIO, AUTOR, "tur-012", AGORA, false)).toEqual({ erro: "Só a Gestão de Pessoas finaliza treinamentos." });
+      expect(finalizarTurma(DADOS, perfil, AUTOR, "tur-012", AGORA)).toEqual({ erro: "Só a Gestão de Pessoas finaliza turmas." });
     }
   });
 
-  it("valida presenças, lança pontos só para quem compareceu e registra quem finalizou", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-012", AGORA, false);
+  it("turma com item em Anexos vira o pedido finalizar ao fluxo, com o e-mail de quem clicou", () => {
+    const r = finalizarTurma(DADOS, GP, { ...AUTOR, email: " Gabriela.Torres@cronoslogistics.com.br " }, "tur-012", AGORA);
     if ("erro" in r) throw new Error(r.erro);
-    expect(r.turma).toMatchObject({ statusLista: "Finalizada", finalizadoPorEmail: PESSOAS.gabriela.email, finalizadoEmUtc: AGORA });
-    expect(r.turma.auditoria.at(-1)).toMatchObject({ acao: "Finalizou o treinamento", autorNome: "Gabriela Torres" });
-    expect(r.presencas.every((p) => p.validadoPelaGp)).toBe(true);
-    expect(r.presencas.map((p) => [p.participanteNome, p.presenca])).toEqual([["Carla Mendes", "Compareceu"], ["Diego Rocha", "Compareceu"], ["Fábio Nunes", "Faltou"]]);
-    expect(r.pontos).toEqual([
-      { email: PESSOAS.carla.email, ano: 2026, semestre: 2, pontos: 60 },
-      { email: PESSOAS.diego.email, ano: 2026, semestre: 2, pontos: 60 },
+    expect(r).toMatchObject({ tipo: "fluxo", pedido: { acao: "finalizar", anexoId: "anx-012", email: PESSOAS.gabriela.email } });
+    if (r.tipo !== "fluxo") throw new Error("esperava fluxo");
+    expect(r.presencas.map((p) => p.participanteNome)).toEqual(["Carla Mendes", "Diego Rocha", "Fábio Nunes"]);
+  });
+
+  it("só finaliza o que está em Aguardando GP; finalizada não volta; sem item em Anexos não chama o fluxo", () => {
+    expect(finalizarTurma(DADOS, GP, AUTOR, "tur-009", AGORA)).toEqual({ erro: "A lista desta turma ainda não chegou à Gestão de Pessoas." });
+    expect(finalizarTurma(DADOS, GP, AUTOR, "tur-006", AGORA)).toEqual({ erro: "Esta turma já foi finalizada." });
+    const semAnexo = { ...DADOS, turmas: TURMAS.map((t): TurmaPresenca => (t.id === "tur-012" ? (({ anexoId: _anexo, ...resto }) => resto)(t) : t)) };
+    expect(finalizarTurma(semAnexo, GP, AUTOR, "tur-012", AGORA)).toEqual({ erro: "A lista de presença desta turma não está no SharePoint (Anexos - Treinamento)." });
+  });
+
+  it("vídeo aula: valida as presenças, quem não respondeu vira Faltou e o agendamento fecha com a última turma", () => {
+    const r = finalizarTurma(comVideoNaGp(), GP, AUTOR, "tur-005", AGORA);
+    if ("erro" in r || r.tipo !== "gravacao") throw new Error("esperava gravação");
+    expect(r.turma).toMatchObject({ statusLista: "Finalizado", finalizadoPorEmail: PESSOAS.gabriela.email, finalizadoEmUtc: AGORA });
+    expect(r.turma.auditoria.at(-1)).toMatchObject({ acao: "Finalizou a turma", autorNome: "Gabriela Torres" });
+    expect(r.presencas.map((p) => [p.participanteNome, p.presenca, p.validadoPelaGp])).toEqual([
+      ["Ana Souza", "Compareceu", true],
+      ["Bruno Lima", "Faltou", true],
+      ["Carla Mendes", "Faltou", true],
+      ["Diego Rocha", "Faltou", true],
     ]);
+    expect(r.agendamento).toMatchObject({ id: "agd-004", situacao: "Finalizado" });
+    expect(r.pontos).toEqual([]);
   });
 
-  it("o agendamento só fecha com a última turma finalizada", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-012", AGORA, false);
-    if ("erro" in r) throw new Error(r.erro);
-    expect(r.agendamento).toMatchObject({ id: "agd-011", situacao: "Finalizado" });
-
-    // Procedimento de Expedição tem duas turmas e a T1 já foi finalizada: finalizar a T2 fecha o agendamento.
-    const direto = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-009", AGORA, true);
-    if ("erro" in direto) throw new Error(direto.erro);
-    expect(direto.agendamento).toMatchObject({ id: "agd-007", situacao: "Finalizado" });
-  });
-
-  it("depois de finalizada, a pessoa recebe a avaliação e a lista sai das pendências da GP", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-012", AGORA, false);
-    if ("erro" in r) throw new Error(r.erro);
-    const depois = aplicar(DADOS, r);
-    const historicoCarla = montarHistorico(depois, PESSOAS.carla.email, AGORA).linhas.find((linha) => linha.turmaId === "tur-012");
-    expect(historicoCarla).toMatchObject({ pontos: 60 });
-    expect(montarPainelGestao(depois, DIRETORIO, AGORA).contagens.listas).toBe(0);
-    expect(finalizarTurma(depois, GP, DIRETORIO, AUTOR, "tur-012", AGORA, false)).toEqual({ erro: "Este treinamento já foi finalizado." });
+  it("depois de finalizada, quem compareceu tem a avaliação e a turma sai da fila da GP", () => {
+    const dados = comVideoNaGp();
+    const r = finalizarTurma(dados, GP, AUTOR, "tur-005", AGORA);
+    if ("erro" in r || r.tipo !== "gravacao") throw new Error("esperava gravação");
+    const depois = aplicar(dados, r);
+    expect(montarPainelGestao(depois, DIRETORIO, AGORA).turmas.find((t) => t.turmaId === "tur-005")).toMatchObject({ situacao: "finalizada" });
+    expect(montarHistorico(depois, PESSOAS.ana.email, AGORA).linhas.find((l) => l.turmaId === "tur-005")).toBeDefined();
+    expect(finalizarTurma(depois, GP, AUTOR, "tur-005", AGORA)).toEqual({ erro: "Esta turma já foi finalizada." });
   });
 
   it("pontos conferem com a regra semestral das presenças validadas", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-012", AGORA, false);
-    if ("erro" in r) throw new Error(r.erro);
-    const depois = aplicar(DADOS, r);
+    const dados = { ...comVideoNaGp(), treinamentos: TREINAMENTOS.map((t) => (t.id === "trn-004" ? { ...t, classificacao: "Treinamento Interno (entre setores)" as const } : t)) };
+    const r = finalizarTurma(dados, GP, AUTOR, "tur-005", AGORA);
+    if ("erro" in r || r.tipo !== "gravacao") throw new Error("esperava gravação");
+    expect(r.pontos).toEqual([{ email: PESSOAS.ana.email, ano: 2026, semestre: 2, pontos: 60 }]);
+    const depois = aplicar(dados, r);
     const registros = depois.presencas
-      .filter((p) => p.participanteEmail === PESSOAS.carla.email)
-      .map((p) => {
-        const turma = depois.turmas.find((t) => t.id === p.turmaId)!;
-        const agendamento = depois.agendamentos.find((a) => a.id === turma.agendamentoId)!;
-        const treinamento = depois.treinamentos.find((t) => t.id === agendamento.treinamentoId)!;
-        return { presenca: p.presenca, validadoPelaGp: p.validadoPelaGp, classificacao: treinamento.classificacao, inicioUtc: turma.inicioUtc };
-      });
-    expect(calcularPontosSemestre(registros, { ano: 2026, semestre: 2 })).toBe(180);
-  });
-
-  it("lista que o responsável não enviou só é finalizada direto se estiver atrasada e confirmada", () => {
-    expect(finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-009", AGORA, false)).toEqual({ erro: "A lista ainda não foi enviada pelo responsável." });
-    expect(finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-001", AGORA, true)).toEqual({ erro: "A lista ainda está dentro do prazo do responsável." });
-  });
-
-  it("finalizar direto converte quem ainda estava sem resposta em Faltou", () => {
-    const r = finalizarTurma(DADOS, GP, DIRETORIO, AUTOR, "tur-009", AGORA, true);
-    if ("erro" in r) throw new Error(r.erro);
-    expect(r.turma.auditoria.at(-1)?.acao).toBe("Finalizou direto, sem o envio do responsável");
-    expect(r.presencas.map((p) => [p.participanteNome, p.presenca, p.validadoPelaGp])).toEqual([
-      ["Ana Souza", "Compareceu", true],
-      ["Carla Mendes", "Faltou", true],
-      ["Elisa Prado", "Faltou", true],
-    ]);
-  });
-
-  it("não finaliza direto se o responsável nem marcou a lista (e a turma está atrasada)", () => {
-    const atrasada: TurmaPresenca = { ...TURMAS.find((t) => t.id === "tur-011")!, id: "tur-atrasada", fimUtc: "2026-11-20T14:00:00.000Z", prazoConfirmacaoUtc: "2026-11-21T14:00:00.000Z" };
-    const dados = {
-      ...DADOS,
-      turmas: [...TURMAS, atrasada],
-      presencas: [...PRESENCAS, ...PRESENCAS.filter((p) => p.turmaId === "tur-011").map((p): PresencaHistorico => ({ ...p, id: `${p.id}-x`, turmaId: "tur-atrasada" }))],
-    };
-    const painel = montarPainelGestao(dados, DIRETORIO, AGORA);
-    expect(painel.atrasadas.find((a) => a.turmaId === "tur-atrasada")).toMatchObject({ podeFinalizarDireto: false });
-    expect(finalizarTurma(dados, GP, DIRETORIO, AUTOR, "tur-atrasada", AGORA, true)).toEqual({ erro: "O responsável ainda não marcou a lista: lembre-o antes de finalizar." });
+      .filter((p) => p.participanteEmail === PESSOAS.ana.email && p.turmaId === "tur-005")
+      .map((p) => ({ presenca: p.presenca, validadoPelaGp: p.validadoPelaGp, classificacao: "Treinamento Interno (entre setores)" as const, inicioUtc: "2026-11-28T12:00:00.000Z" }));
+    expect(calcularPontosSemestre(registros, { ano: 2026, semestre: 2 })).toBe(60);
   });
 });
 
 describe("lembrar o responsável", () => {
-  it("cria o aviso do responsável com link para a lista e registra na auditoria", () => {
-    const r = lembrarResponsavel(DADOS, GP, DIRETORIO, AUTOR, "tur-009", AGORA, novoId);
+  it("cria o aviso só no portal, com o que falta fazer e link para a lista, e registra na auditoria", () => {
+    const r = lembrarResponsavel(DADOS, GP, AUTOR, "tur-009", AGORA, novoId);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.aviso).toMatchObject({
       id: "av-novo",
@@ -252,35 +251,37 @@ describe("lembrar o responsável", () => {
       tipo: "RESPONSAVEL",
       linkPortal: "/treinamentos/gerenciar/lista/tur-009",
       lido: false,
+      enviarEmail: false,
     });
-    expect(r.aviso.titulo).toContain("Envie a lista: Procedimento de Expedição · Turma 2");
+    expect(r.aviso.titulo).toBe("Concluir a conferência: Procedimento de Expedição · Turma 2");
     expect(r.turma.auditoria.at(-1)).toMatchObject({ acao: "Lembrou o responsável de enviar a lista", autorNome: "Gabriela Torres" });
+    const marcacao = lembrarResponsavel(DADOS, GP, AUTOR, "tur-011", AGORA, novoId);
+    if ("erro" in marcacao) throw new Error(marcacao.erro);
+    expect(marcacao.aviso.titulo).toBe("Marcar quem participou: Comunicação Assertiva · Turma 1");
   });
 
   it("limita a um lembrete por turma a cada 24 horas e mostra o último na fila", () => {
-    const primeiro = lembrarResponsavel(DADOS, GP, DIRETORIO, AUTOR, "tur-009", AGORA, novoId);
+    const primeiro = lembrarResponsavel(DADOS, GP, AUTOR, "tur-009", AGORA, novoId);
     if ("erro" in primeiro) throw new Error(primeiro.erro);
     const dados = { ...DADOS, turmas: TURMAS.map((t) => (t.id === "tur-009" ? primeiro.turma : t)) };
-    expect(lembrarResponsavel(dados, GP, DIRETORIO, AUTOR, "tur-009", "2026-12-05T12:00:00.000Z", novoId)).toHaveProperty("erro");
-    expect(lembrarResponsavel(dados, GP, DIRETORIO, AUTOR, "tur-009", "2026-12-05T17:09:00.000Z", novoId)).toHaveProperty("aviso");
-    expect(montarPainelGestao(dados, DIRETORIO, AGORA).atrasadas[0]!.ultimoLembrete).toBe("Lembrado em 04/12, 14h08");
+    expect(lembrarResponsavel(dados, GP, AUTOR, "tur-009", "2026-12-05T12:00:00.000Z", novoId)).toHaveProperty("erro");
+    expect(lembrarResponsavel(dados, GP, AUTOR, "tur-009", "2026-12-05T17:09:00.000Z", novoId)).toHaveProperty("aviso");
+    expect(montarPainelGestao(dados, DIRETORIO, AGORA).aguardandoResponsavel[0]!.ultimoLembrete).toBe("Lembrado em 04/12, 14h08");
   });
 
   it("administradores também lembram responsáveis e registram a autoria", () => {
     const autor = { email: "admin@cronoslogistics.com.br", nome: "Administrador" };
-    const resultado = lembrarResponsavel(DADOS, ADMIN, DIRETORIO, autor, "tur-009", AGORA, novoId);
+    const resultado = lembrarResponsavel(DADOS, ADMIN, autor, "tur-009", AGORA, novoId);
     if ("erro" in resultado) throw new Error(resultado.erro);
     expect(resultado.aviso.destinatarioEmail).toBe(PESSOAS.helena.email);
     expect(resultado.turma.auditoria.at(-1)).toMatchObject({ autorEmail: autor.email, autorNome: autor.nome });
-    const dados = { ...DADOS, turmas: TURMAS.map((t) => t.id === resultado.turma.id ? resultado.turma : t) };
-    expect(lembrarResponsavel(dados, ADMIN, DIRETORIO, autor, "tur-009", AGORA, novoId)).toHaveProperty("erro");
-    expect(lembrarResponsavel(DADOS, ADMIN, DIRETORIO, autor, "tur-001", AGORA, novoId)).toEqual({ erro: "Esta lista não está atrasada." });
   });
 
-  it("bloqueia quem não é administrador nem GP e listas sem atraso", () => {
+  it("bloqueia quem não é administrador nem GP e turmas que não esperam o responsável", () => {
     for (const perfil of [SEM_PAPEL, RESPONSAVEL, { ...SEM_PAPEL, lider: true }]) {
-      expect(lembrarResponsavel(DADOS, perfil, DIRETORIO, AUTOR, "tur-009", AGORA, novoId)).toEqual({ erro: "Só administradores e Gestão de Pessoas lembram responsáveis." });
+      expect(lembrarResponsavel(DADOS, perfil, AUTOR, "tur-009", AGORA, novoId)).toEqual({ erro: "Só administradores e Gestão de Pessoas lembram responsáveis." });
     }
-    expect(lembrarResponsavel(DADOS, GP, DIRETORIO, AUTOR, "tur-001", AGORA, novoId)).toEqual({ erro: "Esta lista não está atrasada." });
+    expect(lembrarResponsavel(DADOS, GP, AUTOR, "tur-001", AGORA, novoId)).toEqual({ erro: "Esta turma não aguarda o responsável." });
+    expect(lembrarResponsavel(DADOS, GP, AUTOR, "tur-012", AGORA, novoId)).toEqual({ erro: "Esta turma não aguarda o responsável." });
   });
 });

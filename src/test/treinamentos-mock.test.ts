@@ -22,7 +22,7 @@ import {
 } from "@/lib/treinamentos.rules";
 import type { ClassificacaoTreinamento, PresencaHistorico, StatusListaTurma, TurmaPresenca } from "@/lib/treinamentos-types";
 
-const LISTAS_CONFIRMADAS: StatusListaTurma[] = ["Aguardando participantes", "Aguardando envio", "Com a GP", "Finalizada"];
+const LISTAS_CONFIRMADAS: StatusListaTurma[] = ["Aguardando participantes", "Aguardando conferência", "Aguardando GP", "Finalizado"];
 const agora = Date.parse(AGORA_REFERENCIA_UTC);
 
 const porEmail = (email: string) => Object.values(PESSOAS).find((p) => p.email === email);
@@ -114,7 +114,7 @@ describe("Mock: prazos e status coerentes com as regras", () => {
     }
   });
 
-  it("o status de cada presença é o resultado das regras (lista confirmada, marcação, resposta, prazo)", () => {
+  it("o status de cada presença é o resultado das regras (lista enviada e marcação; vídeo aula pela resposta e prazo)", () => {
     for (const presenca of PRESENCAS) {
       const turma = turmaDe(presenca);
       const esperado = resolverPresencaFinal({
@@ -130,7 +130,7 @@ describe("Mock: prazos e status coerentes com as regras", () => {
 
   it("só presenças de turmas finalizadas foram validadas pela GP", () => {
     for (const presenca of PRESENCAS.filter((p) => p.validadoPelaGp)) {
-      expect(turmaDe(presenca).statusLista, presenca.id).toBe("Finalizada");
+      expect(turmaDe(presenca).statusLista, presenca.id).toBe("Finalizado");
     }
   });
 
@@ -182,7 +182,7 @@ describe("Mock: pontuação e avaliação", () => {
       const elegivel = elegivelParaAvaliacao({
         presenca: presenca.presenca,
         validadoPelaGp: presenca.validadoPelaGp,
-        turmaFinalizada: liderancaT1.statusLista === "Finalizada",
+        turmaFinalizada: liderancaT1.statusLista === "Finalizado",
         jaRespondeu: presenca.avaliacaoRespondida,
       });
       if (presenca.presenca === "Compareceu" && !presenca.avaliacaoRespondida) expect(elegivel, presenca.id).toBe(true);

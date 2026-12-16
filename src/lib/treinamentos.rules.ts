@@ -54,7 +54,28 @@ export const PONTOS_POR_CLASSIFICACAO: Record<ClassificacaoTreinamento, number> 
   "Mudança de Função": 0,
   Onboarding: 0,
   Campanhas: 0,
+  "Treinamento Obrigatório (Normativo/Regulatório)": 0,
+  "Levantamento de Necessidades de Treinamento - ANT": 0,
 };
+
+/** E-mails de um texto livre ("a@x.com; b@y.com"), sem repetição e em minúsculas. */
+export function separarEmails(texto: string): string[] {
+  const emails = texto.split(/[;,\s]+/).map(normalizarEmail).filter((e) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e));
+  return [...new Set(emails)];
+}
+
+/** "Ana Souza", "Ana Souza e Bruno Lima", "Ana, Bruno e consultor@empresa.com". */
+export function rotuloInstrutores(nomesInternos: readonly string[], externos: readonly string[]): string {
+  const todos = [...nomesInternos, ...externos].filter(Boolean);
+  if (todos.length <= 1) return todos[0] ?? "";
+  return `${todos.slice(0, -1).join(", ")} e ${todos[todos.length - 1]}`;
+}
+
+/** Instrutor principal e os demais instrutores internos do cadastro: todos consultam a lista das turmas. */
+export function emailsDosInstrutores(treinamento: Pick<TreinamentoCatalogo, "instrutorEmail" | "instrutoresInternos">): string[] {
+  const emails = [treinamento.instrutorEmail, ...(treinamento.instrutoresInternos ?? []).map((i) => i.email)].map(normalizarEmail).filter(Boolean);
+  return [...new Set(emails)];
+}
 
 // ---------------------------------------------------------------------------
 // Tempo: Brasília sem depender do fuso do navegador ou do servidor
@@ -195,20 +216,15 @@ export function listaAtrasada(entrada: {
 // Ciclo da lista de presença
 // ---------------------------------------------------------------------------
 
-/** O responsável só marca participantes depois que a turma termina. */
-export function podeConfirmarParticipantes(entrada: { statusLista: StatusListaTurma; fimUtc: string; agoraUtc: string }): boolean {
-  return entrada.statusLista === "Aguardando responsável" && Date.parse(entrada.agoraUtc) >= Date.parse(entrada.fimUtc);
-}
-
-/** Envio à GP só depois do prazo de confirmação, com a lista já confirmada pelo responsável. */
+/** Vídeo aula: o envio à GP só libera depois do prazo do vídeo. */
 export function podeEnviarListaGp(entrada: { statusLista: StatusListaTurma; prazoUtc: string; agoraUtc: string }): boolean {
-  const listaConfirmada = entrada.statusLista === "Aguardando participantes" || entrada.statusLista === "Aguardando envio";
+  const listaConfirmada = entrada.statusLista === "Aguardando participantes" || entrada.statusLista === "Aguardando conferência";
   return listaConfirmada && Date.parse(entrada.agoraUtc) >= Date.parse(entrada.prazoUtc);
 }
 
-/** Agendamento vira Finalizado somente quando todas as turmas estiverem Finalizada. */
+/** Agendamento vira Finalizado só quando todas as turmas estão finalizadas (canceladas não contam como abertas). */
 export function agendamentoDeveFinalizar(turmas: readonly Pick<TurmaPresenca, "statusLista">[]): boolean {
-  return turmas.length > 0 && turmas.every((turma) => turma.statusLista === "Finalizada");
+  return turmas.some((turma) => turma.statusLista === "Finalizado") && turmas.every((turma) => turma.statusLista === "Finalizado" || turma.statusLista === "Treinamento Cancelado");
 }
 
 /** Remarcação: marcações anteriores são apagadas e o prazo acompanha a nova data. */
@@ -221,7 +237,7 @@ export function recalcularTurmaAposRemarcacao(entrada: {
     inicioUtc: entrada.novoInicioUtc,
     fimUtc: entrada.novoFimUtc,
     prazoConfirmacaoUtc: calcularPrazoEfetivoTurmaUtc(entrada.novoFimUtc, entrada.escritorios),
-    statusLista: "Aguardando responsável",
+    statusLista: "Pendente",
     marcacoesApagadas: true,
   };
 }
@@ -245,16 +261,16 @@ export type EntradaPresenca = {
 /**
  * Status final da presença (antes da validação da GP).
  * - Turma cancelada → Treinamento Cancelado (nada é enviado).
- * - Presencial/Teams: sem lista confirmada → Pendente; desmarcado → Faltou (sem aviso).
+ * - Presencial/Teams: antes de o responsável enviar a lista → Pendente; depois, a marcação dele decide
+ *   (a assinatura do participante é só o registro do "Sim" e não muda a presença).
  * - Vídeo aula: a própria resposta decide. Sim = Compareceu; Não = Faltou.
- * - Sem resposta: Pendente até o prazo; depois do prazo, Faltou.
+ *   Sem resposta: Pendente até o prazo; depois do prazo, Faltou.
  */
 export function resolverPresencaFinal(entrada: EntradaPresenca): PresencaStatus {
   if (entrada.turmaCancelada) return "Treinamento Cancelado";
-  const videoAula = entrada.formato === "Vídeo aula";
-  if (!videoAula) {
+  if (entrada.formato !== "Vídeo aula") {
     if (!entrada.listaConfirmada) return "Pendente";
-    if (!entrada.marcadoPeloResponsavel) return "Faltou";
+    return entrada.marcadoPeloResponsavel ? "Compareceu" : "Faltou";
   }
   if (entrada.resposta === "Sim") return "Compareceu";
   if (entrada.resposta === "Nao") return "Faltou";
@@ -264,12 +280,13 @@ export function resolverPresencaFinal(entrada: EntradaPresenca): PresencaStatus 
 /** Rótulo do status da lista nas telas do responsável (T6 e T9). */
 export function rotuloStatusLista(status: StatusListaTurma): string {
   const rotulos: Record<StatusListaTurma, string> = {
-    "Aguardando turma": "Aguardando a turma",
+    Pendente: "Aguardando a turma",
     "Aguardando responsável": "Aguardando você marcar",
-    "Aguardando participantes": "Participantes confirmando",
-    "Aguardando envio": "Aguardando envio à GP",
-    "Com a GP": "Com a GP",
-    Finalizada: "Finalizado",
+    "Aguardando participantes": "Participantes assinando",
+    "Aguardando conferência": "Aguardando sua conferência",
+    "Aguardando GP": "Aguardando GP",
+    Finalizado: "Finalizado",
+    "Treinamento Cancelado": "Treinamento cancelado",
   };
   return rotulos[status];
 }
@@ -300,7 +317,7 @@ export function montarPerfilTreinamento(entrada: {
   lider: boolean;
   gestaoPessoas: boolean;
   admin: boolean;
-  catalogo: readonly Pick<TreinamentoCatalogo, "status" | "responsavelEmail" | "instrutorEmail">[];
+  catalogo: readonly Pick<TreinamentoCatalogo, "status" | "responsavelEmail" | "instrutorEmail" | "instrutoresInternos">[];
 }): PerfilTreinamento {
   const alvo = normalizarEmail(entrada.email);
   const vigentes = entrada.catalogo.filter((t) => t.status !== "Reprovado");
@@ -309,7 +326,7 @@ export function montarPerfilTreinamento(entrada: {
     gestaoPessoas: entrada.gestaoPessoas,
     admin: entrada.admin,
     responsavelEmAlgum: vigentes.some((t) => normalizarEmail(t.responsavelEmail) === alvo),
-    instrutorEmAlgum: vigentes.some((t) => normalizarEmail(t.instrutorEmail) === alvo),
+    instrutorEmAlgum: vigentes.some((t) => emailsDosInstrutores(t).includes(alvo)),
   };
 }
 
@@ -351,11 +368,8 @@ export function podeEditarOuCancelarAgendamento(
   return perfil.gestaoPessoas || perfil.admin || (contexto.ehResponsavelDoAgendamento && contexto.antesDaData);
 }
 
-export function podeMarcarPresenca(perfil: PerfilTreinamento, contexto: { ehResponsavelDaTurma: boolean }): boolean {
-  return perfil.gestaoPessoas || perfil.admin || contexto.ehResponsavelDaTurma;
-}
-
-export function podeEnviarListaParaGp(contexto: { ehResponsavelDaTurma: boolean }): boolean {
+/** Enviar a lista para assinatura, concluir a conferência ou enviar o vídeo aula à GP: só o responsável da turma. */
+export function podeAgirNaLista(contexto: { ehResponsavelDaTurma: boolean }): boolean {
   return contexto.ehResponsavelDaTurma;
 }
 
@@ -439,7 +453,7 @@ const PONTUACAO_CONCORDANCIA: Record<Concordancia, number> = {
 export type IndicadoresRelatorio = {
   /** Compareceram / (compareceram + faltaram), ignorando pendentes e cancelados. */
   taxaPresenca: number | null;
-  /** Faltaram por não responder no prazo / total de presenças finalizadas. */
+  /** Faltaram por não responder no prazo (vídeo aula) / total de presenças finalizadas. */
   percentualSemRespostaNoPrazo: number | null;
   /** Média das perguntas 6, 7, 8, 9 e 11 na escala 5 (Concordo totalmente) a 1 (Discordo totalmente). */
   notaMediaConcordancia: number | null;
@@ -526,17 +540,17 @@ export function validarAgendamento(entrada: {
   agoraUtc: string;
   formato: FormatoTreinamento;
   turmas: readonly PropostaTurma[];
-  mensagemVideoAula?: string;
   prazoVideoAulaUtc?: string;
+  /** Vídeo aula para toda a empresa: o fluxo preenche os participantes. */
+  todaEmpresa?: boolean;
 }): string[] {
   const erros: string[] = [];
   const agora = Date.parse(entrada.agoraUtc);
 
   if (entrada.formato === "Vídeo aula") {
     if (entrada.turmas.length !== 1) erros.push("Vídeo aula tem uma única turma de participantes.");
-    if (!entrada.mensagemVideoAula?.trim()) erros.push("Informe a mensagem com o link do vídeo.");
     if (entrada.prazoVideoAulaUtc && Date.parse(entrada.prazoVideoAulaUtc) <= agora) erros.push("O prazo do vídeo precisa estar no futuro.");
-    if (entrada.turmas[0] && entrada.turmas[0].participantesEmails.length === 0) erros.push("Inclua ao menos um participante.");
+    if (!entrada.todaEmpresa && entrada.turmas[0] && entrada.turmas[0].participantesEmails.length === 0) erros.push("Inclua ao menos um participante ou aplique a toda a empresa.");
     return erros;
   }
 
@@ -551,11 +565,7 @@ export function validarAgendamento(entrada: {
     if (Date.parse(turma.fimUtc) <= Date.parse(turma.inicioUtc)) erros.push(`${rotulo}: o fim precisa ser depois do início.`);
     if (Date.parse(turma.inicioUtc) <= agora) erros.push(`${rotulo}: a data precisa estar no futuro.`);
     if (turma.participantesEmails.length === 0) erros.push(`${rotulo}: inclua ao menos um participante.`);
-    if (entrada.formato === "Presencial" && !turma.sala?.trim()) erros.push(`${rotulo}: informe a sala.`);
-    if ((entrada.formato === "Online (Teams)" || entrada.formato === "Híbrido") && turma.modalidadeTeams === "nao") {
-      erros.push(`${rotulo}: ${entrada.formato} exige link de reunião do Teams.`);
-    }
-    if (entrada.formato === "Híbrido" && !turma.sala?.trim()) erros.push(`${rotulo}: informe a sala do híbrido.`);
+    if (turma.modalidadeTeams !== "online" && !turma.sala?.trim()) erros.push(`${rotulo}: informe a sala.`);
   }
   return erros;
 }
