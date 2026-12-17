@@ -6,7 +6,7 @@ vi.mock("@tanstack/react-start", () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-const feriasDaEmpresa = vi.fn(async () => ({ permitido: true, profissionais: [], setores: [], erro: null }));
+const feriasDaEmpresa = vi.fn(async () => ({ permitido: true, profissionais: [], setores: [] as string[], erro: null }));
 vi.mock("@/lib/ferias-empresa.server", () => ({ feriasDaEmpresa }));
 
 import { feriasEmpresa } from "@/lib/saldo-ferias.functions";

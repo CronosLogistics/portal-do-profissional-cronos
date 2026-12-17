@@ -352,7 +352,7 @@ export function QuestionarioModal({ questionario, edicao = false, rascunho, onCl
                           onBuscaChange={setBuscaDestinatario}
                           isLoading={catalogoDestinatarios.isLoading}
                           isError={catalogoDestinatarios.isError}
-                          errorMessage={catalogoDestinatarios.error?.message}
+                          errorMessage={catalogoDestinatarios.error?.message ?? ""}
                           disabled={salvar.isPending}
                         />
                       )}

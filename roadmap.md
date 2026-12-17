@@ -199,3 +199,6 @@
 
 ## Migração de avisos 99
 - [x] Aplicar a 99 sem alterar o SQL original, acionada pelo registro auxiliar 100; coluna de pessoas destinatárias e busca unificada confirmadas no Lovable Cloud, execução negada a visitantes. Nenhum aviso real criado ou alterado; tela de novo aviso não exercitada.
+
+## Migração de aprovação de férias 101
+- [x] Aplicar a 101 sem alterar o SQL original, acionada pelo registro auxiliar 102; tabela com RLS, leitura por colaborador/gestor/GP/admins e funções protegidas confirmadas no Lovable Cloud. 66 testes de férias aprovados e compilação automática OK; nenhum pedido real criado, aprovado ou recusado e fluxo na tela não exercitado.

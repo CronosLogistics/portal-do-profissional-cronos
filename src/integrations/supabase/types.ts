@@ -1847,6 +1847,82 @@ export type Database = {
         }
         Relationships: []
       }
+      solicitacoes_ferias: {
+        Row: {
+          abono: boolean
+          ano_direito: number
+          created_at: string
+          dias: number
+          gestor_email: string | null
+          gestor_id: string | null
+          gestor_nome: string | null
+          id: string
+          inicio: string
+          motivo_recusa: string | null
+          observacoes: string | null
+          periodo_id: string
+          respondido_em: string | null
+          status: string
+          termino: string
+          updated_at: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          abono?: boolean
+          ano_direito: number
+          created_at?: string
+          dias: number
+          gestor_email?: string | null
+          gestor_id?: string | null
+          gestor_nome?: string | null
+          id?: string
+          inicio: string
+          motivo_recusa?: string | null
+          observacoes?: string | null
+          periodo_id: string
+          respondido_em?: string | null
+          status?: string
+          termino: string
+          updated_at?: string
+          usuario_id: string
+        }
+        Update: {
+          abono?: boolean
+          ano_direito?: number
+          created_at?: string
+          dias?: number
+          gestor_email?: string | null
+          gestor_id?: string | null
+          gestor_nome?: string | null
+          id?: string
+          inicio?: string
+          motivo_recusa?: string | null
+          observacoes?: string | null
+          periodo_id?: string
+          respondido_em?: string | null
+          status?: string
+          termino?: string
+          updated_at?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitacoes_ferias_gestor_id_fkey"
+            columns: ["gestor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitacoes_ferias_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       status_sincronizacao: {
         Row: {
           alterados: number
@@ -2083,6 +2159,34 @@ export type Database = {
         Returns: Json
       }
       aplicar_departamentos: { Args: { _snapshot: Json }; Returns: number }
+      aprovar_solicitacao_ferias: {
+        Args: { _id: string }
+        Returns: {
+          abono: boolean
+          ano_direito: number
+          created_at: string
+          dias: number
+          gestor_email: string | null
+          gestor_id: string | null
+          gestor_nome: string | null
+          id: string
+          inicio: string
+          motivo_recusa: string | null
+          observacoes: string | null
+          periodo_id: string
+          respondido_em: string | null
+          status: string
+          termino: string
+          updated_at: string
+          usuario_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "solicitacoes_ferias"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       autores_auditoria: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2570,6 +2674,10 @@ export type Database = {
         Args: { _fim: string; _inicio: string }
         Returns: Json
       }
+      pode_acompanhar_ferias: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       pode_editar_organograma: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -2611,6 +2719,34 @@ export type Database = {
       receber_compilado: {
         Args: { _html: string; _mes_ano: string; _titulo: string }
         Returns: string
+      }
+      recusar_solicitacao_ferias: {
+        Args: { _id: string; _motivo: string }
+        Returns: {
+          abono: boolean
+          ano_direito: number
+          created_at: string
+          dias: number
+          gestor_email: string | null
+          gestor_id: string | null
+          gestor_nome: string | null
+          id: string
+          inicio: string
+          motivo_recusa: string | null
+          observacoes: string | null
+          periodo_id: string
+          respondido_em: string | null
+          status: string
+          termino: string
+          updated_at: string
+          usuario_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "solicitacoes_ferias"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       registrar_mencoes: {
         Args: {

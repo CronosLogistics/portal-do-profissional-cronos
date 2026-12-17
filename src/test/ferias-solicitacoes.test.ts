@@ -74,6 +74,6 @@ describe("migração 0101", () => {
 
   it("está registrada no journal", () => {
     const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as { entries: { idx: number; tag: string }[] };
-    expect(journal.entries.at(-1)).toMatchObject({ idx: 101, tag: "0101_solicitacoes_ferias_fluxo_gestor" });
+    expect(journal.entries.find((entry) => entry.idx === 101)).toMatchObject({ idx: 101, tag: "0101_solicitacoes_ferias_fluxo_gestor" });
   });
 });

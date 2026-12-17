@@ -241,7 +241,7 @@ export function AvisoForm({ open, onClose, aviso }: { open: boolean; onClose: ()
                       onBuscaChange={setBuscaDestinatario}
                       isLoading={catalogo.isLoading}
                       isError={catalogo.isError}
-                      errorMessage={catalogo.error?.message}
+                      errorMessage={catalogo.error?.message ?? ""}
                       disabled={destinoBloqueado}
                     />
                   )}
