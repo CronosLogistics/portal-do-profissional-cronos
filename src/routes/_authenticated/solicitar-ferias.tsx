@@ -10,7 +10,7 @@ import { acompanhamentoFeriasQuery, chavesSolicitacoesFerias, minhasSolicitacoes
 import { ROTULO_STATUS, type MinhaSolicitacaoFerias } from "@/lib/ferias-solicitacoes.rules";
 import { SolicitacoesParaAprovar } from "@/components/ferias-aprovacao";
 import { AcompanhamentoSolicitacoes } from "@/components/ferias-acompanhamento";
-import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
+import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, periodoAnteriorPendente, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,7 @@ function Metrica({ valor, rotulo, destaque }: { valor: number; rotulo: string; d
   </div>;
 }
 
-function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, aguardando, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; periodoLiberaEm: string | null; aguardando: boolean; onSolicitar: () => void }) {
+function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, aguardando, periodoAnterior, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; periodoLiberaEm: string | null; aguardando: boolean; periodoAnterior: PeriodoFerias | null; onSolicitar: () => void }) {
   return <article className="rounded-lg border border-border bg-card p-5">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
       <div className="min-w-0">
@@ -81,8 +81,14 @@ function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, aguardando, onSolicitar }
       <Info className="size-4 shrink-0 text-secondary" aria-hidden="true" />
       <span>Período aquisitivo em andamento (conclui em {formatarDataBr(p.dataDireito)}). A solicitação é liberada após completar os 12 meses.</span>
     </p>}
+    {!liberaEm && !periodoLiberaEm && periodoAnterior && <p className="mb-3 flex gap-2 text-xs text-muted-foreground">
+      <Info className="size-4 shrink-0 text-secondary" aria-hidden="true" />
+      <span>Solicite primeiro o período {periodoAnterior.anoDireito || formatarDataBr(periodoAnterior.periodo)}, que é o mais antigo em aberto, para não deixá-lo vencer.</span>
+    </p>}
     {liberaEm || periodoLiberaEm
       ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Disponível a partir de {formatarDataBr(liberaEm ?? periodoLiberaEm)}</Button>
+      : periodoAnterior
+      ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Solicite primeiro o período {periodoAnterior.anoDireito || formatarDataBr(periodoAnterior.periodo)}</Button>
       : aguardando
       ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Aguardando aprovação do gestor</Button>
       : <Button className="w-full" onClick={onSolicitar}><CalendarPlus aria-hidden="true" /> Solicitar férias</Button>}
@@ -307,7 +313,7 @@ function SolicitarFeriasPage() {
         </div>}
         {abertos.length === 0
           ? bloqueio ? null : <p role="status" className="text-sm text-muted-foreground">Nenhum período de férias disponível para solicitação no momento.</p>
-          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} aguardando={periodosAguardando.has(p.id)} onSolicitar={() => setSelecionado(p)} />)}</div>}
+          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} aguardando={periodosAguardando.has(p.id)} periodoAnterior={periodoAnteriorPendente(p, q.data.periodos)} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
 
       </div>

@@ -190,9 +190,29 @@ export function feriasProgramadas(itens: ItemSaldo[], idsProfissional: string[],
 
 export type PedidoFerias = { inicio: string; dias: number };
 
+/**
+ * Entre os períodos disponíveis para agendar, o obrigatório é o de início aquisitivo mais antigo.
+ * Assim o profissional não deixa férias vencendo para pedir um período mais novo.
+ */
+export function periodoObrigatorioParaSolicitar(periodos: readonly PeriodoFerias[]): PeriodoFerias | null {
+  return [...periodos]
+    .filter((p) => p.podeSolicitar)
+    .sort((a, b) => (a.periodo ?? "").localeCompare(b.periodo ?? "") || a.anoDireito.localeCompare(b.anoDireito) || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+/** Se este período não for o mais antigo disponível, devolve o período que precisa ser pedido antes. */
+export function periodoAnteriorPendente(periodo: Pick<PeriodoFerias, "id">, periodos: readonly PeriodoFerias[]): PeriodoFerias | null {
+  const obrigatorio = periodoObrigatorioParaSolicitar(periodos);
+  return obrigatorio && obrigatorio.id !== periodo.id ? obrigatorio : null;
+}
+
 /** Validação completa do pedido (mesma regra na tela e no servidor antes de montar o e-mail). */
-export function motivosPedidoInvalido(periodo: PeriodoFerias, pedido: PedidoFerias, ctx: Pick<MinhasFerias, "hoje" | "escritorio" | "aplicaRegras" | "carencia">): string[] {
+export function motivosPedidoInvalido(periodo: PeriodoFerias, pedido: PedidoFerias, ctx: Pick<MinhasFerias, "hoje" | "escritorio" | "aplicaRegras" | "carencia" | "periodos">): string[] {
   if (!periodo.podeSolicitar) return ["Este período não está disponível para solicitação."];
+  const anterior = periodoAnteriorPendente(periodo, ctx.periodos);
+  if (anterior) {
+    return [`Há um período aquisitivo mais antigo em aberto (${anterior.anoDireito || formatarDataBr(anterior.periodo)}). Solicite primeiro as férias desse período para não deixá-las vencer.`];
+  }
   if (ctx.carencia.bloqueado) return [`Pela CLT, as férias só podem ser solicitadas após 12 meses de empresa (a partir de ${formatarDataBr(ctx.carencia.liberaEm)}).`];
   const libera = ctx.aplicaRegras ? liberacaoPeriodo(periodo, ctx.hoje) : null;
   if (libera) return [`O período aquisitivo ainda não foi concluído. A solicitação fica disponível a partir de ${formatarDataBr(libera)}.`];

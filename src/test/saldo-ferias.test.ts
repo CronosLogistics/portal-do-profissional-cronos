@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carenciaFerias, dataTermino, emailSolicitacao, opcoesDias, periodosDoProfissional, regimeDoProfissional } from "@/lib/saldo-ferias.rules";
+import { carenciaFerias, dataTermino, emailSolicitacao, motivosPedidoInvalido, opcoesDias, periodoAnteriorPendente, periodoObrigatorioParaSolicitar, periodosDoProfissional, regimeDoProfissional } from "@/lib/saldo-ferias.rules";
 import { principalNav } from "@/lib/portal-modules";
 
 const linha = (id: string, nome: string, f: Record<string, unknown>) => ({ id, fields: { NomeLookupId: nome, Status: "Agendar Férias", Dias_x0020_Restantes: "30", Ano_x0020_Direito: "2.026", ...f } });
@@ -61,6 +61,24 @@ describe("Solicitação de férias", () => {
     expect(opcoesDias(30)).toEqual([30, 20, 15, 14, 10, 5]);
     expect(opcoesDias(12)).toEqual([12, 10, 5]);
     expect(opcoesDias(0)).toEqual([]);
+  });
+
+  it("obriga a solicitar primeiro o período aquisitivo mais antigo", () => {
+    const periodos = periodosDoProfissional([
+      linha("novo", "58", { Ano_x0020_Direito: "2.027", Per_x00ed_odo: "2026-12-02T03:00:00Z" }),
+      linha("antigo", "58", { Ano_x0020_Direito: "2.026", Per_x00ed_odo: "2025-12-02T03:00:00Z" }),
+      linha("fechado", "58", { Status: "Finalizado", Dias_x0020_Restantes: "0", Per_x00ed_odo: "2024-12-02T03:00:00Z" }),
+    ], ["58"]);
+    const obrigatorio = periodoObrigatorioParaSolicitar(periodos);
+    expect(obrigatorio?.id).toBe("antigo");
+    expect(periodoAnteriorPendente(periodos.find((p) => p.id === "novo")!, periodos)?.id).toBe("antigo");
+    expect(periodoAnteriorPendente(periodos.find((p) => p.id === "antigo")!, periodos)).toBeNull();
+    const ctx = {
+      hoje: "2026-12-17", escritorio: "ITAJAÍ", aplicaRegras: false,
+      carencia: { bloqueado: false, admissao: null, liberaEm: null }, periodos,
+    };
+    expect(motivosPedidoInvalido(periodos.find((p) => p.id === "novo")!, { inicio: "2027-01-11", dias: 30 }, ctx)[0]).toContain("mais antigo");
+    expect(motivosPedidoInvalido(periodos.find((p) => p.id === "antigo")!, { inicio: "2027-01-11", dias: 30 }, ctx)).toEqual([]);
   });
 
   it("calcula o último dia como início + dias − 1", () => {

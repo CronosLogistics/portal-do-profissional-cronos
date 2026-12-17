@@ -106,7 +106,7 @@ describe("Validação do pedido", () => {
     id: "1", status: "Agendar Férias", situacao: "Dentro do prazo", anoDireito: "2026", diasConcedidos: 30, diasGozados: 0,
     diasRestantes: 30, periodo: "2025-04-03", dataDireito: "2026-04-02", limiteGozo: null, regime: "CLT", diasAcumulados: null, podeSolicitar: true,
   };
-  const ctx = { hoje: "2026-12-01", escritorio: "ITAJAÍ", aplicaRegras: true, carencia: { bloqueado: false, admissao: null, liberaEm: null } };
+  const ctx = { hoje: "2026-12-01", escritorio: "ITAJAÍ", aplicaRegras: true, carencia: { bloqueado: false, admissao: null, liberaEm: null }, periodos: [p] };
 
   it("recusa início em data bloqueada e aceita data livre", () => {
     expect(motivosPedidoInvalido(p, { inicio: "2026-12-11", dias: 30 }, ctx)).toHaveLength(1);
@@ -115,7 +115,7 @@ describe("Validação do pedido", () => {
 
   it("recusa período ainda não concluído", () => {
     const futuro = { ...p, periodo: "2026-04-03", dataDireito: "2027-04-02" };
-    expect(motivosPedidoInvalido(futuro, { inicio: "2027-05-03", dias: 30 }, ctx)[0]).toContain("03/04/2027");
+    expect(motivosPedidoInvalido(futuro, { inicio: "2027-05-03", dias: 30 }, { ...ctx, periodos: [futuro] })[0]).toContain("03/04/2027");
   });
 
   it("não aplica as regras de feriado, DSR e período para quem não é CLT", () => {
