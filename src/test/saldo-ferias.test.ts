@@ -63,6 +63,15 @@ describe("Solicitação de férias", () => {
     expect(opcoesDias(0)).toEqual([]);
   });
 
+  it("usa o Limite Ideal do Gozo no prazo exibido, com fallback para Limite do Gozo", () => {
+    const [ideal, legado] = periodosDoProfissional([
+      linha("1", "58", { LimitedoGozo: "2028-08-31T03:00:00Z", Limite_x0020_Ideal_x0020_do_x002: "2028-07-31T03:00:00Z" }),
+      linha("2", "58", { LimitedoGozo: "2027-08-31T03:00:00Z" }),
+    ], ["58"]);
+    expect(ideal?.limiteGozo).toBe("2028-07-31");
+    expect(legado?.limiteGozo).toBe("2027-08-31");
+  });
+
   it("obriga a solicitar primeiro o período aquisitivo mais antigo", () => {
     const periodos = periodosDoProfissional([
       linha("novo", "58", { Ano_x0020_Direito: "2.027", Per_x00ed_odo: "2026-12-02T03:00:00Z" }),

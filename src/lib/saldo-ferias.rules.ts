@@ -68,7 +68,8 @@ export function periodosDoProfissional(itens: ItemSaldo[], idsProfissional: stri
         diasRestantes,
         periodo: dataCivil(f["Per_x00ed_odo"]) ?? inicioAquisitivo(dataCivil(f["DatadeDireito"])),
         dataDireito: dataCivil(f["DatadeDireito"]),
-        limiteGozo: dataCivil(f["LimitedoGozo"]),
+        // Prazo mostrado ao colaborador: coluna calculada "Limite Ideal do Gozo" (1 mês antes do Limite do Gozo).
+        limiteGozo: dataCivil(f["Limite_x0020_Ideal_x0020_do_x002"]) ?? dataCivil(f["LimitedoGozo"]),
         regime: texto(f["Regime"]),
         diasAcumulados: texto(f["DataReferencia"]) && texto(f["DiasAcumulados"]) ? numero(f["DiasAcumulados"]) : null,
         podeSolicitar: status.toLocaleLowerCase("pt-BR") === "agendar férias" && diasRestantes > 0,
