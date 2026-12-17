@@ -720,13 +720,6 @@
       "idx": 102,
       "version": "7",
       "when": 1798000000001,
-      "tag": "0102_cancelar_solicitacao_ferias",
-      "breakpoints": true
-    },
-    {
-      "idx": 102,
-      "version": "7",
-      "when": 1798000000001,
       "tag": "0102_aplicar_pendente_ferias_101",
       "breakpoints": true
     }
