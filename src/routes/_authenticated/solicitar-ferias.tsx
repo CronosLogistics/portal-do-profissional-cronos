@@ -5,13 +5,14 @@ import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "luci
 import { useState } from "react";
 import { toast } from "sonner";
 import { feriasEmpresa, feriasLiderados, minhasFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
-import { solicitarFerias } from "@/lib/ferias-solicitacoes.functions";
+import { cancelarSolicitacaoFerias, solicitarFerias } from "@/lib/ferias-solicitacoes.functions";
 import { acompanhamentoFeriasQuery, chavesSolicitacoesFerias, minhasSolicitacoesQuery, pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
 import { ROTULO_STATUS, type MinhaSolicitacaoFerias } from "@/lib/ferias-solicitacoes.rules";
 import { SolicitacoesParaAprovar } from "@/components/ferias-aprovacao";
 import { AcompanhamentoSolicitacoes } from "@/components/ferias-acompanhamento";
 import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -111,10 +112,17 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
     onError: () => setMotivosServidor(["Não foi possível validar a solicitação agora. Tente novamente."]),
   });
   const motivos = motivosData.length ? motivosData : motivosServidor;
+  const [confirmando, setConfirmando] = useState(false);
 
   function continuar(e: React.FormEvent) {
     e.preventDefault();
     if (!inicio || !dias || motivosData.length) return;
+    if (!dados.gestor) { setMotivosServidor(["Não identificamos seu gestor direto no portal. Procure a Gestão de Pessoas para registrar o pedido."]); return; }
+    setConfirmando(true);
+  }
+
+  function enviar() {
+    setConfirmando(false);
     envio.mutate({ data: { periodoId: periodo.id, inicio, dias, abono: permiteAbono && abono, observacoes: obs } });
   }
 
@@ -171,6 +179,20 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         </DialogFooter>
       </form>
     </DialogContent>
+    <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Confirmar solicitação de férias</AlertDialogTitle>
+          <AlertDialogDescription>
+            Confirma o período de <strong className="text-foreground">{formatarDataBr(inicio)} a {formatarDataBr(termino)}</strong> ({dias} {dias === 1 ? "dia" : "dias"}{permiteAbono && abono ? ", com abono pecuniário" : ""}) para ser solicitado ao gestor <strong className="text-foreground">{dados.gestor}</strong>? Ele receberá uma pendência para aprovar ou recusar. Você poderá cancelar enquanto ele não responder.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Voltar</AlertDialogCancel>
+          <AlertDialogAction onClick={enviar}>Confirmar e enviar</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </Dialog>;
 }
 
@@ -185,6 +207,17 @@ function solicitacoesEmDestaque(lista: MinhaSolicitacaoFerias[], agora = Date.no
 }
 
 function CartaoSolicitacao({ s }: { s: MinhaSolicitacaoFerias }) {
+  const qc = useQueryClient();
+  const cancelar = useServerFn(cancelarSolicitacaoFerias);
+  const [cancelando, setCancelando] = useState(false);
+  const cancelamento = useMutation({
+    mutationFn: () => cancelar({ data: { id: s.id } }),
+    onSuccess: async (r) => {
+      if (r.ok) toast.success("Solicitação cancelada."); else toast.error(r.erro);
+      await Promise.all(chavesSolicitacoesFerias.map((queryKey) => qc.invalidateQueries({ queryKey })));
+    },
+    onError: () => toast.error("Não foi possível cancelar agora. Tente novamente."),
+  });
   const periodo = `${formatarDataBr(s.inicio)} a ${formatarDataBr(s.termino)}`;
   const gestor = s.gestorNome ?? "sua liderança direta";
   const cor = s.status === "recusada_gestor" ? "border-destructive/30 bg-destructive/5" : s.status === "aprovada_gestor" ? "border-primary/30 bg-primary/5" : "border-secondary/30 bg-secondary/5";
@@ -198,7 +231,20 @@ function CartaoSolicitacao({ s }: { s: MinhaSolicitacaoFerias }) {
         {s.status === "aprovada_gestor" && <>Sua solicitação de férias de <strong className="text-foreground">{periodo}</strong> foi aprovada por <strong className="text-foreground">{gestor}</strong> e encaminhada à Gestão de Pessoas para o agendamento.</>}
         {s.status === "recusada_gestor" && <>Sua solicitação de férias de <strong className="text-foreground">{periodo}</strong> foi recusada por <strong className="text-foreground">{gestor}</strong>.{s.motivoRecusa ? <> Justificativa: {s.motivoRecusa}</> : null}</>}
       </p>
+      {s.status === "pendente_gestor" && <Button type="button" variant="outline" size="sm" className="mt-3" disabled={cancelamento.isPending} onClick={() => setCancelando(true)}>{cancelamento.isPending ? "Cancelando…" : "Cancelar solicitação"}</Button>}
     </div>
+    <AlertDialog open={cancelando} onOpenChange={setCancelando}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancelar solicitação de férias?</AlertDialogTitle>
+          <AlertDialogDescription>O pedido de {periodo} deixará de aparecer nas pendências de {gestor}. Para tirar férias nesse período, será preciso fazer uma nova solicitação.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Manter solicitação</AlertDialogCancel>
+          <AlertDialogAction onClick={() => cancelamento.mutate()}>Cancelar solicitação</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>;
 }
 

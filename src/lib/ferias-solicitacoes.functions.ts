@@ -73,6 +73,17 @@ export const minhasSolicitacoesFerias = createServerFn({ method: "GET" })
     return solicitacoesDoUsuario(context.supabase, context.userId);
   });
 
+/** O colaborador cancela o próprio pedido enquanto o gestor ainda não respondeu (regra aplicada no banco). */
+export const cancelarSolicitacaoFerias = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }): Promise<{ ok: true } | { ok: false; erro: string }> => {
+    await exigirProfissionalAtivo(context.supabase, context.userId);
+    const { error } = await context.supabase.rpc("cancelar_solicitacao_ferias", { _id: data.id });
+    if (error) return { ok: false, erro: error.message };
+    return { ok: true };
+  });
+
 /** Pedidos dos liderados que aguardam a decisão do gestor logado. */
 export const pendenciasAprovacaoFerias = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
