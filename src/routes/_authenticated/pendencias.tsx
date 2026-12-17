@@ -13,6 +13,8 @@ import { LISTAS_PESSOAS, type TipoPendenciaPessoas, type PendenciaPessoas } from
 import type { PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
 import { pendenciasKey, pendenciasPessoasKey } from "@/hooks/usePendencias";
 import { temPendencias } from "@/lib/pendencias-visibility";
+import { pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
+import { SolicitacoesParaAprovar } from "@/components/ferias-aprovacao";
 
 export const Route = createFileRoute("/_authenticated/pendencias")({
   head: () => ({
@@ -74,6 +76,8 @@ function Conteudo({ modo }: { modo: Modo }) {
   const planoSM = l?.planoAcaoSM ?? [];
   const nps = l?.nps ?? [];
   const revisoes = l?.revisoes ?? [];
+  const ferias = useQuery({ ...pendenciasFeriasQuery, queryKey: [...pendenciasFeriasQuery.queryKey, "pendencias", me.data?.id ?? ""], enabled: !!me.data?.id && modo === "proprias" });
+  const aprovacoesFerias = modo === "proprias" ? ferias.data ?? [] : [];
 
   return (
     <>
@@ -81,6 +85,14 @@ function Conteudo({ modo }: { modo: Modo }) {
       {q.error && <p className="rounded-lg border border-destructive/40 bg-card p-4 text-sm text-destructive">{q.error.message}</p>}
       {q.data?.erro && <p className="rounded-lg border border-destructive/40 bg-card p-4 text-sm text-destructive">{q.data.erro}</p>}
       <div className="space-y-6">
+        <Grupo titulo="Gestão de Pessoas - Férias" totais={[aprovacoesFerias.length]}>
+          <Accordion type="multiple" defaultValue={["aprovacao-ferias"]} className="rounded-lg border bg-card">
+            <Secao valor="aprovacao-ferias" titulo="Aprovação de férias da equipe" total={aprovacoesFerias.length} ultimo>
+              <SolicitacoesParaAprovar itens={aprovacoesFerias} />
+            </Secao>
+          </Accordion>
+        </Grupo>
+        {ferias.error && modo === "proprias" && <p role="alert" className="text-sm text-destructive">Aprovação de férias: não foi possível carregar as solicitações.</p>}
         {q.data && (
           <>
             <Grupo titulo="Satisfação do cliente" totais={[nps.length]}>
@@ -123,7 +135,7 @@ function Conteudo({ modo }: { modo: Modo }) {
             </Grupo>
           </>
         )}
-        <PendenciasGestaoPessoas modo={modo} qualidadeVazia={q.isSuccess && !q.isFetching && !q.data.erro && !temPendencias(analise.length, maior.length, plano.length, sm.length, planoSM.length, nps.length, revisoes.length)} />
+        <PendenciasGestaoPessoas modo={modo} qualidadeVazia={q.isSuccess && !q.isFetching && !q.data.erro && !temPendencias(analise.length, maior.length, plano.length, sm.length, planoSM.length, nps.length, revisoes.length, aprovacoesFerias.length)} />
       </div>
     </>
   );

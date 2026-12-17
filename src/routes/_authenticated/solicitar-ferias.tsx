@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { feriasEmpresa, feriasLiderados, minhasFerias, prepararSolicitacaoFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { toast } from "sonner";
+import { feriasEmpresa, feriasLiderados, minhasFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { solicitarFerias } from "@/lib/ferias-solicitacoes.functions";
+import { acompanhamentoFeriasQuery, chavesSolicitacoesFerias, minhasSolicitacoesQuery, pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
+import { ROTULO_STATUS, type MinhaSolicitacaoFerias } from "@/lib/ferias-solicitacoes.rules";
+import { SolicitacoesParaAprovar } from "@/components/ferias-aprovacao";
+import { AcompanhamentoSolicitacoes } from "@/components/ferias-acompanhamento";
 import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { Button } from "@/components/ui/button";
@@ -26,6 +32,10 @@ export const Route = createFileRoute("/_authenticated/solicitar-ferias")({
     context.queryClient.ensureQueryData(feriasQuery),
     context.queryClient.ensureQueryData(lideradosQuery),
     context.queryClient.ensureQueryData(empresaQuery),
+    // Fluxo do gestor: falhas aqui não devem derrubar a página de saldos.
+    context.queryClient.prefetchQuery(minhasSolicitacoesQuery),
+    context.queryClient.prefetchQuery(pendenciasFeriasQuery),
+    context.queryClient.prefetchQuery(acompanhamentoFeriasQuery),
   ]),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando seus saldos de férias…</p>,
   head: () => ({ meta: [
@@ -52,7 +62,7 @@ function Metrica({ valor, rotulo, destaque }: { valor: number; rotulo: string; d
   </div>;
 }
 
-function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; periodoLiberaEm: string | null; onSolicitar: () => void }) {
+function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, aguardando, onSolicitar }: { p: PeriodoFerias; liberaEm: string | null; periodoLiberaEm: string | null; aguardando: boolean; onSolicitar: () => void }) {
   return <article className="rounded-lg border border-border bg-card p-5">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
       <div className="min-w-0">
@@ -72,6 +82,8 @@ function CartaoPeriodo({ p, liberaEm, periodoLiberaEm, onSolicitar }: { p: Perio
     </p>}
     {liberaEm || periodoLiberaEm
       ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Disponível a partir de {formatarDataBr(liberaEm ?? periodoLiberaEm)}</Button>
+      : aguardando
+      ? <Button className="w-full" disabled><CalendarPlus aria-hidden="true" /> Aguardando aprovação do gestor</Button>
       : <Button className="w-full" onClick={onSolicitar}><CalendarPlus aria-hidden="true" /> Solicitar férias</Button>}
   </article>;
 }
@@ -86,13 +98,15 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
   const permiteAbono = /clt/i.test(periodo.regime);
   const motivosData = inicio ? motivosPedidoInvalido(periodo, { inicio, dias }, dados) : [];
   const [motivosServidor, setMotivosServidor] = useState<string[]>([]);
-  const preparar = useServerFn(prepararSolicitacaoFerias);
+  const solicitar = useServerFn(solicitarFerias);
+  const qc = useQueryClient();
   const envio = useMutation({
-    mutationFn: preparar,
-    onSuccess: (r) => {
+    mutationFn: solicitar,
+    onSuccess: async (r) => {
       if (!r.ok) { setMotivosServidor(r.motivos); return; }
       onClose();
-      window.location.href = r.mailto;
+      toast.success(`Solicitação enviada para aprovação de ${r.gestorNome}.`);
+      await Promise.all(chavesSolicitacoesFerias.map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
     onError: () => setMotivosServidor(["Não foi possível validar a solicitação agora. Tente novamente."]),
   });
@@ -108,7 +122,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
     <DialogContent className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>Solicitar Férias</DialogTitle>
-        <DialogDescription>O Outlook será aberto com o e-mail para a Gestão de Pessoas já preenchido.</DialogDescription>
+        <DialogDescription>Seu gestor direto receberá o pedido no portal. Depois da aprovação dele, a Gestão de Pessoas é avisada por e-mail.</DialogDescription>
       </DialogHeader>
       <form onSubmit={continuar} className="space-y-4">
         <div className="space-y-1.5">
@@ -149,27 +163,62 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         </label>}
         <div className="space-y-1.5">
           <Label htmlFor="obs-ferias">Observações (opcional)</Label>
-          <Textarea id="obs-ferias" rows={2} maxLength={500} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex: Alinhado previamente com o gestor..." />
+          <Textarea id="obs-ferias" rows={2} maxLength={500} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex: Período combinado com a equipe..." />
         </div>
         <DialogFooter className="gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!inicio || !dias || motivosData.length > 0 || envio.isPending}>{envio.isPending ? "Validando…" : "Continuar para E-mail"}</Button>
+          <Button type="submit" disabled={!inicio || !dias || motivosData.length > 0 || envio.isPending}>{envio.isPending ? "Enviando…" : "Enviar para aprovação do gestor"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;
 }
 
+const DIAS_DESTAQUE_RESPOSTA = 30;
+
+/** Pedidos em andamento e a resposta mais recente (nos últimos 30 dias) do próprio colaborador. */
+function solicitacoesEmDestaque(lista: MinhaSolicitacaoFerias[], agora = Date.now()): MinhaSolicitacaoFerias[] {
+  const pendentes = lista.filter((s) => s.status === "pendente_gestor");
+  const respondida = lista.find((s) => (s.status === "aprovada_gestor" || s.status === "recusada_gestor") && s.respondidaEm
+    && agora - Date.parse(s.respondidaEm) <= DIAS_DESTAQUE_RESPOSTA * 86_400_000);
+  return respondida ? [...pendentes, respondida] : pendentes;
+}
+
+function CartaoSolicitacao({ s }: { s: MinhaSolicitacaoFerias }) {
+  const periodo = `${formatarDataBr(s.inicio)} a ${formatarDataBr(s.termino)}`;
+  const gestor = s.gestorNome ?? "sua liderança direta";
+  const cor = s.status === "recusada_gestor" ? "border-destructive/30 bg-destructive/5" : s.status === "aprovada_gestor" ? "border-primary/30 bg-primary/5" : "border-secondary/30 bg-secondary/5";
+  const titulo = s.status === "recusada_gestor" ? "text-destructive" : s.status === "aprovada_gestor" ? "text-primary" : "text-secondary";
+  return <div role="status" className={`mb-4 flex gap-3 rounded-lg border p-4 text-sm text-foreground ${cor}`}>
+    <Info className={`mt-0.5 size-5 shrink-0 ${titulo}`} aria-hidden="true" />
+    <div className="min-w-0">
+      <p className={`font-semibold ${titulo}`}>{ROTULO_STATUS[s.status]}</p>
+      <p className="mt-1 text-muted-foreground">
+        {s.status === "pendente_gestor" && <>Sua solicitação de férias de <strong className="text-foreground">{periodo}</strong> está aguardando aprovação de <strong className="text-foreground">{gestor}</strong>.</>}
+        {s.status === "aprovada_gestor" && <>Sua solicitação de férias de <strong className="text-foreground">{periodo}</strong> foi aprovada por <strong className="text-foreground">{gestor}</strong> e encaminhada à Gestão de Pessoas para o agendamento.</>}
+        {s.status === "recusada_gestor" && <>Sua solicitação de férias de <strong className="text-foreground">{periodo}</strong> foi recusada por <strong className="text-foreground">{gestor}</strong>.{s.motivoRecusa ? <> Justificativa: {s.motivoRecusa}</> : null}</>}
+      </p>
+    </div>
+  </div>;
+}
+
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
   const equipe = useSuspenseQuery(lideradosQuery);
   const empresa = useSuspenseQuery(empresaQuery);
+  const solicitacoes = useQuery(minhasSolicitacoesQuery);
+  const aprovacoes = useQuery(pendenciasFeriasQuery);
+  const acompanhamento = useQuery(acompanhamentoFeriasQuery);
+  const minhas = solicitacoes.data ?? [];
+  const periodosAguardando = new Set(minhas.filter((s) => s.status === "pendente_gestor").map((s) => s.periodoId));
+  const paraAprovar = aprovacoes.data ?? [];
+  const mostrarLiderados = equipe.data.temLiderados || paraAprovar.length > 0;
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
   const bloqueio = carencia.bloqueado ? carencia.liberaEm : null;
-  const carregando = q.isFetching || equipe.isFetching || empresa.isFetching;
+  const carregando = q.isFetching || equipe.isFetching || empresa.isFetching || solicitacoes.isFetching || aprovacoes.isFetching || acompanhamento.isFetching;
 
   return <main className="mx-auto w-full max-w-6xl px-2 py-8 sm:px-4 sm:py-10">
     <header className="mb-8 flex items-start justify-between gap-4">
@@ -177,10 +226,10 @@ function SolicitarFeriasPage() {
         <CalendarDays className="hidden size-16 shrink-0 text-primary sm:block" strokeWidth={1.6} aria-hidden="true" />
         <div className="min-w-0 border-l-2 border-primary pl-5">
           <h1 className="font-bold text-foreground">Solicitar Férias</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e, após alinhar as datas com sua liderança direta, solicite o agendamento de férias à Gestão de Pessoas.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e, após alinhar as datas com sua liderança direta, envie a solicitação para aprovação do seu gestor; depois da aprovação, a Gestão de Pessoas agenda as férias.</p>
         </div>
       </div>
-      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void equipe.refetch(); void empresa.refetch(); }}>
+      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void equipe.refetch(); void empresa.refetch(); void solicitacoes.refetch(); void aprovacoes.refetch(); void acompanhamento.refetch(); }}>
         <RefreshCw className={carregando ? "animate-spin" : ""} />
       </Button>
     </header>
@@ -188,10 +237,12 @@ function SolicitarFeriasPage() {
     <Tabs defaultValue="meu-saldo">
       <TabsList aria-label="Saldos de férias" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
         <TabsTrigger value="meu-saldo" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Meu saldo de férias</TabsTrigger>
-        {equipe.data.temLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias dos liderados</TabsTrigger>}
+        {mostrarLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias dos liderados{paraAprovar.length > 0 ? ` (${paraAprovar.length} para aprovar)` : ""}</TabsTrigger>}
         {empresa.data.permitido && <TabsTrigger value="empresa" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias da empresa</TabsTrigger>}
+        {acompanhamento.data?.permitido && <TabsTrigger value="acompanhamento" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Acompanhamento de solicitações</TabsTrigger>}
       </TabsList>
       <TabsContent value="meu-saldo">
+    {solicitacoesEmDestaque(minhas).map((s) => <CartaoSolicitacao key={s.id} s={s} />)}
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
       <div className="mb-10">
       <section aria-labelledby="abertos" className="min-w-0">
@@ -205,7 +256,7 @@ function SolicitarFeriasPage() {
         </div>}
         {abertos.length === 0
           ? bloqueio ? null : <p role="status" className="text-sm text-muted-foreground">Nenhum período de férias disponível para solicitação no momento.</p>
-          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} onSolicitar={() => setSelecionado(p)} />)}</div>}
+          : <div className="grid gap-4 lg:grid-cols-2">{abertos.map((p) => <CartaoPeriodo key={p.id} p={p} liberaEm={bloqueio} periodoLiberaEm={q.data.aplicaRegras ? liberacaoPeriodo(p, q.data.hoje) : null} aguardando={periodosAguardando.has(p.id)} onSolicitar={() => setSelecionado(p)} />)}</div>}
       </section>
 
       </div>
@@ -233,8 +284,15 @@ function SolicitarFeriasPage() {
       </section>
     </>}
       </TabsContent>
-      {equipe.data.temLiderados && <TabsContent value="liderados"><FeriasDosLiderados dados={equipe.data} /></TabsContent>}
+      {mostrarLiderados && <TabsContent value="liderados">
+        <section aria-labelledby="ferias-aprovar" className="mb-10">
+          <h2 id="ferias-aprovar" className="mb-2 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Solicitações aguardando sua aprovação</h2>
+          <div className="rounded-lg border border-border bg-card px-5"><SolicitacoesParaAprovar itens={paraAprovar} /></div>
+        </section>
+        {equipe.data.temLiderados && <FeriasDosLiderados dados={equipe.data} />}
+      </TabsContent>}
       {empresa.data.permitido && <TabsContent value="empresa"><FeriasDaEmpresa dados={empresa.data} /></TabsContent>}
+      {acompanhamento.data?.permitido && <TabsContent value="acompanhamento"><AcompanhamentoSolicitacoes dados={acompanhamento.data} /></TabsContent>}
     </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;

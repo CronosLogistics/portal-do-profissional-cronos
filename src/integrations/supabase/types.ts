@@ -1847,6 +1847,67 @@ export type Database = {
         }
         Relationships: []
       }
+      solicitacoes_ferias: {
+        Row: {
+          abono: boolean
+          ano_direito: number
+          created_at: string
+          dias: number
+          gestor_email: string | null
+          gestor_id: string | null
+          gestor_nome: string | null
+          id: string
+          inicio: string
+          motivo_recusa: string | null
+          observacoes: string | null
+          periodo_id: string
+          respondido_em: string | null
+          status: string
+          termino: string
+          updated_at: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          abono?: boolean
+          ano_direito: number
+          created_at?: string
+          dias: number
+          gestor_email?: string | null
+          gestor_id?: string | null
+          gestor_nome?: string | null
+          id?: string
+          inicio: string
+          motivo_recusa?: string | null
+          observacoes?: string | null
+          periodo_id: string
+          respondido_em?: string | null
+          status?: string
+          termino: string
+          updated_at?: string
+          usuario_id: string
+        }
+        Update: {
+          abono?: boolean
+          ano_direito?: number
+          created_at?: string
+          dias?: number
+          gestor_email?: string | null
+          gestor_id?: string | null
+          gestor_nome?: string | null
+          id?: string
+          inicio?: string
+          motivo_recusa?: string | null
+          observacoes?: string | null
+          periodo_id?: string
+          respondido_em?: string | null
+          status?: string
+          termino?: string
+          updated_at?: string
+          usuario_id?: string
+        }
+        Relationships: []
+      }
       status_sincronizacao: {
         Row: {
           alterados: number
@@ -2604,6 +2665,18 @@ export type Database = {
         Returns: boolean
       }
       questionario_prazo_vigente: { Args: { _prazo: string }; Returns: boolean }
+      pode_acompanhar_ferias: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      aprovar_solicitacao_ferias: {
+        Args: { _id: string }
+        Returns: Database["public"]["Tables"]["solicitacoes_ferias"]["Row"]
+      }
+      recusar_solicitacao_ferias: {
+        Args: { _id: string; _motivo: string }
+        Returns: Database["public"]["Tables"]["solicitacoes_ferias"]["Row"]
+      }
       receber_aviso_automatico: {
         Args: { _html: string; _titulo: string }
         Returns: string

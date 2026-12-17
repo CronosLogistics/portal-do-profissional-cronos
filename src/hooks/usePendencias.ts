@@ -7,6 +7,7 @@ import { minhasPendencias } from "@/lib/pendencias.functions";
 import { minhasPendenciasPessoas } from "@/lib/pendencias-pessoas.functions";
 import { LISTAS_PESSOAS, type TipoPendenciaPessoas } from "@/lib/pendencias-pessoas.rules";
 import { somarPendencias } from "@/lib/pendencias-visibility";
+import { pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
 
 export const pendenciasKey = ["pendencias"] as const;
 export const pendenciasPessoasKey = ["pendencias-pessoas"] as const;
@@ -27,6 +28,8 @@ export function useTotalPendencias(userId: string | undefined) {
     enabled: !!userId,
     staleTime: 60_000,
   });
+  // Mesma chave usada na página Pendências, para o badge e a lista compartilharem o cache.
+  const ferias = useQuery({ ...pendenciasFeriasQuery, queryKey: [...pendenciasFeriasQuery.queryKey, "pendencias", userId ?? ""], enabled: !!userId });
   const total = useMemo(() => {
     // Badge conta apenas pendências pessoais; as dos liderados ficam na aba própria.
     const q = qualidade.data?.proprias;
@@ -40,9 +43,10 @@ export function useTotalPendencias(userId: string | undefined) {
       q?.planoAcaoSM.length ?? 0,
       q?.nps.length ?? 0,
       q?.revisoes.length ?? 0,
+      ferias.data?.length ?? 0,
       ...tipos.map((tipo) => p?.listas[tipo]?.length ?? 0),
     );
-  }, [qualidade.data, pessoas.data]);
+  }, [qualidade.data, pessoas.data, ferias.data]);
   const pronto = Boolean(userId) && !qualidade.isLoading && !pessoas.isLoading && (qualidade.isFetched || qualidade.isError) && (pessoas.isFetched || pessoas.isError);
   return { total, pronto };
 }
