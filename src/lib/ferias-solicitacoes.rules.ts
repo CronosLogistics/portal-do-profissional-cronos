@@ -59,6 +59,16 @@ export type AcompanhamentoFerias = {
   diasEspera: number;
 };
 
+/** Cargos de liderança no departamento: têm autonomia e pedem férias direto à Gestão de Pessoas. */
+export const NIVEIS_SOLICITACAO_DIRETA = ["lider", "coordenador", "supervisor"] as const;
+
+export type VinculoNivel = { nivel: string | null; ativo: boolean; sistema: boolean; departamentoId: string | null };
+
+/** Líder, coordenador ou supervisor ativo no departamento sincronizado (perfil de sistema não conta). */
+export function solicitaFeriasDiretoGP(vinculos: readonly VinculoNivel[]): boolean {
+  return vinculos.some((v) => v.ativo && !v.sistema && !!v.departamentoId && !!v.nivel && (NIVEIS_SOLICITACAO_DIRETA as readonly string[]).includes(v.nivel));
+}
+
 const diaBrasil = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
 /** Dias corridos (data civil de Brasília) entre o pedido e a resposta, ou até hoje enquanto pendente. */

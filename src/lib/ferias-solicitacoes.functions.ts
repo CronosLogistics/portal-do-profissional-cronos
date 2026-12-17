@@ -16,7 +16,10 @@ const pedidoSchema = z.object({
   observacoes: z.string().max(500),
 });
 
-export type ResultadoSolicitacaoFerias = { ok: true; gestorNome: string } | { ok: false; motivos: string[] };
+export type ResultadoSolicitacaoFerias =
+  | { ok: true; fluxo: "gestor"; gestorNome: string }
+  | { ok: true; fluxo: "direto"; mailto: string }
+  | { ok: false; motivos: string[] };
 
 async function exigirProfissionalAtivo(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.from("profiles").select("is_active,full_name").eq("id", userId).maybeSingle();
@@ -46,6 +49,17 @@ export const solicitarFerias = createServerFn({ method: "POST" })
     const anoDireito = Number.parseInt(periodo.anoDireito, 10);
     if (!termino || !Number.isFinite(anoDireito)) return { ok: false, motivos: ["Não foi possível calcular o período solicitado."] };
 
+    // Líderes, coordenadores e supervisores têm autonomia: o rascunho vai direto à Gestão de Pessoas, sem registro nem aprovação.
+    if (dados.solicitaDiretoGP) {
+      const { emailSolicitacao } = await import("./saldo-ferias.rules");
+      const { mailto } = emailSolicitacao({
+        nome: dados.nome, departamento: dados.departamento, gestor: dados.gestor,
+        anoDireito: periodo.anoDireito, inicio: data.inicio, dias: data.dias, saldo: periodo.diasRestantes,
+        abono: data.abono && /clt/i.test(periodo.regime), observacoes: data.observacoes,
+      });
+      return { ok: true, fluxo: "direto", mailto };
+    }
+
     const gestor = await contatoGestorDoUsuario(context.userId);
     if (!gestor) return { ok: false, motivos: ["Não identificamos seu gestor direto no portal. Procure a Gestão de Pessoas para registrar o pedido."] };
 
@@ -61,7 +75,7 @@ export const solicitarFerias = createServerFn({ method: "POST" })
       abono: data.abono && /clt/i.test(periodo.regime), observacoes: data.observacoes.trim() || null, status: "pendente_gestor",
     });
     if (error) throw error;
-    return { ok: true, gestorNome: gestor.nome };
+    return { ok: true, fluxo: "gestor", gestorNome: gestor.nome };
   });
 
 /** Solicitações do próprio profissional, da mais recente para a mais antiga. */

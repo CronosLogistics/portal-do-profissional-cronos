@@ -106,6 +106,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
     onSuccess: async (r) => {
       if (!r.ok) { setMotivosServidor(r.motivos); return; }
       onClose();
+      if (r.fluxo === "direto") { window.location.href = r.mailto; return; }
       toast.success(`Solicitação enviada para aprovação de ${r.gestorNome}.`);
       await Promise.all(chavesSolicitacoesFerias.map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
@@ -117,7 +118,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
   function continuar(e: React.FormEvent) {
     e.preventDefault();
     if (!inicio || !dias || motivosData.length) return;
-    if (!dados.gestor) { setMotivosServidor(["Não identificamos seu gestor direto no portal. Procure a Gestão de Pessoas para registrar o pedido."]); return; }
+    if (!dados.solicitaDiretoGP && !dados.gestor) { setMotivosServidor(["Não identificamos seu gestor direto no portal. Procure a Gestão de Pessoas para registrar o pedido."]); return; }
     setConfirmando(true);
   }
 
@@ -130,7 +131,9 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
     <DialogContent className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>Solicitar Férias</DialogTitle>
-        <DialogDescription>Seu gestor direto receberá o pedido no portal. Depois da aprovação dele, a Gestão de Pessoas é avisada por e-mail.</DialogDescription>
+        <DialogDescription>{dados.solicitaDiretoGP
+          ? "Como líder, você tem autonomia: o Outlook será aberto com o e-mail para a Gestão de Pessoas já preenchido."
+          : "Seu gestor direto receberá o pedido no portal. Depois da aprovação dele, a Gestão de Pessoas é avisada por e-mail."}</DialogDescription>
       </DialogHeader>
       <form onSubmit={continuar} className="space-y-4">
         <div className="space-y-1.5">
@@ -175,7 +178,7 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         </div>
         <DialogFooter className="gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!inicio || !dias || motivosData.length > 0 || envio.isPending}>{envio.isPending ? "Enviando…" : "Enviar para aprovação do gestor"}</Button>
+          <Button type="submit" disabled={!inicio || !dias || motivosData.length > 0 || envio.isPending}>{envio.isPending ? "Enviando…" : dados.solicitaDiretoGP ? "Continuar para E-mail" : "Enviar para aprovação do gestor"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>
@@ -184,7 +187,9 @@ function ModalSolicitacao({ periodo, dados, onClose }: { periodo: PeriodoFerias;
         <AlertDialogHeader>
           <AlertDialogTitle>Confirmar solicitação de férias</AlertDialogTitle>
           <AlertDialogDescription>
-            Confirma o período de <strong className="text-foreground">{formatarDataBr(inicio)} a {formatarDataBr(termino)}</strong> ({dias} {dias === 1 ? "dia" : "dias"}{permiteAbono && abono ? ", com abono pecuniário" : ""}) para ser solicitado ao gestor <strong className="text-foreground">{dados.gestor}</strong>? Ele receberá uma pendência para aprovar ou recusar. Você poderá cancelar enquanto ele não responder.
+            Confirma o período de <strong className="text-foreground">{formatarDataBr(inicio)} a {formatarDataBr(termino)}</strong> ({dias} {dias === 1 ? "dia" : "dias"}{permiteAbono && abono ? ", com abono pecuniário" : ""}) {dados.solicitaDiretoGP
+              ? <>para ser solicitado diretamente à <strong className="text-foreground">Gestão de Pessoas</strong>? O Outlook será aberto com o e-mail já preenchido, sem aprovação do gestor.</>
+              : <>para ser solicitado ao gestor <strong className="text-foreground">{dados.gestor}</strong>? Ele receberá uma pendência para aprovar ou recusar. Você poderá cancelar enquanto ele não responder.</>}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

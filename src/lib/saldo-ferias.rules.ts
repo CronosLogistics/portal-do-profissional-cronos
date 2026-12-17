@@ -112,6 +112,8 @@ export type MinhasFerias = {
   escritorio: string | null;
   /** Regras de período concluído, feriados e DSR (só CLT). */
   aplicaRegras: boolean;
+  /** Líder, coordenador ou supervisor: o pedido vai direto à Gestão de Pessoas, sem aprovação do gestor. */
+  solicitaDiretoGP: boolean;
 };
 
 /** As regras de período aquisitivo concluído, feriados e DSR valem para o regime atual CLT. */

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { diasDeEspera, emailAprovacaoGestor, motivoRecusaValido, nivelEspera, textoEspera } from "@/lib/ferias-solicitacoes.rules";
+import { diasDeEspera, emailAprovacaoGestor, motivoRecusaValido, nivelEspera, solicitaFeriasDiretoGP, textoEspera } from "@/lib/ferias-solicitacoes.rules";
 
 describe("tempo de espera das solicitações de férias", () => {
   const agora = new Date("2026-12-16T15:00:00Z");
@@ -30,6 +30,24 @@ describe("tempo de espera das solicitações de férias", () => {
     expect(nivelEspera("pendente_gestor", 4)).toBe("critico");
     expect(nivelEspera("aprovada_gestor", 10)).toBe("normal");
     expect(nivelEspera("recusada_gestor", 10)).toBe("normal");
+  });
+});
+
+describe("quem solicita direto à Gestão de Pessoas", () => {
+  const v = (nivel: string | null, extra: Partial<{ ativo: boolean; sistema: boolean; departamentoId: string | null }> = {}) =>
+    ({ nivel, ativo: true, sistema: false, departamentoId: "d1", ...extra });
+
+  it("líder, coordenador e supervisor têm autonomia", () => {
+    for (const nivel of ["lider", "coordenador", "supervisor"]) expect(solicitaFeriasDiretoGP([v(nivel)])).toBe(true);
+  });
+
+  it("liderados comuns e perfis sem departamento passam pelo gestor", () => {
+    expect(solicitaFeriasDiretoGP([])).toBe(false);
+    expect(solicitaFeriasDiretoGP([v(null)])).toBe(false);
+    expect(solicitaFeriasDiretoGP([v("analista")])).toBe(false);
+    expect(solicitaFeriasDiretoGP([v("lider", { ativo: false })])).toBe(false);
+    expect(solicitaFeriasDiretoGP([v("lider", { sistema: true })])).toBe(false);
+    expect(solicitaFeriasDiretoGP([v("lider", { departamentoId: null })])).toBe(false);
   });
 });
 
