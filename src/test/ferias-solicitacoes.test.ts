@@ -75,11 +75,11 @@ describe("migração 0101", () => {
   it("está registrada no journal", () => {
     const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as { entries: { idx: number; tag: string }[] };
     expect(journal.entries.find((entry) => entry.idx === 101)).toMatchObject({ idx: 101, tag: "0101_solicitacoes_ferias_fluxo_gestor" });
-    expect(journal.entries.find((entry) => entry.idx === 102)).toMatchObject({ tag: "0102_cancelar_solicitacao_ferias" });
+    expect(journal.entries.find((entry) => entry.idx === 103)).toMatchObject({ tag: "0103_cancelar_solicitacao_ferias" });
   });
 
   it("cancelamento só pelo dono e só enquanto o gestor não respondeu", () => {
-    const cancelar = readFileSync("drizzle/migrations/0102_cancelar_solicitacao_ferias.sql", "utf8");
+    const cancelar = readFileSync("drizzle/migrations/0103_cancelar_solicitacao_ferias.sql", "utf8");
     expect(cancelar).toContain("s.usuario_id IS DISTINCT FROM auth.uid()");
     expect(cancelar).toContain("s.status <> 'pendente_gestor'");
     expect(cancelar).toContain("SET status = 'cancelada'");

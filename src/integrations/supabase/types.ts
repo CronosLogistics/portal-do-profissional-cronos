@@ -2267,6 +2267,34 @@ export type Database = {
         }[]
       }
       cancelar_carga_ponto: { Args: { _carga_id: string }; Returns: undefined }
+      cancelar_solicitacao_ferias: {
+        Args: { _id: string }
+        Returns: {
+          abono: boolean
+          ano_direito: number
+          created_at: string
+          dias: number
+          gestor_email: string | null
+          gestor_id: string | null
+          gestor_nome: string | null
+          id: string
+          inicio: string
+          motivo_recusa: string | null
+          observacoes: string | null
+          periodo_id: string
+          respondido_em: string | null
+          status: string
+          termino: string
+          updated_at: string
+          usuario_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "solicitacoes_ferias"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       compilado_vigente: {
         Args: Record<PropertyKey, never>
         Returns: {
