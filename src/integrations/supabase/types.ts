@@ -2159,10 +2159,6 @@ export type Database = {
         Returns: Json
       }
       aplicar_departamentos: { Args: { _snapshot: Json }; Returns: number }
-      cancelar_solicitacao_ferias: {
-        Args: { _id: string }
-        Returns: Database["public"]["Tables"]["solicitacoes_ferias"]["Row"]
-      }
       aprovar_solicitacao_ferias: {
         Args: { _id: string }
         Returns: {
