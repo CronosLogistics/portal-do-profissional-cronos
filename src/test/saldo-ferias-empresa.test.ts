@@ -12,6 +12,7 @@ import {
 import { EMAIL_RAYANE_FERIAS } from "@/lib/saldo-ferias.rules";
 
 const base = (parcial: Partial<SaldoEmpresa> & Pick<SaldoEmpresa, "id" | "nome">): SaldoEmpresa => ({
+  admissao: null,
   disponiveis: 0,
   emAquisicao: 0,
   programados: [],

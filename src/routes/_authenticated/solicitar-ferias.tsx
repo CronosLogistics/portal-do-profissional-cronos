@@ -4,12 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, CalendarPlus, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { feriasEmpresa, feriasLiderados, minhasFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
+import { minhasFerias, type MinhasFerias } from "@/lib/saldo-ferias.functions";
 import { cancelarSolicitacaoFerias, solicitarFerias } from "@/lib/ferias-solicitacoes.functions";
-import { acompanhamentoFeriasQuery, chavesSolicitacoesFerias, minhasSolicitacoesQuery, pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
+import { chavesSolicitacoesFerias, minhasSolicitacoesQuery } from "@/lib/ferias-solicitacoes-query";
 import { ROTULO_STATUS, type MinhaSolicitacaoFerias } from "@/lib/ferias-solicitacoes.rules";
-import { SolicitacoesParaAprovar } from "@/components/ferias-aprovacao";
-import { AcompanhamentoSolicitacoes } from "@/components/ferias-acompanhamento";
 import { dataTermino, formatarDataBr, liberacaoPeriodo, motivosPedidoInvalido, opcoesDias, periodoAnteriorPendente, type PeriodoFerias } from "@/lib/saldo-ferias.rules";
 import { MUDANCA_DSR } from "@/lib/ferias-inicio.rules";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -20,23 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FeriasDosLiderados } from "@/components/ferias-liderados";
-import { FeriasDaEmpresa } from "@/components/ferias-empresa";
 
 const feriasQuery = queryOptions({ queryKey: ["minhas-ferias"], queryFn: () => minhasFerias(), staleTime: 60_000 });
-const lideradosQuery = queryOptions({ queryKey: ["ferias-liderados"], queryFn: () => feriasLiderados(), staleTime: 60_000 });
-const empresaQuery = queryOptions({ queryKey: ["ferias-empresa"], queryFn: () => feriasEmpresa(), staleTime: 60_000 });
 
 export const Route = createFileRoute("/_authenticated/solicitar-ferias")({
   loader: ({ context }) => Promise.all([
     context.queryClient.ensureQueryData(feriasQuery),
-    context.queryClient.ensureQueryData(lideradosQuery),
-    context.queryClient.ensureQueryData(empresaQuery),
-    // Fluxo do gestor: falhas aqui não devem derrubar a página de saldos.
     context.queryClient.prefetchQuery(minhasSolicitacoesQuery),
-    context.queryClient.prefetchQuery(pendenciasFeriasQuery),
-    context.queryClient.prefetchQuery(acompanhamentoFeriasQuery),
   ]),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando seus saldos de férias…</p>,
   head: () => ({ meta: [
@@ -261,21 +249,15 @@ function CartaoSolicitacao({ s }: { s: MinhaSolicitacaoFerias }) {
 
 function SolicitarFeriasPage() {
   const q = useSuspenseQuery(feriasQuery);
-  const equipe = useSuspenseQuery(lideradosQuery);
-  const empresa = useSuspenseQuery(empresaQuery);
   const solicitacoes = useQuery(minhasSolicitacoesQuery);
-  const aprovacoes = useQuery(pendenciasFeriasQuery);
-  const acompanhamento = useQuery(acompanhamentoFeriasQuery);
   const minhas = solicitacoes.data ?? [];
   const periodosAguardando = new Set(minhas.filter((s) => s.status === "pendente_gestor").map((s) => s.periodoId));
-  const paraAprovar = aprovacoes.data ?? [];
-  const mostrarLiderados = equipe.data.temLiderados || paraAprovar.length > 0;
   const [selecionado, setSelecionado] = useState<PeriodoFerias | null>(null);
   const abertos = q.data.periodos.filter((p) => p.podeSolicitar);
   const historico = q.data.periodos.filter((p) => !p.podeSolicitar);
   const { carencia } = q.data;
   const bloqueio = carencia.bloqueado ? carencia.liberaEm : null;
-  const carregando = q.isFetching || equipe.isFetching || empresa.isFetching || solicitacoes.isFetching || aprovacoes.isFetching || acompanhamento.isFetching;
+  const carregando = q.isFetching || solicitacoes.isFetching;
 
   return <main className="mx-auto w-full max-w-6xl px-2 py-8 sm:px-4 sm:py-10">
     <header className="mb-8 flex items-start justify-between gap-4">
@@ -286,19 +268,11 @@ function SolicitarFeriasPage() {
           <p className="mt-2 text-sm text-muted-foreground">Consulte seu saldo e, após alinhar as datas com sua liderança direta, envie a solicitação para aprovação do seu gestor; depois da aprovação, a Gestão de Pessoas agenda as férias.</p>
         </div>
       </div>
-      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void equipe.refetch(); void empresa.refetch(); void solicitacoes.refetch(); void aprovacoes.refetch(); void acompanhamento.refetch(); }}>
+      <Button variant="outline" size="icon" className="shrink-0" title="Atualizar" aria-label="Atualizar saldos" disabled={carregando} onClick={() => { void q.refetch(); void solicitacoes.refetch(); }}>
         <RefreshCw className={carregando ? "animate-spin" : ""} />
       </Button>
     </header>
 
-    <Tabs defaultValue="meu-saldo">
-      <TabsList aria-label="Saldos de férias" className="mb-6 flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
-        <TabsTrigger value="meu-saldo" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Meu saldo de férias</TabsTrigger>
-        {mostrarLiderados && <TabsTrigger value="liderados" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias dos liderados{paraAprovar.length > 0 ? ` (${paraAprovar.length} para aprovar)` : ""}</TabsTrigger>}
-        {empresa.data.permitido && <TabsTrigger value="empresa" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Saldo de férias da empresa</TabsTrigger>}
-        {acompanhamento.data?.permitido && <TabsTrigger value="acompanhamento" className="min-h-12 whitespace-normal rounded-none border-b-2 border-transparent px-4 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">Acompanhamento de solicitações</TabsTrigger>}
-      </TabsList>
-      <TabsContent value="meu-saldo">
     {solicitacoesEmDestaque(minhas).map((s) => <CartaoSolicitacao key={s.id} s={s} />)}
     {q.data.erro ? <p role="alert" className="border-l-2 border-destructive p-4 text-sm text-destructive">{q.data.erro}</p> : <>
       <div className="mb-10">
@@ -340,17 +314,6 @@ function SolicitarFeriasPage() {
           </Table></div>}
       </section>
     </>}
-      </TabsContent>
-      {mostrarLiderados && <TabsContent value="liderados">
-        <section aria-labelledby="ferias-aprovar" className="mb-10">
-          <h2 id="ferias-aprovar" className="mb-2 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Solicitações aguardando sua aprovação</h2>
-          <div className="rounded-lg border border-border bg-card px-5"><SolicitacoesParaAprovar itens={paraAprovar} /></div>
-        </section>
-        {equipe.data.temLiderados && <FeriasDosLiderados dados={equipe.data} />}
-      </TabsContent>}
-      {empresa.data.permitido && <TabsContent value="empresa"><FeriasDaEmpresa dados={empresa.data} /></TabsContent>}
-      {acompanhamento.data?.permitido && <TabsContent value="acompanhamento"><AcompanhamentoSolicitacoes dados={acompanhamento.data} /></TabsContent>}
-    </Tabs>
     {selecionado && !bloqueio && <ModalSolicitacao periodo={selecionado} dados={q.data} onClose={() => setSelecionado(null)} />}
   </main>;
 }

@@ -32,6 +32,7 @@ import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPontoRouteImport } from './routes/_authenticated/ponto'
 import { Route as AuthenticatedRelatoriosAcessosRouteImport } from './routes/_authenticated/relatorios-acessos'
 import { Route as AuthenticatedRelatoriosHumorRouteImport } from './routes/_authenticated/relatorios-humor'
+import { Route as AuthenticatedSaldosFeriasRouteImport } from './routes/_authenticated/saldos-ferias'
 import { Route as AuthenticatedSolicitarAusenciaRouteImport } from './routes/_authenticated/solicitar-ausencia'
 import { Route as AuthenticatedSolicitarFeriasRouteImport } from './routes/_authenticated/solicitar-ferias'
 import { Route as AuthenticatedTreinamentosRouteImport } from './routes/_authenticated/treinamentos'
@@ -205,6 +206,12 @@ const AuthenticatedRelatoriosHumorRoute =
   AuthenticatedRelatoriosHumorRouteImport.update({
     id: '/relatorios-humor',
     path: '/relatorios-humor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSaldosFeriasRoute =
+  AuthenticatedSaldosFeriasRouteImport.update({
+    id: '/saldos-ferias',
+    path: '/saldos-ferias',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSolicitarAusenciaRoute =
@@ -531,6 +538,7 @@ export interface FileRoutesByFullPath {
   '/ponto': typeof AuthenticatedPontoRoute
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
+  '/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
   '/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
@@ -604,6 +612,7 @@ export interface FileRoutesByTo {
   '/ponto': typeof AuthenticatedPontoRoute
   '/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
+  '/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
   '/': typeof AuthenticatedIndexRoute
@@ -677,6 +686,7 @@ export interface FileRoutesById {
   '/_authenticated/ponto': typeof AuthenticatedPontoRoute
   '/_authenticated/relatorios-acessos': typeof AuthenticatedRelatoriosAcessosRoute
   '/_authenticated/relatorios-humor': typeof AuthenticatedRelatoriosHumorRoute
+  '/_authenticated/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/_authenticated/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/_authenticated/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
   '/_authenticated/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
@@ -755,6 +765,7 @@ export interface FileRouteTypes {
     | '/ponto'
     | '/relatorios-acessos'
     | '/relatorios-humor'
+    | '/saldos-ferias'
     | '/solicitar-ausencia'
     | '/solicitar-ferias'
     | '/treinamentos'
@@ -828,6 +839,7 @@ export interface FileRouteTypes {
     | '/ponto'
     | '/relatorios-acessos'
     | '/relatorios-humor'
+    | '/saldos-ferias'
     | '/solicitar-ausencia'
     | '/solicitar-ferias'
     | '/'
@@ -900,6 +912,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ponto'
     | '/_authenticated/relatorios-acessos'
     | '/_authenticated/relatorios-humor'
+    | '/_authenticated/saldos-ferias'
     | '/_authenticated/solicitar-ausencia'
     | '/_authenticated/solicitar-ferias'
     | '/_authenticated/treinamentos'
@@ -1128,6 +1141,13 @@ declare module '@tanstack/react-router' {
       path: '/relatorios-humor'
       fullPath: '/relatorios-humor'
       preLoaderRoute: typeof AuthenticatedRelatoriosHumorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/saldos-ferias': {
+      id: '/_authenticated/saldos-ferias'
+      path: '/saldos-ferias'
+      fullPath: '/saldos-ferias'
+      preLoaderRoute: typeof AuthenticatedSaldosFeriasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/solicitar-ausencia': {
@@ -1657,6 +1677,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPontoRoute: typeof AuthenticatedPontoRoute
   AuthenticatedRelatoriosAcessosRoute: typeof AuthenticatedRelatoriosAcessosRoute
   AuthenticatedRelatoriosHumorRoute: typeof AuthenticatedRelatoriosHumorRoute
+  AuthenticatedSaldosFeriasRoute: typeof AuthenticatedSaldosFeriasRoute
   AuthenticatedSolicitarAusenciaRoute: typeof AuthenticatedSolicitarAusenciaRoute
   AuthenticatedSolicitarFeriasRoute: typeof AuthenticatedSolicitarFeriasRoute
   AuthenticatedTreinamentosRoute: typeof AuthenticatedTreinamentosRouteWithChildren
@@ -1690,6 +1711,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPontoRoute: AuthenticatedPontoRoute,
   AuthenticatedRelatoriosAcessosRoute: AuthenticatedRelatoriosAcessosRoute,
   AuthenticatedRelatoriosHumorRoute: AuthenticatedRelatoriosHumorRoute,
+  AuthenticatedSaldosFeriasRoute: AuthenticatedSaldosFeriasRoute,
   AuthenticatedSolicitarAusenciaRoute: AuthenticatedSolicitarAusenciaRoute,
   AuthenticatedSolicitarFeriasRoute: AuthenticatedSolicitarFeriasRoute,
   AuthenticatedTreinamentosRoute: AuthenticatedTreinamentosRouteWithChildren,

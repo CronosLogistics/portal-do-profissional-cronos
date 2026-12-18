@@ -143,6 +143,29 @@ export const recusarSolicitacaoFerias = createServerFn({ method: "POST" })
 
 export type AcompanhamentoSolicitacoes = { permitido: boolean; itens: AcompanhamentoFerias[]; erro: string | null };
 
+export type AcessoSaldosFerias = { liderados: boolean; empresa: boolean; acompanhamento: boolean };
+
+/** Quem vê o submenu de saldos: gestores com equipe ou pendências, e contas autorizadas à visão da empresa/acompanhamento. */
+export const acessoSaldosFerias = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AcessoSaldosFerias> => {
+    await exigirProfissionalAtivo(context.supabase, context.userId);
+    const [{ temEquipeFerias }, { pendenciasDoGestor }, { data: perfil }, { data: admin }, { data: acompanhamento }] = await Promise.all([
+      import("./ferias-liderados.server"),
+      import("./ferias-solicitacoes.server"),
+      context.supabase.from("profiles").select("email").eq("id", context.userId).maybeSingle(),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("pode_acompanhar_ferias"),
+    ]);
+    const { podeVerSaldosEmpresa } = await import("./saldo-ferias-empresa.rules");
+    const [equipe, pendencias] = await Promise.all([temEquipeFerias(context.userId), pendenciasDoGestor(context.supabase, context.userId)]);
+    return {
+      liderados: equipe || pendencias.length > 0,
+      empresa: podeVerSaldosEmpresa({ userId: context.userId, email: perfil?.email ?? null, admin: admin === true }),
+      acompanhamento: acompanhamento === true,
+    };
+  });
+
 /** Visão da Gestão de Pessoas e dos administradores; qualquer outra pessoa recebe permitido:false sem dados. */
 export const acompanhamentoSolicitacoesAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

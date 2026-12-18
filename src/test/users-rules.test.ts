@@ -84,6 +84,7 @@ describe("navegação do portal", () => {
       label: "Férias e Ausências",
       children: [
         { to: "/solicitar-ferias", label: "Solicitar Férias" },
+        { to: "/saldos-ferias", label: "Saldos de férias" },
         { to: "/solicitar-ausencia", label: "Solicitar Ausência" },
         { to: "/ponto", label: "Ponto" },
       ],

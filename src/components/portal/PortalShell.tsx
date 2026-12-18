@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCurrentUser, useMeuDepartamento, useSignOut } from "@/hooks/useAuth";
 import { ajustarMenuPonto, filtrarNav, HASH_PONTO_EQUIPE, principalNav, visibleModules, type PortalModule, type PortalNavGroup } from "@/lib/portal-modules";
+import { acessoSaldosFeriasQuery } from "@/lib/ferias-solicitacoes-query";
 import { cargoLiderancaPontoQuery } from "@/lib/ponto-consulta-query";
 import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 import { useQuery } from "@tanstack/react-query";
@@ -60,6 +61,7 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/calendario-2027": CalendarDays,
   "/acessos-e-sistemas": MonitorUp,
   "/solicitar-ferias": CalendarDays,
+  "/saldos-ferias": CalendarDays,
   "/solicitar-ausencia": CalendarDays,
   "/ponto": Clock,
   "/relatorios-acessos": BarChart3,
@@ -214,7 +216,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const roles = me.data?.roles ?? [];
   const inventario = useQuery({ queryKey: ["inventario-acesso", me.data?.id], queryFn: () => acessoInventario(), enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const humor = useQuery({ queryKey: ["felizometro-acesso", me.data?.id], queryFn: acessoFelizometro, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
+  const saldosFerias = useQuery({ ...acessoSaldosFeriasQuery, queryKey: [...acessoSaldosFeriasQuery.queryKey, me.data?.id ?? ""], enabled: !!me.data?.id });
   const ocultar: PortalModule["to"][] = inventario.data?.permitido ? [] : ["/inventario-brindes"];
+  if (!saldosFerias.data?.liderados && !saldosFerias.data?.empresa && !saldosFerias.data?.acompanhamento) ocultar.push("/saldos-ferias");
   if (!me.data?.can("acessos.relatorios")) ocultar.push("/relatorios-acessos");
   if (!humor.data) ocultar.push("/relatorios-humor");
   ocultar.push(...secoesOcultas(perfilTreinamento));

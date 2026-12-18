@@ -9,17 +9,19 @@ export function FeriasDosLiderados({ dados }: { dados: FeriasLiderados }) {
     <h2 id="ferias-liderados" className="mb-2 border-l-4 border-primary pl-2 text-lg font-bold text-foreground">Saldo de férias da equipe</h2>
     <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
       Dias que cada liderado ainda tem para tirar, conforme o Controle de Saldos da Gestão de Pessoas. O que já está programado não entra no saldo.
-      “Disponíveis agora” são dias de períodos já concluídos; “Em aquisição” são os dias acumulados no período que ainda não completou 12 meses, conforme a coluna Dias Acumulados do Controle de Saldos (até 30).
+      “Férias disponíveis agora” são dias de períodos já concluídos; “Em aquisição” são os dias acumulados no período que ainda não completou 12 meses, conforme a coluna Dias Acumulados do Controle de Saldos (até 30).
     </p>
     <div className="overflow-x-auto rounded-lg border border-border bg-card"><Table>
       <TableHeader><TableRow>
+        <TableHead className="whitespace-nowrap">Data de admissão</TableHead>
         <TableHead className="whitespace-nowrap">Profissional</TableHead>
-        <TableHead className="whitespace-nowrap">Disponíveis agora</TableHead>
+        <TableHead className="whitespace-nowrap">Férias disponíveis agora</TableHead>
         <TableHead className="whitespace-nowrap">Já programado</TableHead>
         <TableHead className="whitespace-nowrap">Em aquisição</TableHead>
         <TableHead className="whitespace-nowrap">Períodos</TableHead>
       </TableRow></TableHeader>
       <TableBody>{dados.liderados.map((l) => <TableRow key={l.id}>
+        <TableCell className="whitespace-nowrap text-muted-foreground">{formatarDataBr(l.admissao)}</TableCell>
         <TableCell className="whitespace-nowrap font-semibold text-foreground">{l.nome}</TableCell>
         <TableCell className={`whitespace-nowrap text-base font-bold ${l.disponiveis > 0 ? "text-primary" : "text-muted-foreground"}`}>{dias(l.disponiveis)}</TableCell>
         <TableCell className="text-sm text-muted-foreground">

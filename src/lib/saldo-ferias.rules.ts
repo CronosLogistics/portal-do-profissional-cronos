@@ -134,7 +134,7 @@ export type PeriodoLiderado = Pick<PeriodoFerias, "id" | "anoDireito" | "diasRes
   liberaEm: string | null;
 };
 export type FeriasProgramadas = { inicio: string; dias: number };
-export type SaldoLiderado = { id: string; nome: string; disponiveis: number; emAquisicao: number; programados: FeriasProgramadas[]; periodos: PeriodoLiderado[] };
+export type SaldoLiderado = { id: string; nome: string; admissao: string | null; disponiveis: number; emAquisicao: number; programados: FeriasProgramadas[]; periodos: PeriodoLiderado[] };
 export type FeriasLiderados = { temLiderados: boolean; liderados: SaldoLiderado[]; erro: string | null };
 
 export const DIAS_POR_MES_AQUISITIVO = 2.5;

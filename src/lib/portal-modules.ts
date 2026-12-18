@@ -8,7 +8,7 @@ export type PortalRole = "admin" | "rh" | "funcionario";
 export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios" | "treinamentos" | "feriasAusencias";
 
 export type PortalModule = {
-  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/calendario-2027" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/solicitar-ausencia" | "/ponto" | "/relatorios-acessos" | "/relatorios-humor";
+  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/calendario-2027" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/saldos-ferias" | "/solicitar-ausencia" | "/ponto" | "/relatorios-acessos" | "/relatorios-humor";
   label: string;
   /** Texto do item quando o módulo aparece como submenu. */
   menuLabel?: string;
@@ -34,6 +34,7 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/ferias", label: "Férias Programadas", group: "avisos" },
   { to: "/pendencias", label: "Pendências" },
   { to: "/solicitar-ferias", label: "Solicitar Férias", group: "feriasAusencias" },
+  { to: "/saldos-ferias", label: "Saldos de férias", group: "feriasAusencias" },
   { to: "/solicitar-ausencia", label: "Solicitar Ausência", group: "feriasAusencias" },
   { to: "/ponto", label: "Consulta de Ponto", menuLabel: "Ponto", group: "feriasAusencias" },
   { to: "/mural", label: "Conexões e Celebrações" },

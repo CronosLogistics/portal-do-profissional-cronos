@@ -48,6 +48,7 @@ export async function feriasDaEmpresa(opts: {
       return {
         id: p.id,
         nome: p.nome,
+        admissao: cadastro?.admissao ?? null,
         departamento: cadastro?.departamento ?? null,
         programados: feriasProgramadas(agendamentos, ids, hoje),
         ...resumoSaldo(periodos, hoje, aplicaRegrasFerias(regimeDoProfissional(cadastro?.regime, periodos))),

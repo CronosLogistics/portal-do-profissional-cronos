@@ -24,6 +24,16 @@ async function equipeDoGestor(userId: string): Promise<{ id: string; nome: strin
   }));
 }
 
+/** Só o escopo da equipe, sem ler o SharePoint: decide se o menu de saldos aparece. */
+export async function temEquipeFerias(userId: string): Promise<boolean> {
+  try {
+    return (await equipeDoGestor(userId)).length > 0;
+  } catch (e) {
+    console.error("Escopo de férias da equipe:", e);
+    return false;
+  }
+}
+
 export async function feriasDosLiderados(userId: string): Promise<FeriasLiderados> {
   let equipe: Awaited<ReturnType<typeof equipeDoGestor>>;
   try {
@@ -41,10 +51,10 @@ export async function feriasDosLiderados(userId: string): Promise<FeriasLiderado
     const [itens, agendamentos] = await Promise.all([itensSaldoFerias(), agendamentosFerias()]);
     const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
     const liderados = await Promise.all(equipe.map(async (p): Promise<SaldoLiderado> => {
-      if (!p.email) return { id: p.id, nome: p.nome, disponiveis: 0, emAquisicao: 0, programados: [], periodos: [] };
+      if (!p.email) return { id: p.id, nome: p.nome, admissao: null, disponiveis: 0, emAquisicao: 0, programados: [], periodos: [] };
       const [ids, cadastro] = await Promise.all([idsProfissionalDoEmail(p.email), cadastroDoEmail(p.email).catch(() => null)]);
       const periodos = periodosDoProfissional(itens, ids);
-      return { id: p.id, nome: p.nome, programados: feriasProgramadas(agendamentos, ids, hoje), ...resumoSaldo(periodos, hoje, aplicaRegrasFerias(regimeDoProfissional(cadastro?.regime, periodos))) };
+      return { id: p.id, nome: p.nome, admissao: cadastro?.admissao ?? null, programados: feriasProgramadas(agendamentos, ids, hoje), ...resumoSaldo(periodos, hoje, aplicaRegrasFerias(regimeDoProfissional(cadastro?.regime, periodos))) };
     }));
     return { temLiderados: true, liderados: liderados.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), erro: null };
   } catch (e) {
