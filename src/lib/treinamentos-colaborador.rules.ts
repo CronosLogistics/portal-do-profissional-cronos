@@ -149,6 +149,15 @@ export function extrairLinkVideo(mensagem: string | undefined): string | null {
   return null;
 }
 
+/**
+ * Link da vídeo aula: o cadastro (`LinkVideoValidacao`) é a fonte, porque a mensagem do responsável é opcional.
+ * Caminhos relativos do SharePoint viram https. Sem link válido no cadastro, usa o primeiro link da mensagem.
+ */
+export function linkVideoDaAula(linkCadastro: string | undefined, mensagem: string | undefined): string | null {
+  const doCadastro = linkCadastro ? normalizarLinkSharePoint(linkCadastro) : null;
+  return doCadastro ?? extrairLinkVideo(mensagem);
+}
+
 /** Reescreve hrefs relativos do SharePoint na mensagem antes da sanitização/exibição. */
 export function prepararMensagemVideo(mensagem: string): string {
   const texto = decodificarEntidadesHtmlLeves(mensagem);
@@ -475,7 +484,7 @@ export function montarDetalhePresenca(dados: DadosTreinamentos, email: string, t
     encerradoEm: `${dataCurta(turma.prazoConfirmacaoUtc)}, ${horaBrasilia(turma.prazoConfirmacaoUtc)}`,
     respondidoQuando: presenca.dataRespostaUtc ? quando(presenca.dataRespostaUtc, agoraUtc) : null,
     mensagem: video && agendamento.mensagemVideoAula ? prepararMensagemVideo(agendamento.mensagemVideoAula) : null,
-    linkVideo: video ? extrairLinkVideo(agendamento.mensagemVideoAula) : null,
+    linkVideo: video ? linkVideoDaAula(treinamento.linkVideoValidacao, agendamento.mensagemVideoAula) : null,
   };
 }
 

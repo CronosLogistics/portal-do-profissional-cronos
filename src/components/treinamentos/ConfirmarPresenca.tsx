@@ -128,7 +128,7 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
             {detalhe.linkVideo ? (
               <Button asChild variant="secondary"><External href={detalhe.linkVideo}>Abrir vídeo</External></Button>
             ) : (
-              <span className="text-sm">O link do vídeo está na mensagem do responsável.</span>
+              <span className="text-sm">O link do vídeo não está disponível. Fale com o responsável.</span>
             )}
           </div>
           {detalhe.mensagem ? (

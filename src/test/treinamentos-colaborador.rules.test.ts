@@ -6,7 +6,7 @@ import {
 import { blocoData, dataCompleta, faixaHorario, horaBrasilia, rotuloAte, rotuloDuracao, rotuloPrazo } from "@/lib/treinamentos-formato";
 import {
   FILTRO_TODOS, FILTRO_VIDEO_AULA, ORIGEM_SHAREPOINT_TREINAMENTOS, estadoConfirmacao, extrairLinkVideo, filtrarCatalogo,
-  montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, normalizarLinkSharePoint, opcoesCatalogo,
+  linkVideoDaAula, montarCatalogo, montarDetalheAvaliacao, montarDetalhePresenca, montarHistorico, montarVisaoMeusTreinamentos, normalizarLinkSharePoint, opcoesCatalogo,
   pedidoDoParticipante, prepararMensagemVideo, quando,
   type DadosTreinamentos,
 } from "@/lib/treinamentos-colaborador.rules";
@@ -252,11 +252,32 @@ describe("T2/T3 · Confirmar presença e vídeo aula", () => {
     expect(detalhe?.responsavel).not.toContain("@");
   });
 
-  it("vídeo aula pendente traz a mensagem e um link https", () => {
+  it("vídeo aula pendente traz a mensagem e o link do cadastro", () => {
     const detalhe = montarDetalhePresenca(DADOS, ANA, "tur-005", AGORA);
+    const linkCadastro = TREINAMENTOS.find((t) => t.id === "trn-004")?.linkVideoValidacao;
     expect(detalhe).toMatchObject({ tipo: "video", estado: "pendente", prazoRotulo: "Até 12/12" });
-    expect(detalhe?.linkVideo?.startsWith("https://")).toBe(true);
+    expect(detalhe?.linkVideo).toBe(linkCadastro);
     expect(detalhe?.mensagem).toContain("confirme no portal");
+  });
+
+  it("vídeo aula sem mensagem ainda devolve o link do cadastro", () => {
+    const semMensagem: DadosTreinamentos = {
+      ...DADOS,
+      agendamentos: AGENDAMENTOS.map((a) => (a.id === "agd-004" ? { ...a, mensagemVideoAula: "" } : a)),
+    };
+    const linkCadastro = TREINAMENTOS.find((t) => t.id === "trn-004")?.linkVideoValidacao;
+    expect(montarDetalhePresenca(semMensagem, ANA, "tur-005", AGORA)).toMatchObject({
+      tipo: "video", mensagem: null, linkVideo: linkCadastro,
+    });
+  });
+
+  it("linkVideoDaAula usa o cadastro, normaliza atalho do SharePoint e só cai na mensagem se o cadastro não servir", () => {
+    const doCadastro = "https://cronoslogisticscombr.sharepoint.com/:v:/s/treinamentos-demo/integracao-seguranca";
+    const daMensagem = "Assista em https://exemplo.com/v/1";
+    expect(linkVideoDaAula(doCadastro, daMensagem)).toBe(doCadastro);
+    expect(linkVideoDaAula("/:v:/s/demo", daMensagem)).toBe(`${ORIGEM_SHAREPOINT_TREINAMENTOS}/:v:/s/demo`);
+    expect(linkVideoDaAula("http://inseguro.com/v", daMensagem)).toBe("https://exemplo.com/v/1");
+    expect(linkVideoDaAula(undefined, undefined)).toBeNull();
   });
 
   it("reflete respostas já dadas e o prazo encerrado", () => {
