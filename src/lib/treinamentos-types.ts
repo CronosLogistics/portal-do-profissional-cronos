@@ -202,6 +202,8 @@ export type AgendamentoTreinamento = {
   /** Somente Vídeo aula: mensagem enviada aos participantes e prazo informado (se vazio, 7 dias). */
   mensagemVideoAula?: string;
   prazoVideoAulaUtc?: string;
+  /** E_x002d_mailInstrutor: e-mails dos instrutores do cadastro, internos e externos. */
+  emailsInstrutor?: readonly string[];
   /** Ausente nos agendamentos lidos antes destes campos existirem no portal. */
   detalhes?: DetalhesAgendamento;
   motivoReprovacaoOuCancelamento?: string;

@@ -1,6 +1,6 @@
 import { normalizarEmail } from "./departamentos.rules";
 import { gerarTurmasEPresencas } from "./treinamentos-cadastro.rules";
-import { rotuloInstrutores, separarEmails } from "./treinamentos.rules";
+import { rotuloInstrutores, separarEmails, textoEmailsInstrutor } from "./treinamentos.rules";
 import {
   ANALISES_CONHECIMENTO,
   AVALIACAO_GERAL,
@@ -297,6 +297,7 @@ export function agendamentoDoItem(
 
   const mensagem = texto(f["CorpoEmailVideo"]);
   const prazo = instante(f["PrazoVideo"]);
+  const emailsInstrutor = separarEmails(texto(f["E_x002d_mailInstrutor"]));
   const motivo = texto(f["Motivodareprova_x00e7__x00e3_o"]);
   const departamentosIds = Array.isArray(f["Departamento"])
     ? (f["Departamento"] as unknown[]).map((d) => (d && typeof d === "object" ? idDe((d as Record<string, unknown>)["LookupId"]) : "")).filter(Boolean)
@@ -318,6 +319,7 @@ export function agendamentoDoItem(
     turmas,
     ...(video && mensagem ? { mensagemVideoAula: mensagem } : {}),
     ...(video && prazo ? { prazoVideoAulaUtc: prazo } : {}),
+    ...(emailsInstrutor.length ? { emailsInstrutor } : {}),
     detalhes,
     ...(motivo ? { motivoReprovacaoOuCancelamento: motivo } : {}),
     criadoEmUtc,
@@ -365,6 +367,7 @@ export function camposDoAgendamento(agendamento: AgendamentoTreinamento, titulo:
     VideoAula: video,
     CorpoEmailVideo: agendamento.mensagemVideoAula ?? "",
     PrazoVideo: agendamento.prazoVideoAulaUtc ?? null,
+    E_x002d_mailInstrutor: textoEmailsInstrutor(agendamento.emailsInstrutor ?? []),
   };
   for (const coluna of COLUNAS_TURMA) {
     const turma = agendamento.turmas.find((t) => t.codigo === coluna.codigo);

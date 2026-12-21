@@ -169,6 +169,8 @@ describe("T9 · Lista de presença", () => {
     const respostas = Object.fromEntries(lista.linhas.map((l) => [l.nome, l.resposta.rotulo]));
     expect(respostas).toMatchObject({ "Ana Souza": "Aguardando assinatura", "Carla Mendes": "Assinou", "Elisa Prado": "Faltou" });
     expect(lista.linhas.find((l) => l.nome === "Elisa Prado")!.marcado).toBe(false);
+    expect(lista.linhas.find((l) => l.nome === "Fábio Nunes")).toMatchObject({ instrutor: true, marcado: false, resposta: { rotulo: "Instrutor" } });
+    expect(lista.subtitulo).toContain("5 participantes");
     expect(lista.etapas.map((e) => e.estado)).toEqual(["feita", "atual", "futura", "futura"]);
   });
 
@@ -260,6 +262,21 @@ describe("pedido do responsável ao fluxo de presença", () => {
     const r = pedidoDaListaDoResponsavel(DADOS, RESPONSAVEL, HELENA, "tur-011", [], AGORA);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.pedido).toMatchObject({ participaram: [], faltaram: ids("tur-011") });
+  });
+
+  it("instrutor fica de fora de participaram e faltaram, mesmo se o id vier marcado", () => {
+    const comInstrutor: DadosTreinamentos = {
+      ...DADOS,
+      presencas: [...PRESENCAS, {
+        id: "pre-instrutor", agendamentoId: "agd-010", turmaId: "tur-011", codigoTurma: "T1",
+        participanteEmail: PESSOAS.juliana.email, participanteNome: PESSOAS.juliana.nome, departamento: PESSOAS.juliana.departamento,
+        marcadoPeloResponsavel: false, respostaParticipante: "Sem resposta", presenca: "Pendente", validadoPelaGp: false, avaliacaoRespondida: false, auditoria: [],
+      }],
+    };
+    const r = pedidoDaListaDoResponsavel(comInstrutor, RESPONSAVEL, HELENA, "tur-011", ["pre-036", "pre-037", "pre-instrutor"], AGORA);
+    if ("erro" in r) throw new Error(r.erro);
+    expect(r.pedido).toMatchObject({ participaram: ["pre-036", "pre-037"], faltaram: ["pre-038"] });
+    expect(montarListaTurma(comInstrutor, RESPONSAVEL, HELENA, "tur-011", AGORA)?.linhas.find((l) => l.email === PESSOAS.juliana.email)).toMatchObject({ instrutor: true, marcado: false });
   });
 
   it("recusa: id de outra turma, quem não é responsável (nem a GP), turma futura, assinaturas abertas, vídeo aula e sem item em Anexos", () => {

@@ -8,7 +8,9 @@ import {
   calcularPrazoEfetivoTurmaUtc,
   calcularPrazoVideoAulaUtc,
   dataBrasilia,
+  ehInstrutorDaTurma,
   elegivelParaAvaliacao,
+  emailsInstrutoresDoCadastro,
   escopoRelatorios,
   listaAtrasada,
   lembreteVideoAulaUtc,
@@ -35,6 +37,7 @@ import {
   semestreDe,
   validarAgendamento,
   validarAvaliacao,
+  textoEmailsInstrutor,
   validarCadastroTreinamento,
   verificarJanelaConfirmacao,
 } from "@/lib/treinamentos.rules";
@@ -335,6 +338,25 @@ describe("Catálogo e prazos de remarcação", () => {
     expect(resumoCatalogo("trn-005", AGENDAMENTOS, TURMAS, AGORA_REFERENCIA_UTC)).toEqual({ vezesDado: 1, ultimaTurmaUtc: "2026-11-25T12:00:00.000Z" });
   });
 
+});
+
+describe("Instrutores do cadastro e do agendamento", () => {
+  it("junta instrutor interno e externo do cadastro, separados por ponto e vírgula", () => {
+    expect(emailsInstrutoresDoCadastro({
+      instrutorEmail: "fabio.nunes@cronoslogistics.com.br", instrutorExterno: false,
+      instrutoresInternos: [{ email: "fabio.nunes@cronoslogistics.com.br", nome: "Fábio Nunes" }, { email: "ana.souza@cronoslogistics.com.br", nome: "Ana Souza" }],
+      instrutoresExternos: ["maria@consultoria.com.br"],
+    })).toEqual(["fabio.nunes@cronoslogistics.com.br", "ana.souza@cronoslogistics.com.br", "maria@consultoria.com.br"]);
+    expect(textoEmailsInstrutor(["Fabio.Nunes@cronoslogistics.com.br", "maria@consultoria.com.br"])).toBe("fabio.nunes@cronoslogistics.com.br;maria@consultoria.com.br");
+  });
+
+  it("reconhece instrutor pelo campo do agendamento ou pelo Instrutor interno do cadastro", () => {
+    const cadastro = { instrutorEmail: "fabio.nunes@cronoslogistics.com.br", instrutorExterno: false };
+    expect(ehInstrutorDaTurma("Fabio.Nunes@cronoslogistics.com.br", cadastro)).toBe(true);
+    expect(ehInstrutorDaTurma("ana.souza@cronoslogistics.com.br", cadastro)).toBe(false);
+    expect(ehInstrutorDaTurma("ana.souza@cronoslogistics.com.br", cadastro, { emailsInstrutor: ["ana.souza@cronoslogistics.com.br"] })).toBe(true);
+    expect(ehInstrutorDaTurma("maria@consultoria.com.br", { instrutorEmail: "maria@consultoria.com.br", instrutorExterno: true }, { emailsInstrutor: ["maria@consultoria.com.br"] })).toBe(true);
+  });
 });
 
 describe("Validação de formulários", () => {

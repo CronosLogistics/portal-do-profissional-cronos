@@ -195,7 +195,7 @@ describe("T8 · Agendamento", () => {
   it("agenda pendente de aprovação da GP, com turmas T1..Tn nas datas de Brasília", () => {
     const r = montar(form([turma(), turma({ data: "2026-12-22", participantes: [PESSOAS.carla.email] })]));
     if ("erros" in r) throw new Error(r.erros.join(" "));
-    expect(r.agendamento).toMatchObject({ treinamentoId: "trn-001", origem: "Portal", formato: "Presencial", statusAprovacao: "Aguardando aprovação GP", situacao: "Pendente", responsavelEmail: PESSOAS.helena.email });
+    expect(r.agendamento).toMatchObject({ treinamentoId: "trn-001", origem: "Portal", formato: "Presencial", statusAprovacao: "Aguardando aprovação GP", situacao: "Pendente", responsavelEmail: PESSOAS.helena.email, emailsInstrutor: [PESSOAS.fabio.email] });
     expect(r.agendamento.turmas.map((t) => [t.codigo, t.inicioUtc, t.fimUtc, t.sala, t.modalidadeTeams])).toEqual([
       ["T1", "2026-12-20T16:00:00.000Z", "2026-12-20T18:00:00.000Z", "Sala de Treinamento", "nao"],
       ["T2", "2026-12-22T16:00:00.000Z", "2026-12-22T18:00:00.000Z", "Sala de Treinamento", "nao"],
@@ -206,7 +206,7 @@ describe("T8 · Agendamento", () => {
     const devolvido = { ...AGENDAMENTOS.find((a) => a.id === "agd-009")!, statusAprovacao: "Pendente" as const, motivoReprovacaoOuCancelamento: "Troque a sala." };
     const r = montar({ ...form([turma()]), treinamentoId: "trn-002" }, TREINAMENTOS.find((t) => t.id === "trn-002")!, devolvido);
     if ("erros" in r) throw new Error(r.erros.join(" "));
-    expect(r.agendamento).toMatchObject({ id: "agd-009", statusAprovacao: "Aguardando aprovação GP" });
+    expect(r.agendamento).toMatchObject({ id: "agd-009", statusAprovacao: "Aguardando aprovação GP", emailsInstrutor: [PESSOAS.juliana.email] });
     expect(r.agendamento).not.toHaveProperty("motivoReprovacaoOuCancelamento");
   });
 

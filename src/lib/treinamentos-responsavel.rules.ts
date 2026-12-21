@@ -9,8 +9,8 @@ import { quando } from "./treinamentos-colaborador.rules";
 import type { PedidoPresenca } from "./treinamentos-fluxos.rules";
 import { dataCurta, faixaHorario, horaBrasilia } from "./treinamentos-formato";
 import {
+  ehInstrutorDaTurma,
   ehTreinamentoDeCatalogo,
-  emailsDosInstrutores,
   podeAgirNaLista,
   podeEnviarListaGp,
   podeVerListaTurma,
@@ -281,9 +281,11 @@ export type LinhaLista = {
   nome: string;
   email: string;
   departamento: string;
-  /** Na marcação todos começam marcados; nas demais etapas, quem o responsável marcou como presente. */
+  /** Na marcação todos começam marcados; nas demais etapas, quem o responsável marcou como presente. Instrutor nunca marca. */
   marcado: boolean;
   resposta: { rotulo: string; tom: TomSelo };
+  /** Quem está em E_x002d_mailInstrutor ou no Instrutor interno do cadastro. */
+  instrutor: boolean;
 };
 
 /**
@@ -327,8 +329,8 @@ function contextoDaLista(dados: DadosTreinamentos, turmaId: string): ContextoLis
 
 function permissoesDaLista(perfil: PerfilTreinamento, email: string, contexto: ContextoLista) {
   const ehResponsavelDaTurma = mesmoEmail(contexto.agendamento.responsavelEmail, email);
-  const ehInstrutorDaTurma = emailsDosInstrutores(contexto.treinamento).includes(normalizarEmail(email));
-  return { ehResponsavelDaTurma, ehInstrutorDaTurma, ver: podeVerListaTurma(perfil, { ehResponsavelDaTurma, ehInstrutorDaTurma }) };
+  const instrutorDaTurma = ehInstrutorDaTurma(email, contexto.treinamento, contexto.agendamento);
+  return { ehResponsavelDaTurma, ehInstrutorDaTurma: instrutorDaTurma, ver: podeVerListaTurma(perfil, { ehResponsavelDaTurma, ehInstrutorDaTurma: instrutorDaTurma }) };
 }
 
 function etapasDaLista(status: StatusListaTurma, turma: TurmaPresenca): EtapaLista[] {
@@ -429,17 +431,22 @@ export function montarListaTurma(dados: DadosTreinamentos, perfil: PerfilTreinam
     else if (status === "Aguardando participantes") acao = "aguardar-prazo";
   }
 
-  const linhas: LinhaLista[] = presencas.map((p) => ({
-    presencaId: p.id,
-    nome: p.participanteNome,
-    email: p.participanteEmail,
-    departamento: p.departamento,
-    marcado: status === "Aguardando responsável" || video ? true : p.presenca === "Compareceu",
-    resposta: chipDaResposta(turma, status, p, agoraUtc),
-  }));
+  const linhas: LinhaLista[] = presencas.map((p) => {
+    const instrutor = ehInstrutorDaTurma(p.participanteEmail, treinamento, agendamento);
+    return {
+      presencaId: p.id,
+      nome: p.participanteNome,
+      email: p.participanteEmail,
+      departamento: p.departamento,
+      marcado: instrutor ? false : status === "Aguardando responsável" || video ? true : p.presenca === "Compareceu",
+      resposta: instrutor ? { rotulo: "Instrutor", tom: "marca" as const } : chipDaResposta(turma, status, p, agoraUtc),
+      instrutor,
+    };
+  });
 
   const local = video ? "Vídeo aula" : turmaSoOnline(turma) ? "Só online (Teams)" : turma.formato === "Híbrido" ? `${turma.sala ?? "Sala a definir"} + Teams` : turma.sala ?? "Local a definir";
-  const quantidade = `${linhas.length} ${linhas.length === 1 ? "participante" : "participantes"}`;
+  const participantes = linhas.filter((l) => !l.instrutor).length;
+  const quantidade = `${participantes} ${participantes === 1 ? "participante" : "participantes"}`;
   const subtitulo = video
     ? `${local} · Prazo até ${dataCurta(turma.prazoConfirmacaoUtc)} · ${quantidade}`
     : `${dataCurta(turma.inicioUtc)} · ${faixaHorario(turma.inicioUtc, turma.fimUtc)} · ${local} · ${quantidade}`;
@@ -494,7 +501,7 @@ export function pedidoDaListaDoResponsavel(
   if (!permissoes.ver || !podeAgirNaLista({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
     return { erro: "Só o responsável pelo agendamento envia a lista de presença." };
   }
-  const { turma } = contexto;
+  const { turma, agendamento, treinamento } = contexto;
   if (ehVideo(turma)) return { erro: "Vídeo aula não tem lista para assinatura: os convidados confirmam direto." };
   if (!turma.anexoId) return { erro: "A lista de presença desta turma ainda não foi criada no SharePoint. Avise a Gestão de Pessoas." };
   const status = statusListaEfetivo(turma, agoraUtc);
@@ -504,6 +511,7 @@ export function pedidoDaListaDoResponsavel(
   const todas = dados.presencas.filter((p) => p.turmaId === turma.id);
   const validos = new Set(todas.map((p) => p.id));
   if (marcadosIds.some((id) => !validos.has(id))) return { erro: "A lista mudou. Atualize a página e tente de novo." };
+  const participantes = todas.filter((p) => !ehInstrutorDaTurma(p.participanteEmail, treinamento, agendamento));
   const marcados = new Set(marcadosIds);
   return {
     turma,
@@ -511,8 +519,8 @@ export function pedidoDaListaDoResponsavel(
       acao: status === "Aguardando responsável" ? "enviar_assinatura" : "concluir_conferencia",
       anexoId: turma.anexoId,
       email: normalizarEmail(email),
-      participaram: todas.filter((p) => marcados.has(p.id)).map((p) => p.id),
-      faltaram: todas.filter((p) => !marcados.has(p.id)).map((p) => p.id),
+      participaram: participantes.filter((p) => marcados.has(p.id)).map((p) => p.id),
+      faltaram: participantes.filter((p) => !marcados.has(p.id)).map((p) => p.id),
     },
   };
 }
@@ -532,7 +540,7 @@ export function aplicarEnvioParaGp(
   if (!permissoes.ver || !podeAgirNaLista({ ehResponsavelDaTurma: permissoes.ehResponsavelDaTurma })) {
     return { erro: "Só o responsável pelo agendamento envia a lista à Gestão de Pessoas." };
   }
-  const { turma } = contexto;
+  const { turma, agendamento, treinamento } = contexto;
   if (!ehVideo(turma)) return { erro: "Turmas presenciais e no Teams seguem a lista de presença: use Concluir conferência." };
   if (turma.statusLista === "Aguardando GP" || turma.statusLista === "Finalizado") return { erro: "Esta lista já foi enviada à Gestão de Pessoas." };
   if (!podeEnviarListaGp({ statusLista: statusListaEfetivo(turma, agoraUtc), prazoUtc: turma.prazoConfirmacaoUtc, agoraUtc })) {
@@ -544,6 +552,10 @@ export function aplicarEnvioParaGp(
   const turmaFinal: TurmaPresenca = { ...turma, statusLista: "Aguardando GP", enviadoGpEmUtc: agoraUtc, ...(texto ? { observacaoResponsavel: texto } : {}) };
   const presencas = dados.presencas
     .filter((p) => p.turmaId === turma.id)
-    .map((p): PresencaHistorico => ({ ...p, presenca: presencaEfetiva({ ...turma, statusLista: "Aguardando conferência" }, p, agoraUtc) }));
+    .map((p): PresencaHistorico => (
+      ehInstrutorDaTurma(p.participanteEmail, treinamento, agendamento)
+        ? p
+        : { ...p, presenca: presencaEfetiva({ ...turma, statusLista: "Aguardando conferência" }, p, agoraUtc) }
+    ));
   return { turma: turmaFinal, presencas };
 }

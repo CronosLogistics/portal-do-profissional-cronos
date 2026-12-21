@@ -77,6 +77,45 @@ export function emailsDosInstrutores(treinamento: Pick<TreinamentoCatalogo, "ins
   return [...new Set(emails)];
 }
 
+type CadastroInstrutores = Pick<TreinamentoCatalogo, "instrutorEmail" | "instrutorExterno" | "instrutoresInternos" | "instrutoresExternos">;
+
+/** Instrutores internos do cadastro. Cadastros antigos guardavam só o principal em `instrutorEmail`. */
+export function emailsInstrutoresInternos(treinamento: CadastroInstrutores): string[] {
+  const lista = treinamento.instrutoresInternos?.map((i) => i.email)
+    ?? (!treinamento.instrutorExterno && treinamento.instrutorEmail ? [treinamento.instrutorEmail] : []);
+  return [...new Set(lista.map(normalizarEmail).filter(Boolean))];
+}
+
+/** E-mails do cadastro para `E_x002d_mailInstrutor`: internos e externos, sem repetição. */
+export function emailsInstrutoresDoCadastro(treinamento: CadastroInstrutores): string[] {
+  const externos = treinamento.instrutoresExternos?.length
+    ? treinamento.instrutoresExternos
+    : treinamento.instrutorExterno && treinamento.instrutorEmail
+      ? [treinamento.instrutorEmail]
+      : [];
+  return [...new Set([...emailsInstrutoresInternos(treinamento), ...externos.map(normalizarEmail)].filter(Boolean))];
+}
+
+/** Texto gravado em `E_x002d_mailInstrutor`: e-mails separados por `;`. */
+export function textoEmailsInstrutor(emails: readonly string[]): string {
+  return [...new Set(emails.map(normalizarEmail).filter(Boolean))].join(";");
+}
+
+/**
+ * Instrutor da turma: está em `E_x002d_mailInstrutor` do agendamento ou no Instrutor interno do cadastro.
+ * Não entra na marcação, na assinatura nem nas contagens de presença.
+ */
+export function ehInstrutorDaTurma(
+  email: string,
+  treinamento: CadastroInstrutores,
+  agendamento?: { emailsInstrutor?: readonly string[] },
+): boolean {
+  const alvo = normalizarEmail(email);
+  if (!alvo) return false;
+  if ((agendamento?.emailsInstrutor ?? []).some((item) => normalizarEmail(item) === alvo)) return true;
+  return emailsInstrutoresInternos(treinamento).includes(alvo);
+}
+
 // ---------------------------------------------------------------------------
 // Tempo: Brasília sem depender do fuso do navegador ou do servidor
 // ---------------------------------------------------------------------------

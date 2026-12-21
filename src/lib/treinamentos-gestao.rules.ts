@@ -12,6 +12,8 @@ import { presencaEfetiva, statusListaEfetivo, turmaSoOnline } from "./treinament
 import { classificacaoParaSharePoint } from "./treinamentos-sharepoint.rules";
 import {
   agendamentoDeveFinalizar,
+  ehInstrutorDaTurma,
+  emailsInstrutoresDoCadastro,
   podeAprovarCadastroEAgendamento,
   podeFinalizarTreinamento,
   pontosPorClassificacao,
@@ -180,11 +182,16 @@ export function textoFaltasAgendamento(faltas: readonly string[]): string | null
   return `Não é possível aprovar: faltam ${faltas.slice(0, -1).join(", ")} e ${faltas[faltas.length - 1]}.`;
 }
 
-function contarPresencas(turma: TurmaPresenca, presencas: readonly Pick<PresencaHistorico, "presenca" | "respostaParticipante">[]) {
-  const presentes = presencas.filter((p) => p.presenca === "Compareceu");
+function contarPresencas(
+  turma: TurmaPresenca,
+  presencas: readonly Pick<PresencaHistorico, "presenca" | "respostaParticipante" | "participanteEmail">[],
+  instrutor: (email: string) => boolean,
+) {
+  const participantes = presencas.filter((p) => !instrutor(p.participanteEmail));
+  const presentes = participantes.filter((p) => p.presenca === "Compareceu");
   return {
     compareceram: presentes.length,
-    faltaram: presencas.filter((p) => p.presenca === "Faltou").length,
+    faltaram: participantes.filter((p) => p.presenca === "Faltou").length,
     assinaram: ehVideo(turma) || turmaSoOnline(turma) ? null : presentes.filter((p) => p.respostaParticipante === "Sim").length,
   };
 }
@@ -253,7 +260,11 @@ export function montarPainelGestao(dados: DadosTreinamentos, _diretorio: readonl
         responsavel,
         quando: ehVideo(turma) ? "Vídeo aula" : dataHora(turma.inicioUtc),
         situacao: finalizada ? "finalizada" : "para-finalizar",
-        ...contarPresencas(turma, dados.presencas.filter((p) => p.turmaId === turma.id)),
+        ...contarPresencas(
+          turma,
+          dados.presencas.filter((p) => p.turmaId === turma.id),
+          (email) => ehInstrutorDaTurma(email, treinamento, agendamento),
+        ),
         observacao: turma.observacaoResponsavel ?? null,
         finalizacao: finalizada && turma.finalizadoEmUtc ? `Finalizada em ${dataCurta(turma.finalizadoEmUtc)} por ${nomeDe(dados, turma.finalizadoPorEmail ?? "")}` : null,
       });
@@ -356,6 +367,7 @@ export function aprovarAgendamento(
     ...base,
     statusAprovacao: "Aprovado",
     situacao: "Agendado",
+    emailsInstrutor: agendamento.emailsInstrutor?.length ? agendamento.emailsInstrutor : emailsInstrutoresDoCadastro(treinamento),
     turmas: video ? agendamento.turmas.map((t) => ({ ...t, inicioUtc: agoraUtc, fimUtc: agoraUtc })) : agendamento.turmas,
   };
   const geradas = gerarTurmasEPresencas({
@@ -437,6 +449,7 @@ export function finalizarTurma(
 
   const base: TurmaPresenca = { ...turma, statusLista: "Aguardando conferência" };
   const presencas = presencasDaTurma.map((p): PresencaHistorico => {
+    if (ehInstrutorDaTurma(p.participanteEmail, treinamento, agendamento)) return p;
     const final = p.presenca === "Pendente" ? presencaEfetiva(base, p, agoraUtc) : p.presenca;
     return { ...p, presenca: final === "Pendente" ? "Faltou" : final, validadoPelaGp: true };
   });
@@ -450,7 +463,7 @@ export function finalizarTurma(
   const turmasDoAgendamento = dados.turmas.filter((t) => t.agendamentoId === agendamento.id).map((t) => (t.id === turma.id ? finalizada : t));
   const { ano, semestre } = semestreDe(turma.inicioUtc);
   const pontosDaTurma = pontosPorClassificacao(treinamento.classificacao);
-  const pontos = presencas.filter((p) => p.presenca === "Compareceu" && pontosDaTurma > 0).map((p): PontoLancado => ({ email: normalizarEmail(p.participanteEmail), ano, semestre, pontos: pontosDaTurma }));
+  const pontos = presencas.filter((p) => p.presenca === "Compareceu" && pontosDaTurma > 0 && !ehInstrutorDaTurma(p.participanteEmail, treinamento, agendamento)).map((p): PontoLancado => ({ email: normalizarEmail(p.participanteEmail), ano, semestre, pontos: pontosDaTurma }));
   return {
     tipo: "gravacao",
     turma: finalizada,

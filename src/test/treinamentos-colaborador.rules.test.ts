@@ -291,6 +291,12 @@ describe("T2/T3 · Confirmar presença e vídeo aula", () => {
     expect(montarDetalhePresenca(DADOS, ANA, "tur-003", AGORA)?.estado).toBe("indisponivel");
   });
 
+  it("instrutor da turma não recebe pedido de assinatura", () => {
+    expect(montarDetalhePresenca(DADOS, FABIO, "tur-001", AGORA)?.estado).toBe("instrutor");
+    expect(montarVisaoMeusTreinamentos(DADOS, FABIO, AGORA).pendencias.some((p) => p.turmaId === "tur-001")).toBe(false);
+    expect(pedidoDoParticipante(DADOS, FABIO, "tur-001", "Sim", AGORA)).toEqual({ erro: "Instrutor não confirma presença nem assina a lista desta turma." });
+  });
+
   it("não expõe turma de quem não participa nem turma inexistente", () => {
     expect(montarDetalhePresenca(DADOS, FABIO, "tur-002", AGORA)).toBeNull();
     expect(montarDetalhePresenca(DADOS, ANA, "tur-inexistente", AGORA)).toBeNull();

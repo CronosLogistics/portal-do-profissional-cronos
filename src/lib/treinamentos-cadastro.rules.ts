@@ -9,6 +9,7 @@ import {
   calcularPrazoEfetivoTurmaUtc,
   calcularPrazoVideoAulaUtc,
   ehTreinamentoDeCatalogo,
+  emailsInstrutoresDoCadastro,
   podeAcessarPortal,
   podeCadastrarEAgendar,
   podeEditarOuCancelarAgendamento,
@@ -475,6 +476,7 @@ export function montarAgendamento(entrada: {
     turmas,
     ...(video ? { mensagemVideoAula: mensagem } : {}),
     ...(prazoVideoAulaUtc ? { prazoVideoAulaUtc } : {}),
+    emailsInstrutor: emailsInstrutoresDoCadastro(treinamento),
     detalhes: { analiseConhecimento: formulario.analiseConhecimento === "Sim", reciclagemPrevistaUtc, departamentosIds, todaEmpresa },
     criadoEmUtc: existente?.criadoEmUtc ?? agoraUtc,
   };

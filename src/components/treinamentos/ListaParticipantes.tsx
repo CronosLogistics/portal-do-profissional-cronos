@@ -112,7 +112,7 @@ export function ListaParticipantes({ turmaId }: { turmaId: string }) {
   const editavel = lista.acao === "enviar-assinatura" || lista.acao === "concluir-conferencia";
   const antesDaTurma = lista.etapas.every((etapa) => etapa.estado === "futura");
   const marcadoAgora = (linha: DetalheLista["linhas"][number]) => (editavel && alterados.has(linha.presencaId) ? !linha.marcado : linha.marcado);
-  const marcados = lista.linhas.filter(marcadoAgora).map((linha) => linha.presencaId);
+  const marcados = lista.linhas.filter((linha) => !linha.instrutor && marcadoAgora(linha)).map((linha) => linha.presencaId);
   const alternar = (presencaId: string) =>
     setAlterados((atual) => {
       const proximo = new Set(atual);
@@ -151,25 +151,29 @@ export function ListaParticipantes({ turmaId }: { turmaId: string }) {
                 <tr key={linha.presencaId} className="border-t border-border">
                   {lista.video ? null : (
                     <td className="px-5 py-2.5">
-                      <label className={cn("flex min-h-8 items-center gap-2", editavel ? "cursor-pointer" : "cursor-default")}>
-                        <input
-                          type="checkbox"
-                          checked={marcado}
-                          disabled={!editavel}
-                          onChange={() => alternar(linha.presencaId)}
-                          aria-label={`${linha.nome} participou`}
-                          className="h-5 w-5 accent-primary"
-                        />
-                        <span className="text-xs text-muted-foreground">{antesDaTurma ? "—" : marcado ? "Marcado" : "Desmarcado"}</span>
-                      </label>
+                      {linha.instrutor ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : (
+                        <label className={cn("flex min-h-8 items-center gap-2", editavel ? "cursor-pointer" : "cursor-default")}>
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            disabled={!editavel}
+                            onChange={() => alternar(linha.presencaId)}
+                            aria-label={`${linha.nome} participou`}
+                            className="h-5 w-5 accent-primary"
+                          />
+                          <span className="text-xs text-muted-foreground">{antesDaTurma ? "—" : marcado ? "Marcado" : "Desmarcado"}</span>
+                        </label>
+                      )}
                     </td>
                   )}
                   <th scope="row" className="px-5 py-2.5 text-left font-bold">{linha.nome}</th>
                   <td className="px-5 py-2.5 text-muted-foreground">{linha.email}</td>
                   <td className="px-5 py-2.5">{linha.departamento}</td>
                   <td className="px-5 py-2.5">
-                    <Selo tom={editavel && !marcado ? "erro" : linha.resposta.tom} className="whitespace-nowrap">
-                      {editavel && !marcado ? "Faltou (desmarcado)" : linha.resposta.rotulo}
+                    <Selo tom={linha.instrutor ? "marca" : editavel && !marcado ? "erro" : linha.resposta.tom} className="whitespace-nowrap">
+                      {linha.instrutor ? "Instrutor" : editavel && !marcado ? "Faltou (desmarcado)" : linha.resposta.rotulo}
                     </Selo>
                   </td>
                 </tr>

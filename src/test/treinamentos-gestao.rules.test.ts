@@ -68,6 +68,15 @@ describe("painel da GP: filas", () => {
       finalizacao: null,
     });
     expect(painel.turmas.find((t) => t.turmaId === "tur-006")).toMatchObject({ situacao: "finalizada", finalizacao: "Finalizada em 01/12 por Gabriela Torres", assinaram: 3 });
+    const comInstrutor = {
+      ...DADOS,
+      presencas: [...PRESENCAS, {
+        id: "pre-instrutor-gp", agendamentoId: "agd-011", turmaId: "tur-012", codigoTurma: "T1" as const,
+        participanteEmail: PESSOAS.elisa.email, participanteNome: PESSOAS.elisa.nome, departamento: PESSOAS.elisa.departamento,
+        marcadoPeloResponsavel: true, respostaParticipante: "Sim" as const, presenca: "Compareceu" as const, validadoPelaGp: false, avaliacaoRespondida: false, auditoria: [],
+      }],
+    };
+    expect(montarPainelGestao(comInstrutor, DIRETORIO, AGORA).turmas.find((t) => t.turmaId === "tur-012")).toMatchObject({ compareceram: 2, faltaram: 1, assinaram: null });
     expect(painel.turmas.some((t) => t.turmaId === "tur-007")).toBe(false);
     expect(painel.turmas.some((t) => t.turmaId === "tur-009" || t.turmaId === "tur-001")).toBe(false);
   });
@@ -133,7 +142,7 @@ describe("aprovar ou devolver agendamento", () => {
   it("aprovar cria as turmas e as presenças e marca o agendamento como Agendado", () => {
     const r = aprovarAgendamento(DADOS, GP, DIRETORIO, "agd-009", AGORA, novoId);
     if ("erro" in r) throw new Error(r.erro);
-    expect(r.agendamento).toMatchObject({ statusAprovacao: "Aprovado", situacao: "Agendado" });
+    expect(r.agendamento).toMatchObject({ statusAprovacao: "Aprovado", situacao: "Agendado", emailsInstrutor: [PESSOAS.juliana.email] });
     expect(r.geradas!.turmas).toHaveLength(1);
     expect(r.geradas!.turmas[0]).toMatchObject({ agendamentoId: "agd-009", codigoTurma: "T1", statusLista: "Pendente" });
     expect(r.geradas!.presencas.map((p) => p.participanteEmail).sort()).toEqual([PESSOAS.ana.email, PESSOAS.bruno.email].sort());

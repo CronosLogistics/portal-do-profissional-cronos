@@ -81,6 +81,12 @@ function Resultado({ detalhe }: { detalhe: DetalhePresenca }) {
           O prazo para assinar terminou. O responsável confere a lista e decide quem participou antes de enviá-la à Gestão de Pessoas.
         </Aviso>
       );
+    case "instrutor":
+      return (
+        <Aviso titulo="Você é instrutor desta turma">
+          Instrutores não assinam a lista de presença e não entram na contagem de presentes, assinaturas ou faltas.
+        </Aviso>
+      );
     case "indisponivel":
       return (
         <Aviso tom="alerta" titulo="Ainda não é possível assinar">
@@ -116,9 +122,13 @@ export function ConfirmarPresenca({ turmaId }: { turmaId: string }) {
     <div className={video ? "max-w-4xl space-y-5" : "max-w-3xl space-y-5"}>
       <Voltar />
       {video ? (
-        <Cabecalho rotulo="Vídeo aula" titulo={detalhe.titulo} subtitulo={`Responsável: ${detalhe.responsavel} · Assista e responda ${detalhe.prazoRotulo.charAt(0).toLowerCase()}${detalhe.prazoRotulo.slice(1)}.`} />
+        <Cabecalho
+          rotulo="Vídeo aula"
+          titulo={detalhe.titulo}
+          subtitulo={detalhe.estado === "instrutor" ? `Responsável: ${detalhe.responsavel}` : `Responsável: ${detalhe.responsavel} · Assista e responda ${detalhe.prazoRotulo.charAt(0).toLowerCase()}${detalhe.prazoRotulo.slice(1)}.`}
+        />
       ) : (
-        <Cabecalho rotulo={detalhe.tipo === "online" ? "Presença" : "Assinar presença"} titulo={detalhe.titulo} />
+        <Cabecalho rotulo={detalhe.estado === "instrutor" ? "Instrutor" : detalhe.tipo === "online" ? "Presença" : "Assinar presença"} titulo={detalhe.titulo} />
       )}
 
       {video ? (
