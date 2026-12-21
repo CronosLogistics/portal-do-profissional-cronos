@@ -15,14 +15,16 @@ describe("cache compartilhado do servidor", () => {
     expect(carregar).toHaveBeenCalledTimes(2);
   });
 
-  it("une chamadas simultâneas numa única leitura", async () => {
-    let concluir!: (v: string) => void;
-    const carregar = vi.fn(() => new Promise<string>((r) => { concluir = r; }));
+  it("não compartilha a leitura em andamento entre chamadas simultâneas", async () => {
+    const concluir: Array<(v: string) => void> = [];
+    const carregar = vi.fn(() => new Promise<string>((r) => { concluir.push(r); }));
     const ler = cacheCompartilhado(1000, carregar);
     const chamadas = [ler(), ler(), ler()];
-    concluir("x");
-    expect(await Promise.all(chamadas)).toEqual(["x", "x", "x"]);
-    expect(carregar).toHaveBeenCalledTimes(1);
+    expect(carregar).toHaveBeenCalledTimes(3);
+    concluir.forEach((r, i) => r(`x${i}`));
+    expect(await Promise.all(chamadas)).toEqual(["x0", "x1", "x2"]);
+    expect(await ler()).toBe("x2");
+    expect(carregar).toHaveBeenCalledTimes(3);
   });
 
   it("não guarda falhas nem resultados recusados", async () => {

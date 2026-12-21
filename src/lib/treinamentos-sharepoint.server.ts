@@ -137,8 +137,8 @@ type Estado = {
   departamentos: DepartamentoOpcao[];
   complementos: Complementos;
 };
+/** Só o estado já carregado fica em memória; a promessa da leitura nunca é compartilhada entre requisições. */
 let cache: Estado | null = null;
-let carregando: Promise<Estado> | null = null;
 
 async function lerBanco(): Promise<{ turmas: TurmaPresenca[]; complementos: Complementos }> {
   const admin = await banco();
@@ -255,8 +255,9 @@ async function carregar(): Promise<Estado> {
 
 async function estado(): Promise<Estado> {
   if (cache && Date.now() - cache.em < VALIDADE_CACHE_MS) return cache;
-  carregando ??= carregar().then((novo) => { cache = novo; return novo; }).finally(() => { carregando = null; });
-  return carregando;
+  const novo = await carregar();
+  cache = novo;
+  return novo;
 }
 const invalidar = () => { cache = null; };
 
