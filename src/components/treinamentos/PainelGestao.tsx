@@ -370,11 +370,12 @@ export function PainelGestao() {
                   key={agendamento.id}
                   titulo={agendamento.titulo}
                   meta={agendamento.meta}
+                  extra={agendamento.impedimento ? <p className="text-[13px] font-semibold text-amber-800">{agendamento.impedimento}</p> : null}
                   acoes={
                     <>
                       <Link to="/treinamentos/gerenciar/agendamento/$agendamentoId" params={{ agendamentoId: agendamento.id }} className="text-sm font-bold text-secondary underline-offset-4 hover:underline">Ver detalhes</Link>
                       <Button variant="outline" disabled={ocupado} onClick={() => setPedido({ tipo: "devolver-agendamento", id: agendamento.id, titulo: agendamento.titulo })}>Devolver</Button>
-                      <Button disabled={ocupado} onClick={() => void agir(() => aprovarAgendamento.mutateAsync(agendamento.id))}>Aprovar</Button>
+                      <Button disabled={ocupado || !agendamento.podeAprovar} onClick={() => void agir(() => aprovarAgendamento.mutateAsync(agendamento.id))}>Aprovar</Button>
                     </>
                   }
                 />

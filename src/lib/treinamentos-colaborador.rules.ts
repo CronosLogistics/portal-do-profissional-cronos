@@ -22,6 +22,7 @@ import {
   pontosDaPresenca,
   semestreDe,
 } from "./treinamentos.rules";
+import { SALA_SO_ONLINE } from "./treinamentos-types";
 import type {
   AgendamentoTreinamento,
   AvaliacaoTreinamento,
@@ -81,6 +82,13 @@ function localDaTurma(turma: TurmaPresenca): string {
     case "Vídeo aula": return "Vídeo aula";
     default: return turma.sala ?? "Local a definir";
   }
+}
+
+/** "Entrar na reunião" só em Presencial + Teams e Só online, e só com link https. Turma só presencial não mostra o botão. */
+function linkReuniaoDaAgenda(turma: Pick<TurmaPresenca, "formato" | "sala" | "linkReuniaoTeams">): string | null {
+  const usaTeams = turma.formato === "Híbrido" || turma.formato === "Online (Teams)" || turma.sala === SALA_SO_ONLINE;
+  if (!usaTeams) return null;
+  return turma.linkReuniaoTeams?.startsWith("https://") ? turma.linkReuniaoTeams : null;
 }
 
 /** Origem corporativa para atalhos relativos do SharePoint (`/:v:/…`, `/sites/…`). */
@@ -234,7 +242,7 @@ export function montarVisaoMeusTreinamentos(dados: DadosTreinamentos, email: str
         turmaId: turma.id, titulo: treinamento.titulo, ...blocoData(turma.inicioUtc),
         horario: faixaHorario(turma.inicioUtc, turma.fimUtc), local: localDaTurma(turma),
         instrutor: treinamento.instrutorNome, formato: turma.formato,
-        linkTeams: turma.linkReuniaoTeams?.startsWith("https://") ? turma.linkReuniaoTeams : null, inicioUtc: turma.inicioUtc,
+        linkTeams: linkReuniaoDaAgenda(turma), inicioUtc: turma.inicioUtc,
       });
     }
 

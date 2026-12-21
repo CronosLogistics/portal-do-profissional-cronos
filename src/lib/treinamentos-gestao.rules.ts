@@ -23,6 +23,7 @@ import type {
   PerfilTreinamento,
   PresencaHistorico,
   ProfissionalRef,
+  PropostaTurma,
   TreinamentoCatalogo,
   TurmaPresenca,
 } from "./treinamentos-types";
@@ -76,6 +77,10 @@ export type AgendamentoParaAprovar = {
   id: string;
   titulo: string;
   meta: string;
+  /** Falso quando falta data, participante ou sala presencial: a GP só devolve. */
+  podeAprovar: boolean;
+  /** "Não é possível aprovar: faltam data, participantes e sala." Nulo quando o agendamento está completo. */
+  impedimento: string | null;
 };
 
 export type TurmaParaFinalizar = {
@@ -124,14 +129,55 @@ function contextoDaTurma(dados: DadosTreinamentos, turmaId: string): ContextoTur
   return turma && agendamento && treinamento ? { turma, agendamento, treinamento } : null;
 }
 
+function instanteValido(utc: string | undefined): boolean {
+  if (!utc) return false;
+  const ms = Date.parse(utc);
+  return Number.isFinite(ms) && ms > 0;
+}
+
 function datasDaProposta(agendamento: AgendamentoTreinamento): string {
   if (agendamento.formato === "Vídeo aula") {
     return agendamento.prazoVideoAulaUtc ? `Prazo ${dataCurta(agendamento.prazoVideoAulaUtc)}` : "Prazo padrão de 7 dias";
   }
-  const datas = [...agendamento.turmas].sort((a, b) => Date.parse(a.inicioUtc) - Date.parse(b.inicioUtc)).map((t) => dataCurta(t.inicioUtc));
+  const datas = [...agendamento.turmas]
+    .filter((t) => instanteValido(t.inicioUtc))
+    .sort((a, b) => Date.parse(a.inicioUtc) - Date.parse(b.inicioUtc))
+    .map((t) => dataCurta(t.inicioUtc));
   const unicas = [...new Set(datas)];
   if (unicas.length <= 1) return unicas[0] ?? "—";
   return `${unicas.slice(0, -1).join(", ")} e ${unicas[unicas.length - 1]}`;
+}
+
+const turmaPrecisaSala = (turma: Pick<PropostaTurma, "modalidadeTeams" | "sala">, formato: AgendamentoTreinamento["formato"]) =>
+  formato !== "Online (Teams)" && formato !== "Vídeo aula" && turma.modalidadeTeams !== "online" && !turma.sala?.trim();
+
+/**
+ * O que impede a GP de aprovar o agendamento. Sem data, sem participante ou, em presencial e híbrido, sem sala,
+ * o fluxo de aprovação falha; a GP só devolve ao responsável.
+ */
+export function faltasParaAprovarAgendamento(agendamento: AgendamentoTreinamento): string[] {
+  const faltas: string[] = [];
+  const video = agendamento.formato === "Vídeo aula";
+  if (video) {
+    const participantes = agendamento.turmas.reduce((total, turma) => total + turma.participantesEmails.length, 0);
+    if (!agendamento.detalhes?.todaEmpresa && participantes === 0) faltas.push("participantes");
+    return faltas;
+  }
+  if (agendamento.turmas.length === 0) {
+    faltas.push("data", "participantes");
+    if (agendamento.formato !== "Online (Teams)") faltas.push("sala");
+    return faltas;
+  }
+  if (agendamento.turmas.some((turma) => !instanteValido(turma.inicioUtc))) faltas.push("data");
+  if (agendamento.turmas.some((turma) => turma.participantesEmails.length === 0)) faltas.push("participantes");
+  if (agendamento.turmas.some((turma) => turmaPrecisaSala(turma, agendamento.formato))) faltas.push("sala");
+  return faltas;
+}
+
+export function textoFaltasAgendamento(faltas: readonly string[]): string | null {
+  if (!faltas.length) return null;
+  if (faltas.length === 1) return `Não é possível aprovar: falta ${faltas[0]}.`;
+  return `Não é possível aprovar: faltam ${faltas.slice(0, -1).join(", ")} e ${faltas[faltas.length - 1]}.`;
 }
 
 function contarPresencas(turma: TurmaPresenca, presencas: readonly Pick<PresencaHistorico, "presenca" | "respostaParticipante">[]) {
@@ -185,7 +231,8 @@ export function montarPainelGestao(dados: DadosTreinamentos, _diretorio: readonl
         `${participantes} ${participantes === 1 ? "participante" : "participantes"}`,
         nomeDe(dados, a.responsavelEmail),
       ];
-      return [{ id: a.id, titulo: tituloDe(treinamento), meta: partes.join(" · ") }];
+      const faltas = faltasParaAprovarAgendamento(a);
+      return [{ id: a.id, titulo: tituloDe(treinamento), meta: partes.join(" · "), podeAprovar: faltas.length === 0, impedimento: textoFaltasAgendamento(faltas) }];
     });
 
   const turmas: TurmaParaFinalizar[] = [];
@@ -299,6 +346,9 @@ export function aprovarAgendamento(
   if (agendamento.statusAprovacao !== "Aguardando aprovação GP") return { erro: "Este agendamento não está aguardando aprovação." };
   const treinamento = dados.treinamentos.find((t) => t.id === agendamento.treinamentoId);
   if (!treinamento || treinamento.status !== "Aprovado") return { erro: "Aprove o cadastro do treinamento antes de aprovar as turmas." };
+  const faltas = faltasParaAprovarAgendamento(agendamento);
+  const impedimento = textoFaltasAgendamento(faltas);
+  if (impedimento) return { erro: `${impedimento} Devolva ao responsável para ajustar.` };
 
   const video = agendamento.formato === "Vídeo aula";
   const { motivoReprovacaoOuCancelamento: _descartado, ...base } = agendamento;

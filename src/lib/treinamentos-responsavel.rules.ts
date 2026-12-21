@@ -46,6 +46,8 @@ export function statusListaEfetivo(
   agoraUtc: string,
 ): StatusListaTurma {
   if (ehVideo(turma) && turma.statusLista === "Aguardando participantes" && Date.parse(turma.prazoConfirmacaoUtc) <= Date.parse(agoraUtc)) return "Aguardando conferência";
+  // O fluxo de prazos às vezes libera a marcação antes do fim: a lista só passa a "Aguardando responsável" depois do horário de fim.
+  if (!ehVideo(turma) && turma.statusLista === "Aguardando responsável" && Date.parse(turma.fimUtc) > Date.parse(agoraUtc)) return "Pendente";
   return turma.statusLista;
 }
 

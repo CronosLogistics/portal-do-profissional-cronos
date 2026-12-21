@@ -75,6 +75,21 @@ describe("T1 · Meus treinamentos", () => {
     expect(visao.agenda.every((item) => Date.parse(item.inicioUtc) > Date.parse(AGORA))).toBe(true);
     const teams = visao.agenda.find((item) => item.turmaId === "tur-004");
     expect(teams?.linkTeams?.startsWith("https://")).toBe(true);
+    expect(visao.agenda.find((item) => item.turmaId === "tur-002")?.linkTeams).toBeNull();
+  });
+
+  it("Entrar na reunião só aparece em Presencial + Teams e Só online, mesmo se a turma presencial tiver um link residual", () => {
+    const presencialComLink: DadosTreinamentos = {
+      ...DADOS,
+      turmas: TURMAS.map((t) => (t.id === "tur-002" ? { ...t, linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/nao-usar" } : t)),
+    };
+    expect(montarVisaoMeusTreinamentos(presencialComLink, ANA, AGORA).agenda.find((item) => item.turmaId === "tur-002")?.linkTeams).toBeNull();
+
+    const hibrida: DadosTreinamentos = {
+      ...DADOS,
+      turmas: TURMAS.map((t) => (t.id === "tur-003" ? { ...t, formato: "Híbrido" as const, linkReuniaoTeams: "https://teams.microsoft.com/l/meetup-join/hibrido" } : t)),
+    };
+    expect(montarVisaoMeusTreinamentos(hibrida, ANA, AGORA).agenda.find((item) => item.turmaId === "tur-003")?.linkTeams).toBe("https://teams.microsoft.com/l/meetup-join/hibrido");
   });
 
   it("oferece a avaliação só dos treinamentos finalizados, validados e ainda não avaliados", () => {

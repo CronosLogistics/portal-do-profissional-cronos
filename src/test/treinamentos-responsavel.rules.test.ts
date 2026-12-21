@@ -47,6 +47,16 @@ describe("status efetivo da lista (presencial segue o Anexos; vídeo aula segue 
     expect(statusListaEfetivo({ statusLista: "Aguardando participantes", formato: "Híbrido", fimUtc: "2026-11-25T18:30:00.000Z", prazoConfirmacaoUtc: "2026-11-26T18:30:00.000Z" }, AGORA)).toBe("Aguardando participantes");
   });
 
+  it("Aguardando responsável só vale depois do horário de fim da turma", () => {
+    const turma = { statusLista: "Aguardando responsável" as const, formato: "Presencial" as const, fimUtc: "2026-12-04T18:00:00.000Z", prazoConfirmacaoUtc: "2026-12-07T14:00:00.000Z" };
+    expect(statusListaEfetivo(turma, AGORA)).toBe("Pendente");
+    expect(statusListaEfetivo(turma, "2026-12-04T18:00:00.000Z")).toBe("Aguardando responsável");
+    const listaAntes = montarListaTurma(comTurma("tur-011", { fimUtc: "2026-12-04T18:00:00.000Z" }), RESPONSAVEL, HELENA, "tur-011", AGORA)!;
+    expect(listaAntes.banner.texto).toContain("Depois que ela passar");
+    expect(listaAntes.banner.texto).not.toContain("A turma passou");
+    expect(listaAntes.acao).toBe("nenhuma");
+  });
+
   it("vídeo aula: vencido o prazo, a lista aguarda a conferência do responsável", () => {
     const video = { statusLista: "Aguardando participantes", formato: "Vídeo aula", fimUtc: "2026-11-01T12:00:00.000Z" } as const;
     expect(statusListaEfetivo({ ...video, prazoConfirmacaoUtc: "2026-12-01T12:00:00.000Z" }, AGORA)).toBe("Aguardando conferência");

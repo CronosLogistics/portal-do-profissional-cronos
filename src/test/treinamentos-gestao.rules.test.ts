@@ -8,10 +8,12 @@ import {
   aprovarAgendamento,
   decidirCadastro,
   devolverAgendamento,
+  faltasParaAprovarAgendamento,
   finalizarTurma,
   haQuantoTempo,
   lembrarResponsavel,
   montarPainelGestao,
+  textoFaltasAgendamento,
   type FinalizacaoGravada,
 } from "@/lib/treinamentos-gestao.rules";
 import type { PerfilTreinamento, PresencaHistorico, TurmaPresenca } from "@/lib/treinamentos-types";
@@ -48,7 +50,7 @@ describe("painel da GP: filas", () => {
 
   it("agendamento pendente resume datas, local, participantes e responsável", () => {
     expect(painel.agendamentos).toEqual([
-      { id: "agd-009", titulo: "Atendimento ao Cliente", meta: "16/12 · Sala de Reuniões 1 · 2 participantes · Bruno Lima" },
+      { id: "agd-009", titulo: "Atendimento ao Cliente", meta: "16/12 · Sala de Reuniões 1 · 2 participantes · Bruno Lima", podeAprovar: true, impedimento: null },
     ]);
   });
 
@@ -156,6 +158,35 @@ describe("aprovar ou devolver agendamento", () => {
     expect(aprovarAgendamento(DADOS, GP, DIRETORIO, "agd-001", AGORA, novoId)).toEqual({ erro: "Este agendamento não está aguardando aprovação." });
     const pendente = { ...DADOS, treinamentos: TREINAMENTOS.map((t) => (t.id === "trn-002" ? { ...t, status: "Pendente" as const } : t)) };
     expect(aprovarAgendamento(pendente, GP, DIRETORIO, "agd-009", AGORA, novoId)).toEqual({ erro: "Aprove o cadastro do treinamento antes de aprovar as turmas." });
+  });
+
+  it("agendamento incompleto permanece na fila, sem Aprovar, e o servidor recusa a aprovação", () => {
+    const incompleto = {
+      ...AGENDAMENTOS.find((a) => a.id === "agd-009")!,
+      id: "agd-incompleto",
+      turmas: [],
+    };
+    const dados = { ...DADOS, agendamentos: [...AGENDAMENTOS, incompleto] };
+    expect(faltasParaAprovarAgendamento(incompleto)).toEqual(["data", "participantes", "sala"]);
+    expect(textoFaltasAgendamento(["data", "participantes", "sala"])).toBe("Não é possível aprovar: faltam data, participantes e sala.");
+    expect(montarPainelGestao(dados, DIRETORIO, AGORA).agendamentos.find((a) => a.id === "agd-incompleto")).toMatchObject({
+      meta: "— · Local a definir · 0 participantes · Bruno Lima",
+      podeAprovar: false,
+      impedimento: "Não é possível aprovar: faltam data, participantes e sala.",
+    });
+    expect(aprovarAgendamento(dados, GP, DIRETORIO, "agd-incompleto", AGORA, novoId)).toEqual({
+      erro: "Não é possível aprovar: faltam data, participantes e sala. Devolva ao responsável para ajustar.",
+    });
+    expect(devolverAgendamento(dados, GP, "agd-incompleto", "Informe data, sala e participantes.")).toMatchObject({
+      agendamento: { statusAprovacao: "Pendente" },
+    });
+  });
+
+  it("só online incompleto não exige sala; presencial sem sala ou sem participantes também bloqueia", () => {
+    const base = AGENDAMENTOS.find((a) => a.id === "agd-009")!;
+    expect(faltasParaAprovarAgendamento({ ...base, formato: "Online (Teams)", turmas: [] })).toEqual(["data", "participantes"]);
+    expect(faltasParaAprovarAgendamento({ ...base, turmas: [{ ...base.turmas[0]!, sala: undefined, participantesEmails: [] }] })).toEqual(["participantes", "sala"]);
+    expect(faltasParaAprovarAgendamento({ ...base, formato: "Online (Teams)", turmas: [{ ...base.turmas[0]!, modalidadeTeams: "online", sala: undefined }] })).toEqual([]);
   });
 
   it("devolver exige motivo, volta para Pendente e o responsável vê o agendamento como devolvido", () => {
