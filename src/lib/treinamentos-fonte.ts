@@ -62,6 +62,11 @@ export async function catalogoTreinamentos(): Promise<readonly TreinamentoCatalo
   return emDemonstracao() ? (await demo()).catalogoTreinamentos() : (await real()).catalogoTreinamentos();
 }
 
+/** Busca um cadastro específico (com leitura direta no SharePoint quando recém-criado e ainda fora da listagem). */
+export async function treinamentoPorId(id: string): Promise<TreinamentoCatalogo | null> {
+  return emDemonstracao() ? (await demo()).treinamentoPorId(id) : (await real()).treinamentoPorId(id);
+}
+
 export async function dadosTreinamentos(): Promise<DadosTreinamentos & { avaliacoes: readonly AvaliacaoTreinamento[] }> {
   return emDemonstracao() ? (await demo()).dadosTreinamentos() : (await real()).dadosTreinamentos();
 }

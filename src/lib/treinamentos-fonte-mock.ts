@@ -66,6 +66,10 @@ export async function catalogoTreinamentos(): Promise<readonly TreinamentoCatalo
   return [...armazem.treinamentos];
 }
 
+export async function treinamentoPorId(id: string): Promise<TreinamentoCatalogo | null> {
+  return armazem.treinamentos.find((t) => t.id === id) ?? null;
+}
+
 export async function dadosTreinamentos(): Promise<DadosTreinamentos & { avaliacoes: readonly AvaliacaoTreinamento[] }> {
   return {
     treinamentos: [...armazem.treinamentos],

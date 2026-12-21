@@ -9,6 +9,7 @@ import { gerarTurmasEPresencas } from "./treinamentos-cadastro.rules";
 import type { PedidoPresenca } from "./treinamentos-fluxos.rules";
 import { dataCurta, horaBrasilia, rotuloDuracao } from "./treinamentos-formato";
 import { presencaEfetiva, statusListaEfetivo, turmaSoOnline } from "./treinamentos-responsavel.rules";
+import { classificacaoParaSharePoint } from "./treinamentos-sharepoint.rules";
 import {
   agendamentoDeveFinalizar,
   podeAprovarCadastroEAgendamento,
@@ -166,7 +167,7 @@ export function montarPainelGestao(dados: DadosTreinamentos, _diretorio: readonl
     .map((t): CadastroParaAprovar => ({
       id: t.id,
       titulo: tituloDe(t),
-      meta: `${t.classificacao} · ${t.formato} · ${rotuloDuracao(t.duracaoHoras)} · enviado por ${nomeDe(dados, t.responsavelEmail)} em ${dataCurta(t.criadoEmUtc)}`,
+      meta: `${classificacaoParaSharePoint(t.classificacao)} · ${t.formato} · ${rotuloDuracao(t.duracaoHoras)} · enviado por ${nomeDe(dados, t.responsavelEmail)} em ${dataCurta(t.criadoEmUtc)}`,
       linkVideoValidacao: t.formato === "Vídeo aula" ? t.linkVideoValidacao ?? null : null,
     }));
 
@@ -263,7 +264,7 @@ export function decidirCadastro(
   treinamentoId: string,
   decisao: { tipo: "aprovar" } | { tipo: "reprovar"; motivo: string },
 ): ResultadoCadastro {
-  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas aprova cadastros." };
+  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas ou administradores aprovam cadastros." };
   const treinamento = dados.treinamentos.find((t) => t.id === treinamentoId);
   if (!treinamento) return { erro: "Treinamento não encontrado." };
   if (treinamento.status !== "Pendente") return { erro: "Este cadastro já foi analisado." };
@@ -292,7 +293,7 @@ export function aprovarAgendamento(
   agoraUtc: string,
   novoId: (prefixo: string) => string,
 ): ResultadoAgendamento {
-  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas aprova agendamentos." };
+  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas ou administradores aprovam agendamentos." };
   const agendamento = dados.agendamentos.find((a) => a.id === agendamentoId);
   if (!agendamento) return { erro: "Agendamento não encontrado." };
   if (agendamento.statusAprovacao !== "Aguardando aprovação GP") return { erro: "Este agendamento não está aguardando aprovação." };
@@ -325,7 +326,7 @@ export function devolverAgendamento(
   agendamentoId: string,
   motivo: string,
 ): ResultadoAgendamento {
-  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas devolve agendamentos." };
+  if (!podeAprovarCadastroEAgendamento(perfil)) return { erro: "Só a Gestão de Pessoas ou administradores devolvem agendamentos." };
   const agendamento = dados.agendamentos.find((a) => a.id === agendamentoId);
   if (!agendamento) return { erro: "Agendamento não encontrado." };
   if (agendamento.statusAprovacao !== "Aguardando aprovação GP") return { erro: "Este agendamento não está aguardando aprovação." };

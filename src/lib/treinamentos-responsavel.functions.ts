@@ -42,7 +42,9 @@ import {
   gravarLista,
   gravarTreinamento,
   proximoId,
+  treinamentoPorId,
 } from "./treinamentos-fonte";
+import { classificacaoParaSharePoint } from "./treinamentos-sharepoint.rules";
 import { menusTreinamento, podeCadastrarEAgendar } from "./treinamentos.rules";
 import type { DepartamentoOpcao, DetalhesCadastro, FormatoTreinamento, PerfilTreinamento, StatusAprovacaoAgendamento, StatusCadastroTreinamento } from "./treinamentos-types";
 
@@ -144,13 +146,13 @@ export const detalheCadastro = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<DetalheCadastro | null> => {
     const ctx = await contextoDoResponsavel(context);
     const dados = await dadosTreinamentos();
-    const treinamento = dados.treinamentos.find((t) => t.id === data.treinamentoId);
+    const treinamento = dados.treinamentos.find((t) => t.id === data.treinamentoId) ?? (await treinamentoPorId(data.treinamentoId));
     const dono = treinamento && normalizarEmail(treinamento.responsavelEmail) === ctx.email;
     if (!treinamento || !(dono || ctx.perfil.gestaoPessoas || ctx.perfil.admin)) return null;
     return {
       id: treinamento.id,
       titulo: treinamento.titulo,
-      classificacao: treinamento.classificacao,
+      classificacao: classificacaoParaSharePoint(treinamento.classificacao),
       formato: treinamento.formato,
       duracao: rotuloDuracao(treinamento.duracaoHoras),
       setor: treinamento.setor,

@@ -43,7 +43,7 @@ describe("painel da GP: filas", () => {
     expect(painel.cadastros[0]).toMatchObject({ titulo: "Integração de Segurança 2027 (vídeo aula)" });
     expect(painel.cadastros[0]!.linkVideoValidacao).toMatch(/^https:\/\//);
     expect(painel.cadastros[1]!.linkVideoValidacao).toBeNull();
-    expect(painel.cadastros[1]!.meta).toBe("Treinamento Interno (entre setores) · Presencial · 2h · enviado por Diego Rocha em 03/12");
+    expect(painel.cadastros[1]!.meta).toBe("Treinamento (entre setores) · Presencial · 2h · enviado por Diego Rocha em 03/12");
   });
 
   it("agendamento pendente resume datas, local, participantes e responsável", () => {
@@ -93,15 +93,24 @@ describe("painel da GP: filas", () => {
 
 
 describe("aprovar ou reprovar cadastro", () => {
-  it("só a GP decide", () => {
-    for (const perfil of [SEM_PAPEL, ADMIN, RESPONSAVEL]) {
-      expect(decidirCadastro(DADOS, perfil, "trn-009", { tipo: "aprovar" })).toEqual({ erro: "Só a Gestão de Pessoas aprova cadastros." });
+  it("só GP e administradores decidem", () => {
+    for (const perfil of [SEM_PAPEL, RESPONSAVEL]) {
+      expect(decidirCadastro(DADOS, perfil, "trn-009", { tipo: "aprovar" })).toEqual({ erro: "Só a Gestão de Pessoas ou administradores aprovam cadastros." });
     }
+    expect(decidirCadastro(DADOS, ADMIN, "trn-009", { tipo: "aprovar" })).toMatchObject({ treinamento: { id: "trn-009", status: "Aprovado" } });
   });
 
   it("aprovar muda o status para Aprovado", () => {
     const r = decidirCadastro(DADOS, GP, "trn-009", { tipo: "aprovar" });
     expect(r).toMatchObject({ treinamento: { id: "trn-009", status: "Aprovado" } });
+  });
+
+  it("painel exibe a classificação oficial do SharePoint para Intradepartamental", () => {
+    const pendenteIntra = { ...TREINAMENTOS[0]!, id: "trn-intra", status: "Pendente" as const, classificacao: "Intradepartamental" as const };
+    const painel = montarPainelGestao({ ...DADOS, treinamentos: [...DADOS.treinamentos, pendenteIntra] }, DIRETORIO, AGORA);
+    const item = painel.cadastros.find((c) => c.id === "trn-intra");
+    expect(item?.meta).toContain("Treinamento (intrassetores)");
+    expect(item?.meta).not.toContain("Intradepartamental");
   });
 
   it("reprovar exige motivo e o guarda no cadastro", () => {
@@ -142,7 +151,8 @@ describe("aprovar ou devolver agendamento", () => {
   });
 
   it("não aprova sem permissão, fora da fila ou com o cadastro do treinamento ainda pendente", () => {
-    expect(aprovarAgendamento(DADOS, RESPONSAVEL, DIRETORIO, "agd-009", AGORA, novoId)).toEqual({ erro: "Só a Gestão de Pessoas aprova agendamentos." });
+    expect(aprovarAgendamento(DADOS, RESPONSAVEL, DIRETORIO, "agd-009", AGORA, novoId)).toEqual({ erro: "Só a Gestão de Pessoas ou administradores aprovam agendamentos." });
+    expect(aprovarAgendamento(DADOS, ADMIN, DIRETORIO, "agd-009", AGORA, novoId)).toMatchObject({ agendamento: { statusAprovacao: "Aprovado" } });
     expect(aprovarAgendamento(DADOS, GP, DIRETORIO, "agd-001", AGORA, novoId)).toEqual({ erro: "Este agendamento não está aguardando aprovação." });
     const pendente = { ...DADOS, treinamentos: TREINAMENTOS.map((t) => (t.id === "trn-002" ? { ...t, status: "Pendente" as const } : t)) };
     expect(aprovarAgendamento(pendente, GP, DIRETORIO, "agd-009", AGORA, novoId)).toEqual({ erro: "Aprove o cadastro do treinamento antes de aprovar as turmas." });

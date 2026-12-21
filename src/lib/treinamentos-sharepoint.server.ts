@@ -96,6 +96,21 @@ async function lerLista(lista: string, campos?: string): Promise<ItemSp[]> {
   return itens;
 }
 
+async function lerItem(lista: string, id: string): Promise<ItemSp | null> {
+  if (!ehIdSharePoint(id)) return null;
+  const chave = process.env["LOVABLE_API_KEY"], conexao = process.env["AZURE_GRAPH_API_KEY"];
+  if (!chave || !conexao) throw new Error("Conexão com o Microsoft não configurada.");
+  const url = `${LEITURA}/sites/${SITE}/lists/${lista}/items/${encodeURIComponent(id)}?$select=id&$expand=fields`;
+  const resposta = await fetch(url, { headers: { Authorization: `Bearer ${chave}`, "X-Connection-Api-Key": conexao }, signal: AbortSignal.timeout(25_000) });
+  if (resposta.status === 404) return null;
+  if (!resposta.ok) {
+    console.error(`Treinamentos SharePoint leitura item [${resposta.status}]: ${await resposta.text()}`);
+    throw new Error(`Não foi possível consultar o treinamento no SharePoint (${resposta.status}).`);
+  }
+  const item = (await resposta.json()) as { id: string; fields?: Record<string, unknown> };
+  return { id: String(item.id), fields: item.fields ?? {} };
+}
+
 async function gravarSp(lista: string, caminho: string, metodo: "POST" | "PATCH", corpo: unknown): Promise<{ id?: string }> {
   const chave = process.env["LOVABLE_API_KEY"], conexao = process.env["MICROSOFT_SHAREPOINT_API_KEY"];
   if (!chave || !conexao) throw new Error("Conexão com o SharePoint não configurada.");
@@ -132,6 +147,7 @@ type Estado = {
   em: number;
   dados: DadosTreinamentos & { avaliacoes: readonly AvaliacaoTreinamento[] };
   diretorio: ProfissionalRef[];
+  usuarios: Map<string, PessoaSp>;
   idPorEmail: Map<string, number>;
   idSalaPorNome: Map<string, number>;
   departamentos: DepartamentoOpcao[];
@@ -243,6 +259,7 @@ async function carregar(): Promise<Estado> {
       nomes,
     },
     diretorio,
+    usuarios,
     idPorEmail,
     idSalaPorNome,
     departamentos: itensDepartamentos
@@ -303,6 +320,17 @@ export async function dadosTreinamentos(): Promise<DadosTreinamentos & { avaliac
 }
 export async function catalogoTreinamentos(): Promise<readonly TreinamentoCatalogo[]> {
   return (await estado()).dados.treinamentos;
+}
+export async function treinamentoPorId(id: string): Promise<TreinamentoCatalogo | null> {
+  const e = await estado();
+  const encontrado = e.dados.treinamentos.find((t) => t.id === id);
+  if (encontrado) return encontrado;
+  const item = await lerItem(LISTAS.treinamentos, id);
+  if (!item) return null;
+  const admin = await banco();
+  const { data } = await admin.from("treinamentos_complementos").select("dados").eq("lista", "cadastro").eq("item_id", id).maybeSingle();
+  const complemento = (data?.dados as ComplementoCadastro | undefined) ?? e.complementos.cadastro.get(id) ?? {};
+  return treinamentoDoItem(item, e.usuarios, complemento);
 }
 export async function diretorioProfissionais(): Promise<readonly ProfissionalRef[]> {
   return (await estado()).diretorio;
