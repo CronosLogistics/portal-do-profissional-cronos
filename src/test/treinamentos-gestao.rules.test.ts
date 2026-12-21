@@ -184,9 +184,10 @@ describe("aprovar ou devolver agendamento", () => {
 
   it("só online incompleto não exige sala; presencial sem sala ou sem participantes também bloqueia", () => {
     const base = AGENDAMENTOS.find((a) => a.id === "agd-009")!;
+    const { sala: _sala, ...semSala } = base.turmas[0]!;
     expect(faltasParaAprovarAgendamento({ ...base, formato: "Online (Teams)", turmas: [] })).toEqual(["data", "participantes"]);
-    expect(faltasParaAprovarAgendamento({ ...base, turmas: [{ ...base.turmas[0]!, sala: undefined, participantesEmails: [] }] })).toEqual(["participantes", "sala"]);
-    expect(faltasParaAprovarAgendamento({ ...base, formato: "Online (Teams)", turmas: [{ ...base.turmas[0]!, modalidadeTeams: "online", sala: undefined }] })).toEqual([]);
+    expect(faltasParaAprovarAgendamento({ ...base, turmas: [{ ...semSala, participantesEmails: [] }] })).toEqual(["participantes", "sala"]);
+    expect(faltasParaAprovarAgendamento({ ...base, formato: "Online (Teams)", turmas: [{ ...semSala, modalidadeTeams: "online" }] })).toEqual([]);
   });
 
   it("devolver exige motivo, volta para Pendente e o responsável vê o agendamento como devolvido", () => {
