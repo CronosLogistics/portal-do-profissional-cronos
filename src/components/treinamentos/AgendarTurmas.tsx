@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { formularioAgendamentoQuery, useSalvarAgendamento } from "@/hooks/useTreinamentosResponsavel";
 import { criarIdCliente } from "@/lib/client-id";
-import { duracaoDaTurmaHoras, LIMITES_CADASTRO, modalidadePadrao, SALAS_SUGERIDAS, type TurmaFormularioUI } from "@/lib/treinamentos-cadastro.rules";
+import { duracaoDaTurmaHoras, LIMITES_CADASTRO, modalidadePadrao, salasPresenciais, type TurmaFormularioUI } from "@/lib/treinamentos-cadastro.rules";
 import { rotuloDuracao } from "@/lib/treinamentos-formato";
 import { MAX_TURMAS_AGENDAMENTO } from "@/lib/treinamentos.rules";
 import type { DadosFormularioAgendamento } from "@/lib/treinamentos-responsavel.functions";
@@ -184,8 +184,10 @@ function Formulario({ dados, userId, agendamentoId, treinamentoInicial }: { dado
                       <div className="flex flex-col justify-end text-[13px] text-muted-foreground">{SALA_SO_ONLINE}: o convite sai depois da aprovação.</div>
                     ) : (
                       <Campo rotulo="Sala">
-                        <Input list={`salas-${turma.chave}`} maxLength={LIMITES_CADASTRO.sala} placeholder="Ex.: Sala de Treinamento" value={turma.sala} onChange={(e) => mudar(turma.chave, { sala: e.target.value })} />
-                        <datalist id={`salas-${turma.chave}`}>{SALAS_SUGERIDAS.map((sala) => <option key={sala} value={sala} />)}</datalist>
+                        <select className={SELECT} value={turma.sala} onChange={(e) => mudar(turma.chave, { sala: e.target.value })}>
+                          <option value="">Escolha a sala</option>
+                          {salasPresenciais(dados.salas ?? []).map((sala) => <option key={sala.id} value={sala.id}>{sala.nome}</option>)}
+                        </select>
                       </Campo>
                     )}
                   </div>

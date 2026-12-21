@@ -41,6 +41,7 @@ import type {
   CodigoTurma,
   PresencaHistorico,
   DepartamentoOpcao,
+  SalaOpcao,
   ProfissionalRef,
   RegistroAuditoriaManual,
   TipoAviso,
@@ -111,7 +112,7 @@ async function lerItem(lista: string, id: string): Promise<ItemSp | null> {
   return { id: String(item.id), fields: item.fields ?? {} };
 }
 
-async function gravarSp(lista: string, caminho: string, metodo: "POST" | "PATCH", corpo: unknown): Promise<{ id?: string }> {
+async function gravarSp(lista: string, caminho: string, metodo: "POST" | "PATCH", corpo: unknown): Promise<Record<string, unknown>> {
   const chave = process.env["LOVABLE_API_KEY"], conexao = process.env["MICROSOFT_SHAREPOINT_API_KEY"];
   if (!chave || !conexao) throw new Error("Conexão com o SharePoint não configurada.");
   const resposta = await fetch(`${GRAVACAO}/sites/${SITE}/lists/${lista}${caminho}`, {
@@ -124,13 +125,22 @@ async function gravarSp(lista: string, caminho: string, metodo: "POST" | "PATCH"
     console.error(`Treinamentos SharePoint gravação [${resposta.status}] ${metodo} ${caminho}: ${await resposta.text()}`);
     throw new Error(`Não foi possível gravar no SharePoint (${resposta.status}). Tente novamente em instantes.`);
   }
-  return resposta.status === 204 ? {} : ((await resposta.json()) as { id?: string });
+  return resposta.status === 204 ? {} : ((await resposta.json()) as Record<string, unknown>);
+}
+
+function idDoItemCriado(corpo: Record<string, unknown>): string {
+  const campos = corpo["fields"] && typeof corpo["fields"] === "object" ? (corpo["fields"] as Record<string, unknown>) : undefined;
+  for (const candidato of [corpo["id"], corpo["Id"], campos?.["id"], campos?.["ID"]]) {
+    if (typeof candidato === "number" && Number.isInteger(candidato) && candidato > 0) return String(candidato);
+    if (typeof candidato === "string" && /^\d+$/.test(candidato.trim())) return candidato.trim();
+  }
+  return "";
 }
 
 const criarItem = async (lista: string, campos: CamposSp): Promise<string> => {
-  const criado = await gravarSp(lista, "/items", "POST", { fields: campos });
-  if (!criado.id) throw new Error("O SharePoint não confirmou a gravação.");
-  return String(criado.id);
+  const id = idDoItemCriado(await gravarSp(lista, "/items", "POST", { fields: campos }));
+  if (!id) throw new Error("O SharePoint não confirmou a gravação.");
+  return id;
 };
 const atualizarItem = async (lista: string, id: string, campos: CamposSp): Promise<void> => {
   if (Object.keys(campos).length === 0) return;
@@ -150,7 +160,9 @@ type Estado = {
   usuarios: Map<string, PessoaSp>;
   idPorEmail: Map<string, number>;
   idSalaPorNome: Map<string, number>;
+  idsSala: Set<number>;
   departamentos: DepartamentoOpcao[];
+  salas: SalaOpcao[];
   complementos: Complementos;
 };
 /** Só o estado já carregado fica em memória; a promessa da leitura nunca é compartilhada entre requisições. */
@@ -168,10 +180,12 @@ async function lerBanco(): Promise<{ turmas: TurmaPresenca[]; complementos: Comp
   }
   const mapas: Complementos = { cadastro: new Map(), agendamento: new Map(), presenca: new Map() };
   for (const linha of complementos.data) {
-    const dados = (linha.dados ?? {}) as Record<string, unknown>;
-    if (linha.lista === "cadastro") mapas.cadastro.set(linha.item_id, dados as ComplementoCadastro);
-    else if (linha.lista === "agendamento") mapas.agendamento.set(linha.item_id, dados as ComplementoAgendamento);
-    else if (linha.lista === "presenca") mapas.presenca.set(linha.item_id, Array.isArray(dados["auditoria"]) ? (dados["auditoria"] as RegistroAuditoriaManual[]) : []);
+    const bruto = linha.dados ?? {};
+    const dados = (typeof bruto === "string" ? JSON.parse(bruto) : bruto) as Record<string, unknown>;
+    const itemId = String(linha.item_id);
+    if (linha.lista === "cadastro") mapas.cadastro.set(itemId, dados as ComplementoCadastro);
+    else if (linha.lista === "agendamento") mapas.agendamento.set(itemId, dados as ComplementoAgendamento);
+    else if (linha.lista === "presenca") mapas.presenca.set(itemId, Array.isArray(dados["auditoria"]) ? (dados["auditoria"] as RegistroAuditoriaManual[]) : []);
   }
   return {
     turmas: turmas.data.map((linha) => ({ ...(linha.dados as unknown as TurmaPresenca), agendamentoId: linha.agendamento_id, codigoTurma: linha.codigo as CodigoTurma, id: idTurma(linha.agendamento_id, linha.codigo as CodigoTurma) })),
@@ -207,12 +221,18 @@ async function carregar(): Promise<Estado> {
 
   const salas = new Map<string, string>();
   const idSalaPorNome = new Map<string, number>();
+  const idsSala = new Set<number>();
+  const listaSalas: SalaOpcao[] = [];
   for (const item of itensSalas) {
     const nome = typeof item.fields["Title"] === "string" ? item.fields["Title"].trim() : "";
     if (!nome) continue;
+    const id = Number(item.id);
     salas.set(item.id, nome);
-    idSalaPorNome.set(nome.toLowerCase(), Number(item.id));
+    idSalaPorNome.set(nome.toLowerCase(), id);
+    if (Number.isInteger(id) && id > 0) idsSala.add(id);
+    listaSalas.push({ id: item.id, nome });
   }
+  listaSalas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const diretorio: ProfissionalRef[] = [];
   const vistos = new Set<string>();
@@ -262,6 +282,8 @@ async function carregar(): Promise<Estado> {
     usuarios,
     idPorEmail,
     idSalaPorNome,
+    idsSala,
+    salas: listaSalas,
     departamentos: itensDepartamentos
       .map((item) => ({ id: item.id, nome: typeof item.fields["Title"] === "string" ? item.fields["Title"].trim() : "" }))
       .filter((d) => d.nome)
@@ -280,7 +302,11 @@ const invalidar = () => { cache = null; };
 
 const resolucao = (e: Estado): ResolucaoSp => ({
   idUsuario: (email) => e.idPorEmail.get(normalizarEmail(email)),
-  idSala: (nome) => e.idSalaPorNome.get(nome.trim().toLowerCase()),
+  idSala: (nome) => {
+    const n = Number(nome);
+    if (Number.isInteger(n) && e.idsSala.has(n)) return n;
+    return e.idSalaPorNome.get(nome.trim().toLowerCase());
+  },
 });
 
 async function gravarComplemento(lista: "cadastro" | "agendamento" | "presenca", itemId: string, dados: unknown): Promise<void> {
@@ -337,6 +363,9 @@ export async function diretorioProfissionais(): Promise<readonly ProfissionalRef
 }
 export async function departamentosAgendamento(): Promise<readonly DepartamentoOpcao[]> {
   return (await estado()).departamentos;
+}
+export async function salasAgendamento(): Promise<readonly SalaOpcao[]> {
+  return (await estado()).salas;
 }
 
 // ---------------------------------------------------------------------------
@@ -402,6 +431,13 @@ export async function gravarAgendamento(
   const resolver = resolucao(e);
   const titulo = e.dados.treinamentos.find((t) => t.id === agendamento.treinamentoId)?.titulo ?? "Treinamento";
   const novo = camposDoAgendamento(agendamento, titulo, resolver);
+  if (agendamento.formato !== "Vídeo aula") {
+    for (const turma of agendamento.turmas) {
+      if (turma.modalidadeTeams === "online") continue;
+      const idSala = turma.salaId && /^\d+$/.test(turma.salaId) ? Number(turma.salaId) : turma.sala ? resolver.idSala(turma.sala) : undefined;
+      if (!idSala) throw new Error(`${turma.codigo}: escolha a sala na Lista de Salas.`);
+    }
+  }
   const atual = e.dados.agendamentos.find((a) => a.id === agendamento.id);
   let id = agendamento.id;
   if (atual && ehIdSharePoint(id)) {
@@ -413,7 +449,7 @@ export async function gravarAgendamento(
     if (novo.semCadastro.length) throw new Error(mensagemSemCadastro(novo.semCadastro));
     id = await criarItem(LISTAS.agendamentos, semVazios({ ...CAMPOS_PADRAO_NOVO_AGENDAMENTO, ...novo.campos }));
   }
-  if (!atual || agendamento.origem === "Portal") await gravarComplemento("agendamento", id, complementoDoAgendamento(agendamento));
+  await gravarComplemento("agendamento", id, complementoDoAgendamento(agendamento));
 
   if (geradas) {
     const turmas = comIdsDefinitivos({ turmas: geradas.turmas.map((t) => ({ ...t, agendamentoId: id })), presencas: [] }).turmas;

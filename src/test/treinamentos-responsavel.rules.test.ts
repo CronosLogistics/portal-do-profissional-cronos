@@ -180,6 +180,17 @@ describe("T9 · Lista de presença", () => {
     expect(lista.etapas.every((e) => e.estado === "feita")).toBe(true);
   });
 
+  it("só online: o texto da lista não pede assinatura, mesmo se o cadastro for presencial", () => {
+    const dados = {
+      ...DADOS,
+      turmas: DADOS.turmas.map((t) => (t.id === "tur-011" ? { ...t, formato: "Presencial" as const, sala: "Online – Microsoft Teams" } : t)),
+    };
+    const lista = montarListaTurma(dados, RESPONSAVEL, HELENA, "tur-011", AGORA)!;
+    expect(lista.soOnline).toBe(true);
+    expect(lista.banner.texto).toContain("Turma só online vai direto para a Gestão de Pessoas.");
+    expect(lista.banner.texto).not.toContain("Os presentes assinam");
+  });
+
   it("só online: duas etapas, sem assinatura", () => {
     const lista = montarListaTurma(DADOS, RESPONSAVEL, PESSOAS.elisa.email, "tur-012", AGORA)!;
     expect(lista.soOnline).toBe(true);

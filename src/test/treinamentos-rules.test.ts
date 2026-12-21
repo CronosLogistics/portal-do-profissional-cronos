@@ -213,14 +213,14 @@ describe("Permissões", () => {
     expect([PARTICIPANTE, LIDER, GP, ADMIN].map(podeCadastrarEAgendar)).toEqual([false, true, true, true]);
   });
 
-  it("aprovar cadastro e agendamento: GP e Admin; finalizar e ver respostas: exclusivos da GP", () => {
+  it("aprovar e finalizar: GP e Admin; ver respostas: exclusivo da GP", () => {
     for (const perfil of [PARTICIPANTE, RESPONSAVEL]) {
       expect(podeAprovarCadastroEAgendamento(perfil)).toBe(false);
       expect(podeFinalizarTreinamento(perfil)).toBe(false);
       expect(podeVerRespostasAvaliacao(perfil)).toBe(false);
     }
     expect(podeAprovarCadastroEAgendamento(ADMIN)).toBe(true);
-    expect(podeFinalizarTreinamento(ADMIN)).toBe(false);
+    expect(podeFinalizarTreinamento(ADMIN)).toBe(true);
     expect(podeVerRespostasAvaliacao(ADMIN)).toBe(false);
     expect(podeAprovarCadastroEAgendamento(GP) && podeFinalizarTreinamento(GP) && podeVerRespostasAvaliacao(GP)).toBe(true);
   });

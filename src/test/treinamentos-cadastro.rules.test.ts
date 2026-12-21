@@ -213,7 +213,11 @@ describe("T8 · Agendamento", () => {
   it("só online usa a sala Online – Microsoft Teams; presencial + Teams exige sala; a modalidade é obrigatória", () => {
     const online = montar({ ...form([turma({ sala: "Sala qualquer" })]), treinamentoId: lgpd.id, modalidade: "online" }, lgpd);
     if ("erros" in online) throw new Error(online.erros.join(" "));
+    expect(online.agendamento).toMatchObject({ formato: "Online (Teams)" });
     expect(online.agendamento.turmas[0]).toMatchObject({ modalidadeTeams: "online", sala: "Online – Microsoft Teams" });
+    const presencialOnline = montar({ ...form([turma({ sala: "Sala qualquer" })]), modalidade: "online" }, excel);
+    if ("erros" in presencialOnline) throw new Error(presencialOnline.erros.join(" "));
+    expect(presencialOnline.agendamento).toMatchObject({ formato: "Online (Teams)" });
     expect(montar({ ...form(), modalidade: "hibrido" })).toHaveProperty("agendamento.turmas.0.modalidadeTeams", "hibrido");
     expect(montar({ ...form([turma({ sala: "" })]), modalidade: "hibrido" })).toMatchObject({ erros: [expect.stringContaining("sala")] });
     expect(montar({ ...form(), modalidade: "" })).toHaveProperty("erros");
@@ -252,6 +256,10 @@ describe("T8 · Agendamento", () => {
     expect(montar(form([turma({ data: "2026-12-01" })]))).toMatchObject({ erros: [expect.stringContaining("no futuro")] });
     expect(montar(form([turma({ inicio: "15:00", fim: "13:00" })]))).toMatchObject({ erros: [expect.stringContaining("fim")] });
     expect(montar(form([turma({ sala: " " })]))).toMatchObject({ erros: [expect.stringContaining("sala")] });
+    expect(montarAgendamento({ formulario: form([turma({ sala: "Sala inventada" })]), treinamento: excel, responsavelEmail: PESSOAS.helena.email, diretorio: DIRETORIO, salas: [{ id: "4", nome: "Auditório" }], agoraUtc: AGORA, novoId })).toMatchObject({ erros: [expect.stringContaining("Lista de Salas")] });
+    const comSala = montarAgendamento({ formulario: form([turma({ sala: "4" })]), treinamento: excel, responsavelEmail: PESSOAS.helena.email, diretorio: DIRETORIO, salas: [{ id: "4", nome: "Auditório" }], agoraUtc: AGORA, novoId });
+    if ("erros" in comSala) throw new Error(comSala.erros.join(" "));
+    expect(comSala.agendamento.turmas[0]).toMatchObject({ sala: "Auditório", salaId: "4" });
     expect(montar(form([turma({ participantes: [] })]))).toMatchObject({ erros: [expect.stringContaining("participante")] });
     expect(montar(form([turma({ inicio: "" })]))).toMatchObject({ erros: [expect.stringContaining("T1")] });
     expect(montar(form(Array.from({ length: 6 }, () => turma())))).toMatchObject({ erros: [expect.stringContaining("no máximo 5")] });

@@ -192,10 +192,12 @@ function aplicar(dados: DadosTreinamentos, r: FinalizacaoGravada): DadosTreiname
 }
 
 describe("finalizar turma", () => {
-  it("só a GP finaliza", () => {
-    for (const perfil of [SEM_PAPEL, ADMIN, RESPONSAVEL]) {
-      expect(finalizarTurma(DADOS, perfil, AUTOR, "tur-012", AGORA)).toEqual({ erro: "Só a Gestão de Pessoas finaliza turmas." });
+  it("só a GP ou administradores finalizam", () => {
+    for (const perfil of [SEM_PAPEL, RESPONSAVEL]) {
+      expect(finalizarTurma(DADOS, perfil, AUTOR, "tur-012", AGORA)).toEqual({ erro: "Só a Gestão de Pessoas ou administradores finalizam turmas." });
     }
+    const admin = finalizarTurma(DADOS, ADMIN, AUTOR, "tur-012", AGORA);
+    expect(admin).toMatchObject({ tipo: "fluxo", pedido: { acao: "finalizar", anexoId: "anx-012" } });
   });
 
   it("turma com item em Anexos vira o pedido finalizar ao fluxo, com o e-mail de quem clicou", () => {

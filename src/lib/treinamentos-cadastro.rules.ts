@@ -27,6 +27,7 @@ import {
   type ClassificacaoTreinamento,
   type CodigoTurma,
   type DepartamentoOpcao,
+  type SalaOpcao,
   type DetalhesCadastro,
   type FormatoTreinamento,
   type PerfilTreinamento,
@@ -54,7 +55,25 @@ export const OPCOES_CLASSIFICACAO_CADASTRO: readonly { valor: ClassificacaoTrein
 ];
 export const CLASSIFICACOES_CADASTRO: readonly ClassificacaoTreinamento[] = OPCOES_CLASSIFICACAO_CADASTRO.map((o) => o.valor);
 
-export const SALAS_SUGERIDAS = ["Sala de Treinamento", "Sala de Reuniões 1", "Sala de Reuniões 2", "Auditório"] as const;
+/** Salas da demonstração local, quando a Lista de Salas do SharePoint não é lida. */
+export const SALAS_DEMONSTRACAO: readonly SalaOpcao[] = [
+  { id: "1", nome: "Sala de Treinamento" },
+  { id: "2", nome: "Sala de Reuniões 1" },
+  { id: "3", nome: "Sala de Reuniões 2" },
+  { id: "4", nome: "Auditório" },
+  { id: "5", nome: "Galpão – Sala 2" },
+  { id: "6", nome: SALA_SO_ONLINE },
+];
+
+export function salasPresenciais(salas: readonly SalaOpcao[]): SalaOpcao[] {
+  return salas.filter((sala) => sala.nome !== SALA_SO_ONLINE);
+}
+
+function salaDaLista(valor: string, salas: readonly SalaOpcao[]): SalaOpcao | undefined {
+  const alvo = valor.trim();
+  if (!alvo) return undefined;
+  return salas.find((sala) => sala.id === alvo) ?? salas.find((sala) => sala.nome.toLowerCase() === alvo.toLowerCase());
+}
 
 // ---------------------------------------------------------------------------
 // Diretório (Profissionais Brasil)
@@ -315,6 +334,14 @@ export const modalidadePadrao = (formato: FormatoTreinamento): PropostaTurma["mo
 
 const ehModalidade = (valor: string): valor is PropostaTurma["modalidadeTeams"] => valor === "nao" || valor === "hibrido" || valor === "online";
 
+/** O tipo escolhido no agendamento vale mais que o formato do cadastro. */
+export function formatoDaModalidade(modalidade: PropostaTurma["modalidadeTeams"], video = false): FormatoTreinamento {
+  if (video) return "Vídeo aula";
+  if (modalidade === "online") return "Online (Teams)";
+  if (modalidade === "hibrido") return "Híbrido";
+  return "Presencial";
+}
+
 /** Horas entre início e fim no mesmo dia (08:00 às 10:00 = 2); nulo se não der para calcular. */
 export function duracaoDaTurmaHoras(inicio: string, fim: string): number | null {
   const minutos = (hora: string) => {
@@ -351,18 +378,20 @@ export function montarAgendamento(entrada: {
   diretorio: readonly ProfissionalRef[];
   /** Itens da lista Departamentos; sem a lista, os IDs não são conferidos. */
   departamentos?: readonly DepartamentoOpcao[];
+  /** Itens da Lista de Salas; com a lista, a sala precisa ser um desses IDs (ou o nome correspondente). */
+  salas?: readonly SalaOpcao[];
   agoraUtc: string;
   novoId: (prefixo: string) => string;
 }): { agendamento: AgendamentoTreinamento } | { erros: string[] } {
   const { formulario, treinamento, existente, diretorio, agoraUtc } = entrada;
   const erros: string[] = [];
-  const formato = treinamento.formato;
-  const video = formato === "Vídeo aula";
+  const video = treinamento.formato === "Vídeo aula";
 
   if (existente && existente.treinamentoId !== treinamento.id) return { erros: ["Não é possível trocar o treinamento de um agendamento. Crie um novo."] };
   if (formulario.turmas.length > CODIGOS_TURMA.length) return { erros: [`Agende no máximo ${CODIGOS_TURMA.length} turmas.`] };
   if (!video && !ehModalidade(formulario.modalidade)) erros.push("Escolha se a turma é presencial, presencial + Teams ou só online.");
   const modalidade = video || !ehModalidade(formulario.modalidade) ? "nao" : formulario.modalidade;
+  const formato = formatoDaModalidade(modalidade, video);
   const todaEmpresa = video && formulario.todaEmpresa;
   if (video && !treinamento.linkVideoValidacao) erros.push("O cadastro desta vídeo aula não tem o link do vídeo. Peça à Gestão de Pessoas para incluir.");
 
@@ -384,7 +413,11 @@ export function montarAgendamento(entrada: {
     const inicio = brasiliaParaUtc(turma.data, turma.inicio);
     const fim = brasiliaParaUtc(turma.data, turma.fim);
     if (!inicio || !fim) erros.push(`${codigo}: informe a data e os horários de início e fim.`);
-    const sala = modalidade === "online" ? SALA_SO_ONLINE : turma.sala.trim();
+    const escolhida = modalidade === "online" ? SALA_SO_ONLINE : turma.sala.trim();
+    const daLista = entrada.salas ? salaDaLista(escolhida, entrada.salas) : undefined;
+    if (entrada.salas && modalidade !== "online" && escolhida && !daLista) erros.push(`${codigo}: escolha a sala na Lista de Salas.`);
+    const sala = daLista?.nome ?? escolhida;
+    const salaId = daLista?.id ?? (modalidade === "online" ? salaDaLista(SALA_SO_ONLINE, entrada.salas ?? [])?.id : undefined);
     if (sala.length > LIMITES_CADASTRO.sala) erros.push(`${codigo}: a sala aceita até 80 caracteres.`);
     return {
       codigo,
@@ -392,6 +425,7 @@ export function montarAgendamento(entrada: {
       fimUtc: fim ?? agoraUtc,
       modalidadeTeams: modalidade,
       ...(sala ? { sala } : {}),
+      ...(salaId ? { salaId } : {}),
       participantesEmails: emails,
     };
   });
@@ -471,7 +505,7 @@ export type TurmaFormularioUI = { codigo?: string; data: string; inicio: string;
 export type FormularioAgendamentoUI = Omit<FormularioAgendamento, "turmas"> & { turmas: TurmaFormularioUI[] };
 
 /** Agendamento gravado → valores iniciais do formulário de edição. */
-export function formularioDoAgendamento(agendamento: AgendamentoTreinamento, diretorio: readonly ProfissionalRef[]): FormularioAgendamentoUI {
+export function formularioDoAgendamento(agendamento: AgendamentoTreinamento, diretorio: readonly ProfissionalRef[], salas: readonly SalaOpcao[] = []): FormularioAgendamentoUI {
   const video = agendamento.formato === "Vídeo aula";
   const detalhes = agendamento.detalhes;
   return {
@@ -486,12 +520,13 @@ export function formularioDoAgendamento(agendamento: AgendamentoTreinamento, dir
     departamentosIds: [...(detalhes?.departamentosIds ?? [])],
     turmas: agendamento.turmas.map((turma) => {
       const campos = utcParaCamposBrasilia(turma.inicioUtc);
+      const salaLista = turma.salaId ? salas.find((s) => s.id === turma.salaId) : salaDaLista(turma.sala ?? "", salas);
       return {
         codigo: turma.codigo,
         data: video ? "" : campos.data,
         inicio: video ? "" : campos.hora,
         fim: video ? "" : utcParaCamposBrasilia(turma.fimUtc).hora,
-        sala: turma.modalidadeTeams === "online" ? "" : turma.sala ?? "",
+        sala: turma.modalidadeTeams === "online" ? "" : salas.length ? salaLista?.id ?? "" : turma.sala ?? "",
         participantes: turma.participantesEmails.map((email) => {
           const pessoa = pessoaPorEmail(diretorio, email);
           return { email: normalizarEmail(email), nome: pessoa?.nome ?? email, departamento: pessoa?.departamento ?? "" };
@@ -516,6 +551,7 @@ export function gerarTurmasEPresencas(entrada: {
 }): { turmas: TurmaPresenca[]; presencas: PresencaHistorico[] } {
   const { agendamento, diretorio, agoraUtc } = entrada;
   const video = agendamento.formato === "Vídeo aula";
+  const formatoDaTurma = (proposta: PropostaTurma): FormatoTreinamento => formatoDaModalidade(proposta.modalidadeTeams, video);
   const turmas: TurmaPresenca[] = [];
   const presencas: PresencaHistorico[] = [];
 
@@ -527,7 +563,7 @@ export function gerarTurmasEPresencas(entrada: {
       id: anterior?.id ?? entrada.novoId("tur"),
       agendamentoId: agendamento.id,
       codigoTurma: proposta.codigo,
-      formato: agendamento.formato,
+      formato: formatoDaTurma(proposta),
       ...(proposta.sala ? { sala: proposta.sala } : {}),
       ...(anterior?.linkReuniaoTeams ? { linkReuniaoTeams: anterior.linkReuniaoTeams } : {}),
       inicioUtc: proposta.inicioUtc,

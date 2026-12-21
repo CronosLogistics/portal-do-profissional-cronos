@@ -370,7 +370,7 @@ export function finalizarTurma(
   turmaId: string,
   agoraUtc: string,
 ): ResultadoFinalizacao {
-  if (!podeFinalizarTreinamento(perfil)) return { erro: "Só a Gestão de Pessoas finaliza turmas." };
+  if (!podeFinalizarTreinamento(perfil)) return { erro: "Só a Gestão de Pessoas ou administradores finalizam turmas." };
   const contexto = contextoDaTurma(dados, turmaId);
   if (!contexto) return { erro: "Turma não encontrada." };
   const { turma, agendamento, treinamento } = contexto;

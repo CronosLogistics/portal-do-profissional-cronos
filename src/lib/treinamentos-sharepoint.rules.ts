@@ -44,7 +44,11 @@ export type UsuariosSp = ReadonlyMap<string, PessoaSp>;
 export type CamposSp = Record<string, unknown>;
 
 export type ComplementoCadastro = { responsavelEmail?: string; setor?: string; materialApoioUrl?: string; instrutorNome?: string };
-export type ComplementoAgendamento = { fins?: Partial<Record<CodigoTurma, string>>; salas?: Partial<Record<CodigoTurma, string>> };
+export type ComplementoAgendamento = {
+  fins?: Partial<Record<CodigoTurma, string>>;
+  salas?: Partial<Record<CodigoTurma, string>>;
+  salaIds?: Partial<Record<CodigoTurma, string>>;
+};
 
 const texto = (valor: unknown): string => (typeof valor === "string" ? valor.trim() : "");
 const numero = (valor: unknown): number | null => {
@@ -260,16 +264,14 @@ export function agendamentoDoItem(
   const criadoEmUtc = instante(f["Created"]) ?? new Date(0).toISOString();
   const video = f["VideoAula"] === true || treinamento?.formato === "Vídeo aula";
   const precisaLink = texto(f["Online_x003f_"]);
-  const formato: FormatoTreinamento = video
-    ? "Vídeo aula"
-    : treinamento && treinamento.formato !== "Vídeo aula"
-      ? treinamento.formato
-      : precisaLink === "Só online" ? "Online (Teams)" : precisaLink === "Sim" ? "Híbrido" : "Presencial";
   const duracaoMs = Math.max(0.25, treinamento?.duracaoHoras ?? 1) * 3_600_000;
   // A modalidade escolhida no agendamento vale mais que o formato do cadastro.
   const modalidade: PropostaTurma["modalidadeTeams"] = video
     ? "nao"
-    : precisaLink === "Só online" ? "online" : precisaLink === "Sim" ? "hibrido" : precisaLink === "Não" ? "nao" : MODALIDADE[formato];
+    : precisaLink === "Só online" ? "online" : precisaLink === "Sim" ? "hibrido" : precisaLink === "Não" ? "nao" : MODALIDADE[treinamento?.formato ?? "Presencial"];
+  const formato: FormatoTreinamento = video
+    ? "Vídeo aula"
+    : modalidade === "online" ? "Online (Teams)" : modalidade === "hibrido" ? "Híbrido" : "Presencial";
 
   const turmas: PropostaTurma[] = [];
   for (const coluna of COLUNAS_TURMA) {
@@ -280,12 +282,14 @@ export function agendamentoDoItem(
     const inicioUtc = inicio ?? criadoEmUtc;
     const fimSalvo = complemento?.fins?.[coluna.codigo];
     const fimUtc = video ? inicioUtc : fimSalvo && fimSalvo > inicioUtc ? fimSalvo : new Date(new Date(inicioUtc).getTime() + duracaoMs).toISOString();
-    const sala = salas.get(idDe(f[`${coluna.sala}LookupId`])) ?? complemento?.salas?.[coluna.codigo];
+    const salaId = idDe(f[`${coluna.sala}LookupId`]) || complemento?.salaIds?.[coluna.codigo] || "";
+    const sala = (salaId ? salas.get(salaId) : undefined) ?? complemento?.salas?.[coluna.codigo];
     turmas.push({
       codigo: coluna.codigo,
       inicioUtc,
       fimUtc,
       ...(sala && !video ? { sala } : {}),
+      ...(salaId && !video ? { salaId } : {}),
       modalidadeTeams: modalidade,
       participantesEmails: [...new Set(participantes)],
     });
@@ -368,7 +372,8 @@ export function camposDoAgendamento(agendamento: AgendamentoTreinamento, titulo:
     campos[coluna.data] = turma && !video ? turma.inicioUtc : null;
     campos[`${coluna.pessoas}LookupId@odata.type`] = "Collection(Edm.Int32)";
     campos[`${coluna.pessoas}LookupId`] = (turma?.participantesEmails ?? []).map(idDaPessoa).filter((id): id is number => id !== undefined);
-    campos[`${coluna.sala}LookupId`] = turma?.sala ? resolver.idSala(turma.sala) ?? null : null;
+    const idSala = turma?.salaId && /^\d+$/.test(turma.salaId) ? Number(turma.salaId) : turma?.sala ? resolver.idSala(turma.sala) : undefined;
+    campos[`${coluna.sala}LookupId`] = idSala ?? null;
   }
   const d = agendamento.detalhes;
   if (d) {
@@ -392,11 +397,13 @@ export const CAMPOS_PADRAO_NOVO_AGENDAMENTO: CamposSp = {
 export function complementoDoAgendamento(agendamento: AgendamentoTreinamento): ComplementoAgendamento {
   const fins: Partial<Record<CodigoTurma, string>> = {};
   const salas: Partial<Record<CodigoTurma, string>> = {};
+  const salaIds: Partial<Record<CodigoTurma, string>> = {};
   for (const turma of agendamento.turmas) {
     fins[turma.codigo] = turma.fimUtc;
     if (turma.sala) salas[turma.codigo] = turma.sala;
+    if (turma.salaId) salaIds[turma.codigo] = turma.salaId;
   }
-  return { fins, salas };
+  return { fins, salas, salaIds };
 }
 
 // ---------------------------------------------------------------------------
@@ -601,7 +608,16 @@ export function montarTurmas(entrada: {
       const link = entrada.links[agendamento.id]?.[derivada.codigoTurma];
       const anexo = derivada.formato === "Vídeo aula" ? undefined : anexos.get(id);
       const origem = gravada ?? derivada;
-      let base: TurmaPresenca = { ...origem, id, statusLista: normalizarStatusLista(origem.statusLista), ...(link ? { linkReuniaoTeams: link } : {}) };
+      let base: TurmaPresenca = {
+        ...origem,
+        id,
+        formato: derivada.formato,
+        inicioUtc: derivada.inicioUtc,
+        fimUtc: derivada.fimUtc,
+        ...(derivada.sala ? { sala: derivada.sala } : {}),
+        statusLista: normalizarStatusLista(origem.statusLista),
+        ...(link ? { linkReuniaoTeams: link } : {}),
+      };
       if (anexo) {
         base = { ...base, anexoId: anexo.id, statusLista: anexo.status, ...(anexo.prazoParticipantesUtc ? { prazoConfirmacaoUtc: anexo.prazoParticipantesUtc } : {}) };
       } else if (agendamento.situacao === "Finalizado" && base.statusLista !== "Finalizado") {

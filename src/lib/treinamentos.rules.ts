@@ -349,7 +349,7 @@ export function podeAprovarCadastroEAgendamento(perfil: PerfilTreinamento): bool
 }
 
 export function podeFinalizarTreinamento(perfil: PerfilTreinamento): boolean {
-  return perfil.gestaoPessoas;
+  return perfil.gestaoPessoas || perfil.admin;
 }
 
 export function podeVerRespostasAvaliacao(perfil: PerfilTreinamento): boolean {

@@ -22,6 +22,7 @@ import type {
   PontuacaoSemestral,
   PresencaHistorico,
   DepartamentoOpcao,
+  SalaOpcao,
   ProfissionalRef,
   TreinamentoCatalogo,
   TurmaPresenca,
@@ -90,6 +91,11 @@ export async function diretorioProfissionais(): Promise<readonly ProfissionalRef
 export async function departamentosAgendamento(): Promise<readonly DepartamentoOpcao[]> {
   const nomes = [...new Set(Object.values(PESSOAS).map((p) => p.departamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return nomes.map((nome, i) => ({ id: String(i + 1), nome }));
+}
+
+export async function salasAgendamento(): Promise<readonly SalaOpcao[]> {
+  const { SALAS_DEMONSTRACAO } = await import("./treinamentos-cadastro.rules");
+  return SALAS_DEMONSTRACAO;
 }
 
 /**

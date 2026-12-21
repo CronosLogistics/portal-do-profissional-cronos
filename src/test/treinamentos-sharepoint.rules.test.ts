@@ -90,10 +90,15 @@ describe("listas do SharePoint → portal", () => {
   it("monta a turma com fim pela duração, sala e responsável", () => {
     const ag = agendamentoDoItem(item02, usuarios, treinamento, salas, undefined);
     expect(ag).toMatchObject({ id: "24", treinamentoId: "12", origem: "SharePoint", statusAprovacao: "Aprovado", situacao: "Finalizado", responsavelEmail: "lider@cronoslogistics.com.br" });
-    expect(ag.turmas).toEqual([{ codigo: "T1", inicioUtc: "2026-07-08T19:20:00.000Z", fimUtc: "2026-07-08T20:50:00.000Z", sala: "Auditório", modalidadeTeams: "nao", participantesEmails: ["eloah.cruz@cronoslogistics.com.br"] }]);
+    expect(ag.turmas).toEqual([{ codigo: "T1", inicioUtc: "2026-07-08T19:20:00.000Z", fimUtc: "2026-07-08T20:50:00.000Z", sala: "Auditório", salaId: "1", modalidadeTeams: "nao", participantesEmails: ["eloah.cruz@cronoslogistics.com.br"] }]);
     const comFim = agendamentoDoItem(item02, usuarios, treinamento, salas, { fins: { T1: "2026-07-08T21:00:00.000Z" } });
     expect(comFim.origem).toBe("Portal");
     expect(comFim.turmas[0]?.fimUtc).toBe("2026-07-08T21:00:00.000Z");
+  });
+
+  it("cadastro presencial agendado como só online vira turma Online (Teams)", () => {
+    const ag = agendamentoDoItem({ ...item02, fields: { ...item02.fields, Online_x003f_: "Só online" } }, usuarios, treinamento, salas, undefined);
+    expect(ag).toMatchObject({ formato: "Online (Teams)", turmas: [{ modalidadeTeams: "online" }] });
   });
 
   it("trata a linha de presença antiga contabilizada como validada e usa sempre o ID do agendamento", () => {
@@ -120,6 +125,9 @@ describe("listas do SharePoint → portal", () => {
     const aberto = { ...ag, situacao: "Agendado" as const };
     const gravada = { ...derivadas[0]!, statusLista: "Aguardando GP" as const, observacaoResponsavel: "ok" };
     expect(montarTurmas({ agendamentos: [aberto], links: {}, gravadas: [gravada], diretorio: [] })[0]).toMatchObject({ statusLista: "Aguardando GP", observacaoResponsavel: "ok" });
+    const gravadaPresencial = { ...gravada, formato: "Presencial" as const };
+    const online = { ...aberto, formato: "Online (Teams)" as const, turmas: [{ ...aberto.turmas[0]!, modalidadeTeams: "online" as const, sala: "Online – Microsoft Teams" }] };
+    expect(montarTurmas({ agendamentos: [online], links: {}, gravadas: [gravadaPresencial], diretorio: [] })[0]).toMatchObject({ formato: "Online (Teams)", sala: "Online – Microsoft Teams" });
     expect(montarTurmas({ agendamentos: [{ ...aberto, statusAprovacao: "Aguardando aprovação GP" }], links: {}, gravadas: [], diretorio: [] })).toEqual([]);
   });
 
@@ -175,6 +183,7 @@ describe("portal → listas do SharePoint", () => {
     expect(campos["Turma1LookupId"]).toEqual([117]);
     expect(campos["Turma1LookupId@odata.type"]).toBe("Collection(Edm.Int32)");
     expect(campos["Cason_x00e3_osejaonline_x002c_emLookupId"]).toBe(1);
+    expect(camposDoAgendamento({ ...ag, turmas: [{ ...ag.turmas[0]!, sala: "Sala sem cadastro", salaId: "8" }] }, "NC", resolver).campos["Cason_x00e3_osejaonline_x002c_emLookupId"]).toBe(8);
     expect(semCadastro).toEqual(["novo@cronoslogistics.com.br"]);
     const criacao = semVazios(campos);
     expect(criacao["_x0032__x00aa_TurmaLookupId"]).toBeUndefined();

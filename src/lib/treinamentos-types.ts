@@ -158,6 +158,8 @@ export type PropostaTurma = {
   inicioUtc: string;
   fimUtc: string;
   sala?: string;
+  /** ID do item na Lista de Salas do SharePoint. */
+  salaId?: string;
   /** Presencial: sem Teams. Híbrido e Online: exigem link de reunião do Teams. */
   modalidadeTeams: "nao" | "hibrido" | "online";
   participantesEmails: string[];
@@ -183,6 +185,8 @@ export type DetalhesAgendamento = {
 };
 
 export type DepartamentoOpcao = { id: string; nome: string };
+/** Item da Lista de Salas do SharePoint. */
+export type SalaOpcao = { id: string; nome: string };
 
 /** Lista 02 - Agendamento de Treinamentos. */
 export type AgendamentoTreinamento = {

@@ -34,7 +34,7 @@ const rotuloTurma = (turma: Pick<TurmaPresenca, "codigoTurma">) => `Turma ${turm
 const mesmoEmail = (a: string, b: string) => normalizarEmail(a) === normalizarEmail(b);
 
 /** Turma "Só online": depois da marcação do responsável vai direto para a GP, sem assinatura dos participantes. */
-export const turmaSoOnline = (turma: Pick<TurmaPresenca, "formato">) => turma.formato === "Online (Teams)";
+export const turmaSoOnline = (turma: Pick<TurmaPresenca, "formato" | "sala">) => turma.formato === "Online (Teams)" || turma.sala === "Online – Microsoft Teams";
 
 /**
  * Status da lista como as telas devem mostrar agora. Presencial e Teams seguem o Status do item em Anexos - Treinamento,

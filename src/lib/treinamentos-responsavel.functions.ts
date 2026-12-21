@@ -36,6 +36,7 @@ import {
   agoraUtc,
   dadosTreinamentos,
   departamentosAgendamento,
+  salasAgendamento,
   diretorioProfissionais,
   gravarAgendamento,
   gravarAvisos,
@@ -46,7 +47,7 @@ import {
 } from "./treinamentos-fonte";
 import { classificacaoParaSharePoint } from "./treinamentos-sharepoint.rules";
 import { menusTreinamento, podeCadastrarEAgendar } from "./treinamentos.rules";
-import type { DepartamentoOpcao, DetalhesCadastro, FormatoTreinamento, PerfilTreinamento, StatusAprovacaoAgendamento, StatusCadastroTreinamento } from "./treinamentos-types";
+import type { DepartamentoOpcao, DetalhesCadastro, FormatoTreinamento, PerfilTreinamento, SalaOpcao, StatusAprovacaoAgendamento, StatusCadastroTreinamento } from "./treinamentos-types";
 
 type Contexto = Parameters<typeof import("./treinamentos-contexto.server").carregarContextoTreinamentos>[0];
 
@@ -177,6 +178,7 @@ export const detalheCadastro = createServerFn({ method: "GET" })
 export type DadosFormularioAgendamento = {
   treinamentos: OpcaoTreinamento[];
   departamentos: readonly DepartamentoOpcao[];
+  salas: readonly SalaOpcao[];
   /** Nulo em um agendamento novo. */
   agendamento: {
     id: string;
@@ -201,7 +203,8 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
     const dados = await dadosTreinamentos();
     const opcoes = treinamentosAgendaveis(dados, ctx.perfil, ctx.email);
     const departamentos = await departamentosAgendamento();
-    if (!data.agendamentoId) return { treinamentos: opcoes, departamentos, agendamento: null };
+    const salas = await salasAgendamento();
+    if (!data.agendamentoId) return { treinamentos: opcoes, departamentos, salas, agendamento: null };
 
     const agendamento = dados.agendamentos.find((a) => a.id === data.agendamentoId);
     if (!agendamento || !podeVerAgendamento(ctx.perfil, ctx.email, agendamento.responsavelEmail)) return null;
@@ -211,6 +214,7 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
     return {
       treinamentos: [opcaoDoTreinamento(treinamento)],
       departamentos,
+      salas,
       agendamento: {
         id: agendamento.id,
         treinamentoTitulo: treinamento.titulo,
@@ -218,7 +222,7 @@ export const dadosFormularioAgendamento = createServerFn({ method: "GET" })
         status: agendamento.statusAprovacao,
         motivo: agendamento.motivoReprovacaoOuCancelamento ?? null,
         editavel: avaliarEdicaoAgendamento(ctx.perfil, ctx.email, agendamento, await agoraUtc()),
-        formulario: formularioDoAgendamento(agendamento, diretorio),
+        formulario: formularioDoAgendamento(agendamento, diretorio, salas),
       },
     };
   });
@@ -276,6 +280,7 @@ export const salvarAgendamento = createServerFn({ method: "POST" })
       ...(existente ? { existente } : {}),
       diretorio,
       departamentos: await departamentosAgendamento(),
+      salas: await salasAgendamento(),
       agoraUtc: agora,
       novoId: proximoId,
     });

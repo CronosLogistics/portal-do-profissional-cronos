@@ -7,6 +7,7 @@ import type {
   AvisoTreinamento,
   PresencaHistorico,
   DepartamentoOpcao,
+  SalaOpcao,
   ProfissionalRef,
   TreinamentoCatalogo,
   TurmaPresenca,
@@ -79,6 +80,11 @@ export async function diretorioProfissionais(): Promise<readonly ProfissionalRef
 /** Itens da lista Departamentos do SharePoint, para a coluna Departamentos do agendamento. */
 export async function departamentosAgendamento(): Promise<readonly DepartamentoOpcao[]> {
   return emDemonstracao() ? (await demo()).departamentosAgendamento() : (await real()).departamentosAgendamento();
+}
+
+/** Itens da Lista de Salas do SharePoint, para o agendamento gravar a sala pelo ID. */
+export async function salasAgendamento(): Promise<readonly SalaOpcao[]> {
+  return emDemonstracao() ? (await demo()).salasAgendamento() : (await real()).salasAgendamento();
 }
 
 /**
