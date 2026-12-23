@@ -139,6 +139,7 @@
 - [x] Tour de boas-vindas na primeira entrada.
 
 ## Montagem mensal do Cronos Insider
+- [x] Adicionar atualização de pessoas pelo SharePoint exclusiva de administradores, preservando conteúdo e fotos das pessoas mantidas; 45 testes aprovados, compilação OK e botão/confirmação/cancelamento verificados na sessão administrativa. Nenhuma edição real foi atualizada durante a verificação.
 - [x] Validar modelo, campos do SharePoint e decisões de calendário e saída.
 - [x] Apresentar plano para editor do RH e preparação mensal automática.
 - [x] Implementar editor do RH, fotos, prévia e publicação integrada aos avisos.

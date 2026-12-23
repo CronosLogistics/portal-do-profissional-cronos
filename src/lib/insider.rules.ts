@@ -35,6 +35,19 @@ export const conteudoInsiderSchema = z.object({
 });
 export type ConteudoInsider = z.infer<typeof conteudoInsiderSchema>;
 export type PessoaInsider = z.infer<typeof pessoaInsiderSchema>;
+/** Atualiza apenas as pessoas; fotos seguem a identidade da lista, nunca o nome. */
+export function atualizarPessoasInsider(conteudo: ConteudoInsider, profissionais: ProfissionalInsider[], mes: string): ConteudoInsider {
+  const novo = montarConteudoInsider(profissionais, mes);
+  const fotos = new Map<string, string>();
+  for (const pessoa of [...conteudo.aniversariantes, ...conteudo.tempoCasa]) {
+    if (pessoa.foto) fotos.set(pessoa.id, pessoa.foto);
+  }
+  const preservarFotos = (pessoas: PessoaInsider[], anteriores: PessoaInsider[]) => {
+    const fotosDaSecao = new Map(anteriores.map(p => [p.id, p.foto]));
+    return pessoas.map(p => ({ ...p, foto: fotosDaSecao.get(p.id) || fotos.get(p.id) || "" }));
+  };
+  return { ...conteudo, aniversariantes: preservarFotos(novo.aniversariantes, conteudo.aniversariantes), tempoCasa: preservarFotos(novo.tempoCasa, conteudo.tempoCasa) };
+}
 export function caminhosImagensInsider(conteudo: ConteudoInsider): string[] {
   return [...new Set([
     ...bannersInsider.map(([key]) => conteudo[key]),

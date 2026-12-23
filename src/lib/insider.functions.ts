@@ -3,6 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { caminhosImagensInsider, conteudoInsiderSchema, mesSchema } from "./insider.rules";
 
+export const atualizarPessoasEdicaoInsider = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ id: z.string().uuid(), revisao: z.number().int().positive(), titulo: z.string().trim().min(1).max(120), conteudo: conteudoInsiderSchema }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { atualizarPessoasEdicao } = await import("./insider-atualizacao.server");
+    return atualizarPessoasEdicao(context, data);
+  });
+
 export const prepararEdicaoInsider = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ mes: mesSchema }).parse(v))
   .handler(async ({ data, context }) => {
