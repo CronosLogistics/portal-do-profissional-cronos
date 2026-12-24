@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
+import type { PendenciaLoss, PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
 import { normalizarEmail, unirPendencias } from "./departamentos.rules";
 
 export type ListasQualidade = {
@@ -11,9 +11,10 @@ export type ListasQualidade = {
   planoAcaoSM: PendenciaNC[];
   nps: PendenciaNPS[];
   revisoes: PendenciaRevisao[];
+  loss: PendenciaLoss[];
 };
 type Resultado = { proprias: ListasQualidade; liderados: ListasQualidade; temLiderados?: boolean; erro: string | null };
-const listasVazias = (): ListasQualidade => ({ analiseNC: [], analiseNCMaior: [], planoAcao: [], analiseSM: [], planoAcaoSM: [], nps: [], revisoes: [] });
+const listasVazias = (): ListasQualidade => ({ analiseNC: [], analiseNCMaior: [], planoAcao: [], analiseSM: [], planoAcaoSM: [], nps: [], revisoes: [], loss: [] });
 const vazio = (erro: string | null): Resultado => ({ proprias: listasVazias(), liderados: listasVazias(), erro });
 
 /** Pendências da Qualidade: próprias do profissional logado e, separadamente, as dos liderados. */
@@ -28,7 +29,7 @@ export const minhasPendencias = createServerFn({ method: "GET" })
       const proprio = normalizarEmail(perfil.email);
       const outros = escopo.emails.filter((e) => e !== proprio);
       const { dadosAnaliseNC, titulosNC } = await import("@/lib/pendencias.server");
-      const { pendenciasDoUsuario, planosDoUsuario, npsDoUsuario, revisoesDoUsuario, LINK_PLANO_ACAO, LINK_PLANO_ACAO_SM } = await import("@/lib/pendencias.rules");
+      const { pendenciasDoUsuario, planosDoUsuario, npsDoUsuario, revisoesDoUsuario, lossDoUsuario, LINK_PLANO_ACAO, LINK_PLANO_ACAO_SM } = await import("@/lib/pendencias.rules");
       const d = await dadosAnaliseNC();
       const agora = new Date();
       const vaz = new Map<string, string>();
@@ -56,6 +57,7 @@ export const minhasPendencias = createServerFn({ method: "GET" })
         planoAcaoSM: planos(emails, d.itensPlanoSM, sms, LINK_PLANO_ACAO_SM),
         nps: unirPendencias(emails, email => npsDoUsuario(d.itensNPS, email, d.usuarios)),
         revisoes: unirPendencias(emails, email => revisoesDoUsuario(d.itensRevisoes, email, d.usuarios, agora, d.documentos)),
+        loss: unirPendencias(emails, email => lossDoUsuario(d.itensLoss, email, d.usuarios)),
       };
       const proprias = montar([proprio]);
       const equipe = montar(outros);

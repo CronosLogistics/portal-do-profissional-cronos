@@ -10,7 +10,7 @@ import { minhasPendencias, type ListasQualidade } from "@/lib/pendencias.functio
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { minhasPendenciasPessoas } from "@/lib/pendencias-pessoas.functions";
 import { LISTAS_PESSOAS, type TipoPendenciaPessoas, type PendenciaPessoas } from "@/lib/pendencias-pessoas.rules";
-import type { PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
+import type { PendenciaLoss, PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
 import { pendenciasKey, pendenciasPessoasKey } from "@/hooks/usePendencias";
 import { temPendencias } from "@/lib/pendencias-visibility";
 import { pendenciasFeriasQuery } from "@/lib/ferias-solicitacoes-query";
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/pendencias")({
 });
 
 type Modo = "proprias" | "liderados";
-const totalQualidade = (l?: ListasQualidade) => l ? l.analiseNC.length + l.analiseNCMaior.length + l.planoAcao.length + l.analiseSM.length + l.planoAcaoSM.length + l.nps.length + l.revisoes.length : 0;
+const totalQualidade = (l?: ListasQualidade) => l ? l.analiseNC.length + l.analiseNCMaior.length + l.planoAcao.length + l.analiseSM.length + l.planoAcaoSM.length + l.nps.length + l.revisoes.length + l.loss.length : 0;
 
 function PendenciasPage() {
   const me = useCurrentUser();
@@ -76,6 +76,7 @@ function Conteudo({ modo }: { modo: Modo }) {
   const planoSM = l?.planoAcaoSM ?? [];
   const nps = l?.nps ?? [];
   const revisoes = l?.revisoes ?? [];
+  const loss = l?.loss ?? [];
   const ferias = useQuery({ ...pendenciasFeriasQuery, queryKey: [...pendenciasFeriasQuery.queryKey, "pendencias", me.data?.id ?? ""], enabled: !!me.data?.id && modo === "proprias" });
   const aprovacoesFerias = modo === "proprias" ? ferias.data ?? [] : [];
 
@@ -109,7 +110,7 @@ function Conteudo({ modo }: { modo: Modo }) {
               </Accordion>
             </Grupo>
 
-            <Grupo titulo="RQ-00-02 - NC" totais={[analise.length, maior.length, plano.length]}>
+            <Grupo titulo="RQ-00-02 - NC" totais={[analise.length, maior.length, plano.length, loss.length]}>
               <Accordion type="multiple" className="rounded-lg border bg-card [&>div:last-child]:border-b-0">
                 <Secao valor="analise-nc" titulo="Análise" total={analise.length}>
                   <ListaNC itens={analise} />
@@ -117,8 +118,11 @@ function Conteudo({ modo }: { modo: Modo }) {
                 <Secao valor="analise-nc-maior" titulo="Análise Maior" total={maior.length}>
                   <ListaNC itens={maior} vazio="Nenhuma análise de NC maior pendente para você." />
                 </Secao>
-                <Secao valor="plano-acao" titulo="Plano de Ação" total={plano.length} ultimo>
+                <Secao valor="plano-acao" titulo="Plano de Ação" total={plano.length}>
                   <ListaNC itens={plano} vazio="Nenhum plano de ação pendente para você." colunaDias="Dias em atraso" />
+                </Secao>
+                <Secao valor="controle-loss" titulo="Controle de Loss" total={loss.length} ultimo>
+                  <ListaLoss itens={loss} />
                 </Secao>
               </Accordion>
             </Grupo>
@@ -135,7 +139,7 @@ function Conteudo({ modo }: { modo: Modo }) {
             </Grupo>
           </>
         )}
-        <PendenciasGestaoPessoas modo={modo} qualidadeVazia={q.isSuccess && !q.isFetching && !q.data.erro && !temPendencias(analise.length, maior.length, plano.length, sm.length, planoSM.length, nps.length, revisoes.length, aprovacoesFerias.length)} />
+        <PendenciasGestaoPessoas modo={modo} qualidadeVazia={q.isSuccess && !q.isFetching && !q.data.erro && !temPendencias(analise.length, maior.length, plano.length, sm.length, planoSM.length, nps.length, revisoes.length, loss.length, aprovacoesFerias.length)} />
       </div>
     </>
   );
@@ -265,6 +269,61 @@ function ListaRevisoes({ itens }: { itens: PendenciaRevisao[] }) {
         ))}</tbody>
       </table>
     </div>
+  );
+}
+
+const reais = (v: number | null) => v === null ? "-" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataHora = (v: string | null) => {
+  const d = v ? new Date(v) : null;
+  return d && Number.isFinite(d.getTime()) ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "-";
+};
+
+/** Cada registro mostra todas as colunas da lista CONTROLE DE LOSS, com os mesmos nomes do SharePoint. */
+function ListaLoss({ itens }: { itens: PendenciaLoss[] }) {
+  if (!itens.length) return <p className="py-4 text-center text-sm text-muted-foreground">Nenhum controle de loss pendente para você.</p>;
+  return (
+    <ul className="space-y-4 pb-2">
+      {itens.map((p) => {
+        const campos: [string, string][] = [
+          ["Responsável", p.responsavel || "-"],
+          ["Loss informado na NC", p.lossInformado || "-"],
+          ["Valor do loss (BRL)", reais(p.valorLossBRL)],
+          ["Ação para reversão", p.acaoReversao || "-"],
+          ["Forma de reversão", p.formaReversao || "-"],
+          ["Resultado da reversão", p.resultadoReversao || "-"],
+          ["Valor revertido", p.valorRevertido || "-"],
+          ["Valor que restou", p.valorRestante || "-"],
+          ["Valor revertido (BRL)", reais(p.valorRevertidoBRL)],
+          ["Observação", p.observacao || "-"],
+          ["Enviar para a Qualidade?", p.enviarQualidade ? "Sim" : "Não"],
+          ["A evidência e o valor estão de acordo? (Qualidade)", p.evidenciaDeAcordo || "-"],
+          ["Motivo da recusa (Qualidade)", p.motivoRecusa || "-"],
+          ["Data de abertura", dataHora(p.dataAbertura)],
+          ["Data de finalização", dataHora(p.dataFinalizacao)],
+          ["Anexos", p.anexos ? "Sim" : "Não"],
+        ];
+        return (
+          <li key={p.id} className="rounded-lg border p-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="min-w-0 text-base font-semibold text-foreground">NC {p.nc}</p>
+              <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{p.status}</span>
+              <span className="ml-auto flex flex-wrap items-center gap-4 text-sm">
+                {p.linkNc && <a href={p.linkNc} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Abrir NC <ExternalLink className="h-3.5 w-3.5 shrink-0" /></a>}
+                <a href={p.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Link para o item <ExternalLink className="h-3.5 w-3.5 shrink-0" /></a>
+              </span>
+            </div>
+            <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {campos.map(([rotulo, valor]) => (
+                <div key={rotulo} className="min-w-0">
+                  <dt className="text-xs uppercase text-muted-foreground">{rotulo}</dt>
+                  <dd className="break-words text-foreground">{valor}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

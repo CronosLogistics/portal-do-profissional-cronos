@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pendenciasDoUsuario, statusPorTempo, revisoesDoUsuario, textoSimples } from "@/lib/pendencias.rules";
+import { pendenciasDoUsuario, statusPorTempo, revisoesDoUsuario, textoSimples, lossDoUsuario } from "@/lib/pendencias.rules";
 
 const usuarios = new Map([["1", { email: "ana@cronos.com", nome: "Ana" }], ["2", { email: "bia@cronos.com", nome: "Bia" }]]);
 const agora = new Date("2026-10-30T12:00:00Z");
@@ -106,5 +106,29 @@ describe("NPS e Plano de ação SM", () => {
   it("Plano SM marcado como concluído não aparece", () => {
     const itens = [{ id: "p", fields: { Respons_x00e1_velLookupId: "2", GestorRespons_x00e1_velLookupId: "1", Status: "Não concluído", Conclu_x00ed_do_x003f_: true } }];
     expect(_planos(itens, "g@c.com", u, new Map(), new Date())).toEqual([]);
+  });
+});
+
+describe("Controle de Loss", () => {
+  const loss = (id: string, extra = {}) => ({ id, fields: { Title: "698/26", NCLookupId: "975", ResponsavelLookupId: "1", LossInformado: "USD 500,00", ValorLossBRL: 2830, AcaoReversao: "cobrar o cliente", FormaReversao: "Cobrança do cliente", EnviarQualidade: false, StatusLoss: "Pendente", DataAbertura: "2026-12-23T13:53:58Z", Attachments: true, ...extra } });
+  it("só o status Pendente vira pendência", () => {
+    const itens = [loss("1"), loss("2", { StatusLoss: "Em validação" }), loss("3", { StatusLoss: "Finalizada" }), loss("4", { StatusLoss: "Cancelada" }), loss("5", { StatusLoss: undefined })];
+    expect(lossDoUsuario(itens, "ana@cronos.com", usuarios).map(p => p.id)).toEqual(["1"]);
+  });
+  it("entrega a pendência somente a quem está na coluna Responsável", () => {
+    const itens = [loss("1"), loss("2", { ResponsavelLookupId: "2" }), loss("3", { ResponsavelLookupId: undefined })];
+    expect(lossDoUsuario(itens, "ANA@cronos.com", usuarios).map(p => p.id)).toEqual(["1"]);
+    expect(lossDoUsuario(itens, "bia@cronos.com", usuarios).map(p => p.id)).toEqual(["2"]);
+    expect(lossDoUsuario(itens, "", usuarios)).toEqual([]);
+  });
+  it("leva todas as colunas da lista e os links do item e da NC", () => {
+    const [p] = lossDoUsuario([loss("7", { ValorRevertidoBRL: 1698, Observacao: "parcial", EvidenciaDeAcordo: "Não", MotivoRecusa: "sem evidência", ResultadoReversao: "Revertido parcial", ValorRevertido: "USD 300,00", ValorRestante: "USD 200,00", DataFinalizacao: "2026-12-23T14:40:46Z" })], "ana@cronos.com", usuarios);
+    expect(p).toEqual({
+      id: "7", nc: "698/26", responsavel: "Ana", lossInformado: "USD 500,00", valorLossBRL: 2830, acaoReversao: "cobrar o cliente", formaReversao: "Cobrança do cliente",
+      valorRevertidoBRL: 1698, observacao: "parcial", enviarQualidade: false, evidenciaDeAcordo: "Não", motivoRecusa: "sem evidência", status: "Pendente",
+      dataAbertura: "2026-12-23T13:53:58Z", dataFinalizacao: "2026-12-23T14:40:46Z", resultadoReversao: "Revertido parcial", valorRevertido: "USD 300,00", valorRestante: "USD 200,00", anexos: true,
+      link: "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/ControleDeLoss/EditForm.aspx?ID=7",
+      linkNc: "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/RQ0002%20%20Controle%20de%20NC%20%20v2/DispForm.aspx?ID=975",
+    });
   });
 });

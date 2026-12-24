@@ -196,3 +196,72 @@ export function npsDoUsuario(itens: ItemAnaliseNC[], email: string, usuarios: Ma
       link: LINK_NPS + encodeURIComponent(i.id),
     }));
 }
+
+export const LINK_LOSS = "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/ControleDeLoss/EditForm.aspx?ID=";
+export const LINK_NC_CONTROLE = "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/RQ0002%20%20Controle%20de%20NC%20%20v2/DispForm.aspx?ID=";
+
+/** Todas as colunas da lista CONTROLE DE LOSS, na ordem do SharePoint. */
+export type PendenciaLoss = {
+  id: string;
+  nc: string;
+  linkNc: string | null;
+  responsavel: string;
+  lossInformado: string;
+  valorLossBRL: number | null;
+  acaoReversao: string;
+  formaReversao: string;
+  valorRevertidoBRL: number | null;
+  observacao: string;
+  enviarQualidade: boolean;
+  evidenciaDeAcordo: string;
+  motivoRecusa: string;
+  status: string;
+  dataAbertura: string | null;
+  dataFinalizacao: string | null;
+  resultadoReversao: string;
+  valorRevertido: string;
+  valorRestante: string;
+  anexos: boolean;
+  link: string;
+};
+
+/** Só o status Pendente vira pendência; Em validação, Finalizada e Cancelada ficam fora. */
+export const lossPendente = (status: unknown) => String(status ?? "").trim().toLowerCase() === "pendente";
+
+/** Registros de loss com status Pendente em que o e-mail do perfil é o Responsável. */
+export function lossDoUsuario(itens: ItemAnaliseNC[], email: string, usuarios: Map<string, { email: string; nome: string }>): PendenciaLoss[] {
+  const alvo = email.trim().toLowerCase();
+  if (!alvo) return [];
+  const numero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const data = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return itens.flatMap((i): PendenciaLoss[] => {
+    const f = i.fields;
+    if (!lossPendente(f["StatusLoss"])) return [];
+    const responsavel = usuarios.get(String(f["ResponsavelLookupId"] ?? ""));
+    if (!responsavel?.email || responsavel.email.trim().toLowerCase() !== alvo) return [];
+    const ncId = String(f.NCLookupId ?? "");
+    return [{
+      id: i.id,
+      nc: textoSimples(f["Title"]) || "-",
+      linkNc: ncId ? LINK_NC_CONTROLE + encodeURIComponent(ncId) : null,
+      responsavel: responsavel.nome,
+      lossInformado: textoSimples(f["LossInformado"]),
+      valorLossBRL: numero(f["ValorLossBRL"]),
+      acaoReversao: textoSimples(f["AcaoReversao"]),
+      formaReversao: textoSimples(f["FormaReversao"]),
+      valorRevertidoBRL: numero(f["ValorRevertidoBRL"]),
+      observacao: textoSimples(f["Observacao"]),
+      enviarQualidade: f["EnviarQualidade"] === true,
+      evidenciaDeAcordo: textoSimples(f["EvidenciaDeAcordo"]),
+      motivoRecusa: textoSimples(f["MotivoRecusa"]),
+      status: textoSimples(f["StatusLoss"]),
+      dataAbertura: data(f["DataAbertura"]),
+      dataFinalizacao: data(f["DataFinalizacao"]),
+      resultadoReversao: textoSimples(f["ResultadoReversao"]),
+      valorRevertido: textoSimples(f["ValorRevertido"]),
+      valorRestante: textoSimples(f["ValorRestante"]),
+      anexos: f["Attachments"] === true,
+      link: LINK_LOSS + encodeURIComponent(i.id),
+    }];
+  }).sort((a, b) => (a.dataAbertura ?? "").localeCompare(b.dataAbertura ?? ""));
+}
