@@ -278,52 +278,38 @@ const dataHora = (v: string | null) => {
   return d && Number.isFinite(d.getTime()) ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "-";
 };
 
-/** Cada registro mostra todas as colunas da lista CONTROLE DE LOSS, com os mesmos nomes do SharePoint. */
+/** Colunas da visualização de Controle de Loss informadas pela Qualidade. */
 function ListaLoss({ itens }: { itens: PendenciaLoss[] }) {
   if (!itens.length) return <p className="py-4 text-center text-sm text-muted-foreground">Nenhum controle de loss pendente para você.</p>;
   return (
-    <ul className="space-y-4 pb-2">
-      {itens.map((p) => {
-        const campos: [string, string][] = [
-          ["Responsável", p.responsavel || "-"],
-          ["Loss informado na NC", p.lossInformado || "-"],
-          ["Valor do loss (BRL)", reais(p.valorLossBRL)],
-          ["Ação para reversão", p.acaoReversao || "-"],
-          ["Forma de reversão", p.formaReversao || "-"],
-          ["Resultado da reversão", p.resultadoReversao || "-"],
-          ["Valor revertido", p.valorRevertido || "-"],
-          ["Valor que restou", p.valorRestante || "-"],
-          ["Valor revertido (BRL)", reais(p.valorRevertidoBRL)],
-          ["Observação", p.observacao || "-"],
-          ["Enviar para a Qualidade?", p.enviarQualidade ? "Sim" : "Não"],
-          ["A evidência e o valor estão de acordo? (Qualidade)", p.evidenciaDeAcordo || "-"],
-          ["Motivo da recusa (Qualidade)", p.motivoRecusa || "-"],
-          ["Data de abertura", dataHora(p.dataAbertura)],
-          ["Data de finalização", dataHora(p.dataFinalizacao)],
-          ["Anexos", p.anexos ? "Sim" : "Não"],
-        ];
-        return (
-          <li key={p.id} className="rounded-lg border p-4">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="min-w-0 text-base font-semibold text-foreground">NC {p.nc}</p>
-              <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{p.status}</span>
-              <span className="ml-auto flex flex-wrap items-center gap-4 text-sm">
-                {p.linkNc && <a href={p.linkNc} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Abrir NC <ExternalLink className="h-3.5 w-3.5 shrink-0" /></a>}
-                <a href={p.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Link para o item <ExternalLink className="h-3.5 w-3.5 shrink-0" /></a>
-              </span>
-            </div>
-            <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-              {campos.map(([rotulo, valor]) => (
-                <div key={rotulo} className="min-w-0">
-                  <dt className="text-xs uppercase text-muted-foreground">{rotulo}</dt>
-                  <dd className="break-words text-foreground">{valor}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="overflow-x-auto pb-2">
+      <table className="w-full text-sm" aria-label="Controle de Loss">
+        <thead>
+          <tr className="border-b text-left text-muted-foreground">
+            <th scope="col" className="px-3 py-2">Status</th>
+            <th scope="col" className="px-3 py-2">Abrir NC</th>
+            <th scope="col" className="px-3 py-2">Data de abertura</th>
+            <th scope="col" className="px-3 py-2">Responsável</th>
+            <th scope="col" className="px-3 py-2">Loss informado na NC</th>
+            <th scope="col" className="px-3 py-2">Valor do loss</th>
+          </tr>
+        </thead>
+        <tbody>
+          {itens.map((p) => (
+            <tr key={p.id} className="border-b last:border-b-0">
+              <td className="px-3 py-3"><span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{p.status}</span></td>
+              <td className="px-3 py-3">
+                {p.linkNc ? <a href={p.linkNc} target="_blank" rel="noopener noreferrer" aria-label={`Abrir NC ${p.nc}`} className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-primary hover:underline">NC {p.nc} <ExternalLink className="h-3.5 w-3.5 shrink-0" /></a> : <span>NC {p.nc}</span>}
+              </td>
+              <td className="whitespace-nowrap px-3 py-3">{dataHora(p.dataAbertura)}</td>
+              <td className="px-3 py-3">{p.responsavel || "-"}</td>
+              <td className="px-3 py-3">{p.lossInformado || "-"}</td>
+              <td className="whitespace-nowrap px-3 py-3">{reais(p.valorLossBRL)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
