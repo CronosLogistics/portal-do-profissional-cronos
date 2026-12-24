@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/pendencias")({
 });
 
 type Modo = "proprias" | "liderados";
-const totalQualidade = (l?: ListasQualidade) => l ? l.analiseNC.length + l.analiseNCMaior.length + l.planoAcao.length + l.analiseSM.length + l.planoAcaoSM.length + l.nps.length + l.revisoes.length + l.loss.length : 0;
+const totalQualidade = (l?: ListasQualidade) => l ? l.analiseNC.length + l.analiseNCMaior.length + l.planoAcao.length + l.analiseSM.length + l.planoAcaoSM.length + l.nps.length + l.revisoes.length + (l.loss?.length ?? 0) : 0;
 
 function PendenciasPage() {
   const me = useCurrentUser();

@@ -43,7 +43,7 @@ export function useTotalPendencias(userId: string | undefined) {
       q?.planoAcaoSM.length ?? 0,
       q?.nps.length ?? 0,
       q?.revisoes.length ?? 0,
-      q?.loss.length ?? 0,
+      q?.loss?.length ?? 0,
       ferias.data?.length ?? 0,
       ...tipos.map((tipo) => p?.listas[tipo]?.length ?? 0),
     );
