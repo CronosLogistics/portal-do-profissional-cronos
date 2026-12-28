@@ -60,7 +60,7 @@ function TicketsPage() {
   const salvar = useServerFn(salvarTicket);
   const [busca, setBusca] = useState("");
   const [responsavel, setResponsavel] = useState(TODOS);
-  const [mesa, setMesa] = useState(TODOS);
+  const [mesa, setMesa] = useState("BI e Inovação");
   const [aberto, setAberto] = useState<{ id: string; statusInicial?: string } | null>(null);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
