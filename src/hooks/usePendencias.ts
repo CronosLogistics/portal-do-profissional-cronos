@@ -36,16 +36,16 @@ export function useTotalPendencias(userId: string | undefined) {
     const p = pessoas.data;
     const tipos = Object.keys(LISTAS_PESSOAS) as TipoPendenciaPessoas[];
     return somarPendencias(
-      q?.analiseNC.length ?? 0,
-      q?.analiseNCMaior.length ?? 0,
-      q?.planoAcao.length ?? 0,
-      q?.analiseSM.length ?? 0,
-      q?.planoAcaoSM.length ?? 0,
-      q?.nps.length ?? 0,
-      q?.revisoes.length ?? 0,
+      q?.analiseNC?.length ?? 0,
+      q?.analiseNCMaior?.length ?? 0,
+      q?.planoAcao?.length ?? 0,
+      q?.analiseSM?.length ?? 0,
+      q?.planoAcaoSM?.length ?? 0,
+      q?.nps?.length ?? 0,
+      q?.revisoes?.length ?? 0,
       q?.loss?.length ?? 0,
       ferias.data?.length ?? 0,
-      ...tipos.map((tipo) => p?.listas[tipo]?.length ?? 0),
+      ...tipos.map((tipo) => p?.listas?.[tipo]?.length ?? 0),
     );
   }, [qualidade.data, pessoas.data, ferias.data]);
   const pronto = Boolean(userId) && !qualidade.isLoading && !pessoas.isLoading && (qualidade.isFetched || qualidade.isError) && (pessoas.isFetched || pessoas.isError);
