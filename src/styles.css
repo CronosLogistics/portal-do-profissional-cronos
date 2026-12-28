@@ -557,6 +557,21 @@
 .humor-meter[data-tone="desanimado"] { --meter-color: var(--humor-low); }
 .humor-meter[data-tone="estressado"] { --meter-color: var(--primary); }
 
+/* Kanban de tickets: quadro na altura útil, barra horizontal no fim da página. */
+.portal-shell:has(.tickets-page) { height: 100dvh; overflow: hidden; }
+.portal-workspace:has(.tickets-page) { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.portal-canvas:has(.tickets-page) { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.tickets-page { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 12px; padding: 16px 20px 0; }
+.tickets-board { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.tickets-board-inner { display: flex; align-items: stretch; gap: 12px; box-sizing: border-box; height: 100%; min-width: max-content; }
+.tickets-column { display: flex; width: 18rem; height: 100%; min-height: 0; flex-shrink: 0; flex-direction: column; }
+.tickets-column-cards { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 8px; overflow-x: hidden; overflow-y: auto; padding: 8px; }
+.ticket-descricao-html { line-height: 1.55; overflow-wrap: anywhere; }
+.ticket-descricao-html a { color: var(--primary); text-decoration: underline; }
+.ticket-descricao-html p { margin: 0 0 8px; }
+.ticket-descricao-html p:last-child { margin-bottom: 0; }
+@media (max-width: 767px) { .tickets-page { padding: 12px 8px 0; } }
+
 .portal-canvas .humor-dashboard h2 { font-size: 18px; line-height: 1.4; }
 .portal-canvas .humor-dashboard .humor-kpi h2 { font-size: 14px; }
 .humor-dashboard input[type="month"]::-webkit-calendar-picker-indicator { flex-shrink: 0; margin-left: 8px; }

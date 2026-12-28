@@ -1,11 +1,11 @@
-import { useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Lock, Mail, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { quadroTickets, salvarTicket } from "@/lib/tickets.functions";
-import { colunasDoQuadro, pendenciaParaStatus, statusEncerrado, type EdicaoTicket, type OpcoesTickets, type Ticket } from "@/lib/tickets.rules";
+import { colunasDoQuadro, estruturarDescricao, pendenciaParaStatus, statusEncerrado, type EdicaoTicket, type OpcoesTickets, type Ticket } from "@/lib/tickets.rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,9 +39,17 @@ export const Route = createFileRoute("/_authenticated/tickets")({
 });
 
 const normalizar = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+const curto = (v: string) => v.split("/")[0]?.trim() || v;
 const dataHora = (iso: string) => {
   const d = new Date(iso);
   return iso && !Number.isNaN(d.getTime()) ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+};
+const dataAbertura = (iso: string) => {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "-";
+  const data = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  return `${data} às ${hora}`;
 };
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
 const mensagemErro = (e: unknown) => (e instanceof Error && e.message ? e.message : "Não foi possível salvar o ticket.");
@@ -103,8 +111,8 @@ function TicketsPage() {
   };
 
   return (
-    <div className="space-y-4 p-4 md:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="tickets-page">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-primary">Tickets</h1>
           <p className="text-sm text-muted-foreground">Quadro ligado à lista de tickets do SharePoint. Arraste um cartão para mudar o status ou abra-o para editar.</p>
@@ -117,7 +125,7 @@ function TicketsPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por número, assunto ou pessoa" aria-label="Buscar tickets" className="pl-9" />
@@ -139,8 +147,8 @@ function TicketsPage() {
         </Select>
       </div>
 
-      <div className="overflow-x-auto pb-3">
-        <div className="flex min-w-max items-start gap-3">
+      <div className="tickets-board">
+        <div className="tickets-board-inner">
           {colunas.map((status) => {
             const encerrada = statusEncerrado(status);
             const daColuna = filtrados.filter((t) => t.status === status).sort((a, b) => (encerrada ? b.modificadoEm.localeCompare(a.modificadoEm) : b.criadoEm.localeCompare(a.criadoEm)));
@@ -153,13 +161,13 @@ function TicketsPage() {
                 onDragOver={(e) => { e.preventDefault(); setSobre(status); }}
                 onDragLeave={() => setSobre((s) => (s === status ? null : s))}
                 onDrop={(e) => soltar(status, e)}
-                className={`flex w-72 shrink-0 flex-col rounded-lg border bg-muted/40 transition-colors ${sobre === status ? "border-accent bg-accent/10" : ""}`}
+                className={`tickets-column rounded-lg border bg-muted/40 transition-colors ${sobre === status ? "border-accent bg-accent/10" : ""}`}
               >
-                <header className="flex items-center justify-between gap-2 border-b px-3 py-2">
+                <header className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
                   <h2 className="min-w-0 truncate text-sm font-semibold text-secondary">{status}</h2>
                   <Badge variant="secondary">{daColuna.length}</Badge>
                 </header>
-                <div className="flex max-h-[70vh] min-h-24 flex-col gap-2 overflow-y-auto p-2">
+                <div className="tickets-column-cards">
                   {visiveis.map((t) => (
                     <button
                       key={t.id}
@@ -172,7 +180,7 @@ function TicketsPage() {
                     >
                       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="font-semibold text-accent">{t.numero}</span>
-                        {t.prioridade && <span className="truncate">{t.prioridade.split("/")[0]?.trim()}</span>}
+                        {t.prioridade && <span className="truncate">{curto(t.prioridade)}</span>}
                       </div>
                       <p className="mt-1 line-clamp-3 text-sm font-medium text-foreground">{t.assunto}</p>
                       {t.mesa && <p className="mt-2 truncate text-xs text-muted-foreground">{t.mesa}</p>}
@@ -213,9 +221,9 @@ function Escolha({ id, rotulo, valor, opcoes, onChange, vazio }: { id: string; r
   const lista = valor && !opcoes.includes(valor) ? [valor, ...opcoes] : opcoes;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{rotulo}</Label>
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{rotulo}</Label>
       <Select value={valor || NENHUM} onValueChange={(v) => onChange(v === NENHUM ? "" : v)}>
-        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className="h-10 w-full bg-background"><SelectValue /></SelectTrigger>
         <SelectContent className="max-h-72">
           {vazio && <SelectItem value={NENHUM}>{vazio}</SelectItem>}
           {lista.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
@@ -223,6 +231,10 @@ function Escolha({ id, rotulo, valor, opcoes, onChange, vazio }: { id: string; r
       </Select>
     </div>
   );
+}
+
+function Selo({ children, className }: { children: ReactNode; className: string }) {
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
 
 function CartaoTicket({ ticket, opcoes, colunas, statusInicial, salvando, onFechar, onSalvar }: {
@@ -238,68 +250,115 @@ function CartaoTicket({ ticket, opcoes, colunas, statusInicial, salvando, onFech
   const pessoas = ticket.atribuidoId && !opcoes.pessoas.some((p) => p.id === ticket.atribuidoId)
     ? [{ id: ticket.atribuidoId, nome: ticket.atribuidoNome || "Responsável atual", email: "" }, ...opcoes.pessoas]
     : opcoes.pessoas;
+  const descricao = estruturarDescricao(ticket.descricaoHtml);
+  const prioridadeAlta = /alta|urgente|high/i.test(ticket.prioridade);
+  const dentroSla = /dentro/i.test(ticket.situacaoSla);
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !salvando) onFechar(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="text-primary">Ticket {ticket.numero}</DialogTitle>
-          <DialogDescription>
-            Aberto em {dataHora(ticket.criadoEm)}{ticket.setor ? ` · ${ticket.setor}` : ""}{ticket.prioridade ? ` · Prioridade ${ticket.prioridade}` : ""}{ticket.tipo ? ` · ${ticket.tipo}` : ""}{ticket.situacaoSla ? ` · ${ticket.situacaoSla}` : ""}
-          </DialogDescription>
+      <DialogContent className="flex max-h-[92vh] w-[min(1080px,96vw)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:rounded-xl [&>button]:text-primary">
+        <DialogHeader className="shrink-0 space-y-0 border-b px-6 py-4 pr-12 text-left">
+          <DialogTitle className="text-base font-semibold text-primary">
+            Ticket {ticket.numero}
+            <span className="font-normal text-muted-foreground">
+              {ticket.setor ? ` · ${ticket.setor}` : ""} · aberto em {dataAbertura(ticket.criadoEm)}
+            </span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">Detalhes do ticket {ticket.numero}. A descrição permanece somente leitura.</DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!erro) onSalvar({ ...f, atribuidoId: f.atribuidoId || null }); }}>
-          <div className="space-y-1.5">
-            <Label htmlFor="ticket-assunto">Assunto</Label>
-            <Input id="ticket-assunto" value={f.assunto} maxLength={255} onChange={(e) => campo("assunto")(e.target.value)} />
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">Descrição <span className="font-normal text-muted-foreground">(texto de quem abriu o ticket, não pode ser alterado)</span></p>
-            {ticket.descricaoHtml
-              ? <div className="max-h-64 overflow-y-auto rounded-md border bg-muted/40 p-3 text-sm [&_a]:text-accent [&_a]:underline [&_li]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_ul]:list-disc" dangerouslySetInnerHTML={{ __html: ticket.descricaoHtml }} />
-              : <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">Sem descrição.</p>}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Escolha id="ticket-status" rotulo="Status" valor={f.status} opcoes={colunas} onChange={campo("status")} />
+        <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); if (!erro) onSalvar({ ...f, atribuidoId: f.atribuidoId || null }); }}>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             <div className="space-y-1.5">
-              <Label htmlFor="ticket-atribuido">Atribuído a</Label>
-              <Select value={f.atribuidoId || NENHUM} onValueChange={(v) => campo("atribuidoId")(v === NENHUM ? "" : v)}>
-                <SelectTrigger id="ticket-atribuido" className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NENHUM}>Sem responsável</SelectItem>
-                  {pessoas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="ticket-assunto" className="text-xs font-medium text-muted-foreground">Assunto</Label>
+              <Textarea id="ticket-assunto" value={f.assunto} maxLength={255} rows={2} onChange={(e) => campo("assunto")(e.target.value)} className="min-h-[64px] resize-none text-sm font-semibold text-foreground" />
             </div>
-            <Escolha id="ticket-mesa" rotulo="Mesa de trabalho" valor={f.mesa} opcoes={opcoes.mesas} onChange={campo("mesa")} vazio="Não informada" />
-            <Escolha id="ticket-categoria" rotulo="Categoria" valor={f.categoria} opcoes={opcoes.categorias} onChange={campo("categoria")} vazio="Não informada" />
-            <Escolha id="ticket-category" rotulo="Category" valor={f.category} opcoes={opcoes.categories} onChange={campo("category")} vazio="Não informada" />
-          </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="ticket-solucao">Solução / Sugestão</Label>
-            <Textarea id="ticket-solucao" rows={5} value={f.solucao} onChange={(e) => campo("solucao")(e.target.value)} placeholder="Descreva o que foi feito ou qual era o problema." />
-            <p className="text-xs text-muted-foreground">Ao salvar, este texto vai para o campo Solução do SharePoint, que aciona o e-mail automático para quem abriu o ticket.</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="ticket-motivo">Motivo do Cancelamento</Label>
-            <Textarea id="ticket-motivo" rows={2} value={f.motivoCancelamento} onChange={(e) => campo("motivoCancelamento")(e.target.value)} />
-          </div>
-
-          {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
-
-          <DialogFooter className="gap-2 sm:justify-between">
-            <Button asChild variant="ghost" size="sm">
-              <a href={ticket.link} target="_blank" rel="noopener noreferrer"><ExternalLink /> Abrir no SharePoint</a>
-            </Button>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
-              <Button type="submit" disabled={salvando || !!erro}>{salvando ? "Salvando…" : "Salvar"}</Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {f.status && <Selo className="bg-sky-50 text-sky-700">{f.status}</Selo>}
+              {ticket.prioridade && (
+                <Selo className={prioridadeAlta ? "bg-orange-50 text-orange-700" : "bg-muted text-muted-foreground"}>
+                  {prioridadeAlta && <AlertTriangle className="size-3" />}
+                  {curto(ticket.prioridade)}
+                </Selo>
+              )}
+              {ticket.tipo && <Selo className="bg-violet-50 text-violet-700">{curto(ticket.tipo)}</Selo>}
+              {ticket.situacaoSla && (
+                <Selo className={dentroSla ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}>
+                  <span className={`size-1.5 rounded-full ${dentroSla ? "bg-emerald-500" : "bg-rose-500"}`} />
+                  {ticket.situacaoSla}
+                </Selo>
+              )}
+              {f.mesa && <Selo className="bg-sky-50 text-sky-800">{f.mesa}</Selo>}
             </div>
+
+            <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+              <div className="space-y-4">
+                <section className="rounded-lg bg-muted/50 p-4">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+                    Descrição
+                    <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><Lock className="size-3" /> somente leitura</span>
+                  </h3>
+                  {descricao.campos.length > 0 ? (
+                    <dl className="space-y-3">
+                      {descricao.campos.map((c) => (
+                        <div key={c.rotulo} className="grid gap-1 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+                          <dt className="text-sm font-semibold text-foreground">{c.rotulo}</dt>
+                          <dd className="text-sm text-foreground">{c.valor}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : ticket.descricaoHtml ? (
+                    <div className="ticket-descricao-html text-sm" dangerouslySetInnerHTML={{ __html: ticket.descricaoHtml }} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Sem descrição.</p>
+                  )}
+                  {descricao.campos.length > 0 && descricao.linkFalha && (
+                    <a href={descricao.linkFalha.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-primary underline">
+                      {descricao.linkFalha.texto} →
+                    </a>
+                  )}
+                </section>
+
+                <section className="rounded-xl border-2 border-primary bg-primary/5 p-4">
+                  <Label htmlFor="ticket-solucao" className="text-sm font-semibold text-foreground">Solução / Sugestão</Label>
+                  <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
+                    <Mail className="mt-0.5 size-3.5 shrink-0" />
+                    Ao salvar, o texto vai para o SharePoint e é enviado por e-mail a quem abriu o ticket.
+                  </p>
+                  <Textarea id="ticket-solucao" rows={4} value={f.solucao} onChange={(e) => campo("solucao")(e.target.value)} placeholder="Descreva o que foi feito ou qual era o problema." className="mt-3 bg-background" autoFocus={Boolean(statusInicial)} />
+                </section>
+              </div>
+
+              <aside className="space-y-3 rounded-lg bg-muted/60 p-4">
+                <h3 className="text-sm font-semibold text-foreground">Detalhes</h3>
+                <Escolha id="ticket-status" rotulo="Status" valor={f.status} opcoes={colunas} onChange={campo("status")} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="ticket-atribuido" className="text-xs font-medium text-muted-foreground">Atribuído a</Label>
+                  <Select value={f.atribuidoId || NENHUM} onValueChange={(v) => campo("atribuidoId")(v === NENHUM ? "" : v)}>
+                    <SelectTrigger id="ticket-atribuido" className="h-10 w-full bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NENHUM}>Sem responsável</SelectItem>
+                      {pessoas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Escolha id="ticket-mesa" rotulo="Mesa de trabalho" valor={f.mesa} opcoes={opcoes.mesas} onChange={campo("mesa")} vazio="Não informada" />
+                <Escolha id="ticket-categoria" rotulo="Categoria" valor={f.categoria} opcoes={opcoes.categorias} onChange={campo("categoria")} vazio="Não informada" />
+                <Escolha id="ticket-category" rotulo="Category" valor={f.category} opcoes={opcoes.categories} onChange={campo("category")} vazio="Não informada" />
+                <div className="space-y-1.5">
+                  <Label htmlFor="ticket-motivo" className="text-xs font-medium text-muted-foreground">Motivo do cancelamento</Label>
+                  <Textarea id="ticket-motivo" rows={2} value={f.motivoCancelamento} onChange={(e) => campo("motivoCancelamento")(e.target.value)} placeholder="Preencher se o status for Cancelado" className="min-h-[64px] bg-background" />
+                </div>
+              </aside>
+            </div>
+
+            {erro && <p role="alert" className="mt-3 text-sm text-destructive">{erro}</p>}
+          </div>
+
+          <DialogFooter className="shrink-0 gap-2 border-t px-6 py-4 sm:justify-end">
+            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+            <Button type="submit" disabled={salvando || !!erro}>{salvando ? "Salvando…" : "Salvar alterações"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

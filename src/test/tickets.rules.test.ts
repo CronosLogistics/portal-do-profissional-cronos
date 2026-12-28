@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
+import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
 
 const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
 const opcoes: OpcoesTickets = {
@@ -46,6 +46,23 @@ describe("Leitura do ticket", () => {
   });
   it("mantém os status oficiais como colunas e acrescenta status fora das opções", () => {
     expect(colunasDoQuadro(["Novo", "Concluído"], [{ status: "Novo" }, { status: "Em espera" }])).toEqual(["Novo", "Concluído", "Em espera"]);
+  });
+  it("estrutura a descrição de erro e isola o link da Central de Falhas", () => {
+    const html = limparDescricao('<p><strong>O que aconteceu:</strong> O fluxo tentou dar acesso.</p><p><strong>O que fazer:</strong> Abrir a execução.</p><p><strong>Fluxo:</strong> ONBOARDING</p><p><strong>Etapa que falhou:</strong> Permitir acesso</p><p><strong>Item:</strong> Item 65</p><p><a href="https://cronoslogisticscombr.sharepoint.com/sites/ITTeamGroup/falha">Ver o erro completo na Central de Falhas (acesso da equipe)</a></p>');
+    expect(estruturarDescricao(html)).toEqual({
+      campos: [
+        { rotulo: "O que aconteceu", valor: "O fluxo tentou dar acesso." },
+        { rotulo: "O que fazer", valor: "Abrir a execução." },
+        { rotulo: "Fluxo", valor: "ONBOARDING" },
+        { rotulo: "Etapa que falhou", valor: "Permitir acesso" },
+        { rotulo: "Item", valor: "65" },
+      ],
+      linkFalha: { href: "https://cronoslogisticscombr.sharepoint.com/sites/ITTeamGroup/falha", texto: "Ver o erro completo na Central de Falhas" },
+      texto: "O que aconteceu: O fluxo tentou dar acesso.\n\nO que fazer: Abrir a execução.\n\nFluxo: ONBOARDING\n\nEtapa que falhou: Permitir acesso\n\nItem: Item 65",
+    });
+  });
+  it("mantém descrição livre quando não há rótulos", () => {
+    expect(estruturarDescricao("<p>Preciso de acesso ao sistema.</p>")).toEqual({ campos: [], linkFalha: null, texto: "Preciso de acesso ao sistema." });
   });
 });
 

@@ -94,6 +94,49 @@ export function textoParaHtml(valor: string): string {
   return escapado.split(/\n{2,}/).map((p) => `<p>${p.replaceAll("\n", "<br>")}</p>`).join("");
 }
 
+export type CampoDescricao = { rotulo: string; valor: string };
+export type DescricaoEstruturada = {
+  campos: CampoDescricao[];
+  linkFalha: { href: string; texto: string } | null;
+  texto: string;
+};
+
+const ROTULO_DESCRICAO = /^([^:]{2,40}):\s*(.*)$/;
+
+function linkDaCentral(html: string): { href: string; texto: string } | null {
+  const re = /<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  for (const m of html.matchAll(re)) {
+    const texto = htmlParaTexto(m[2] ?? "");
+    if (/central de falhas/i.test(texto) || /central de falhas/i.test(m[1] ?? "")) {
+      return { href: m[1]!, texto: "Ver o erro completo na Central de Falhas" };
+    }
+  }
+  return null;
+}
+
+/** Separa a descrição de erro (rótulo: valor) do texto livre, sem alterar o HTML original. */
+export function estruturarDescricao(html: string): DescricaoEstruturada {
+  const linkFalha = linkDaCentral(html);
+  const texto = htmlParaTexto(html.replace(/<a\s[^>]*>[\s\S]*?<\/a>/gi, " "));
+  if (/<table/i.test(html)) return { campos: [], linkFalha, texto: htmlParaTexto(html) };
+  const campos: CampoDescricao[] = [];
+  for (const linha of texto.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
+    const m = linha.match(ROTULO_DESCRICAO);
+    if (m?.[1] && m[2] !== undefined) {
+      const rotulo = m[1].trim();
+      let valor = m[2].trim();
+      if (rotulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase() === "ITEM") valor = valor.replace(/^item\s+/i, "");
+      campos.push({ rotulo, valor });
+    } else if (campos.length) {
+      campos[campos.length - 1]!.valor = `${campos[campos.length - 1]!.valor} ${linha}`.trim();
+    } else {
+      return { campos: [], linkFalha, texto: htmlParaTexto(html) };
+    }
+  }
+  if (campos.length < 2) return { campos: [], linkFalha, texto: htmlParaTexto(html) };
+  return { campos, linkFalha, texto };
+}
+
 /** Descrição só para leitura: marcação permitida e links relativos apontando para o SharePoint. */
 export function limparDescricao(html: string): string {
   return sanitizeHtml(html, {
