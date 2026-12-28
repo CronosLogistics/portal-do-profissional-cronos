@@ -55,6 +55,14 @@ export type EdicaoTicket = Partial<{
   category: string;
 }>;
 
+/** O quadro não precisa do HTML extenso; ele é consultado ao abrir o cartão. */
+export type ResumoTicket = Omit<Ticket, "descricaoHtml">;
+
+export function resumirTicket(ticket: Ticket): ResumoTicket {
+  const { descricaoHtml: _descricaoHtml, ...resumo } = ticket;
+  return resumo;
+}
+
 export type ItemTicket = { id: string; fields?: Record<string, unknown> };
 export type ContextoTickets = { admin: boolean; departamento: string | null; userId?: string | null; email?: string | null };
 

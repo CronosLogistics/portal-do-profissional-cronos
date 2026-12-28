@@ -1,4 +1,4 @@
-import { CAMPOS_LEITURA, normalizarTicket, type ItemTicket, type OpcoesTickets, type PessoaTicket, type Ticket } from "./tickets.rules";
+import { CAMPOS_LEITURA, normalizarTicket, resumirTicket, type ItemTicket, type OpcoesTickets, type PessoaTicket, type Ticket, type ResumoTicket } from "./tickets.rules";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/microsoft_sharepoint";
 const SITE = "cronoslogisticscombr.sharepoint.com,fd940450-228b-4ce0-b55c-216ed61efc97,cbcbbfdd-3b8e-40ab-8d8b-a5b6282f198a";
@@ -43,10 +43,11 @@ let cacheItens: { em: number; itens: ItemTicket[] } | null = null;
 let cacheApoio: { em: number; pessoas: Map<string, PessoaTicket>; escolhas: Pick<OpcoesTickets, "status" | "mesas" | "categorias" | "categories"> } | null = null;
 
 const selecao = CAMPOS_LEITURA.join(",");
+const selecaoQuadro = CAMPOS_LEITURA.filter((campo) => campo !== "Description").join(",");
 
 async function itens(forcar = false): Promise<ItemTicket[]> {
   if (!forcar && cacheItens && Date.now() - cacheItens.em < CACHE_ITENS_MS) return cacheItens.itens;
-  const lidos = await lerTudo<ItemTicket>(`/sites/${SITE}/lists/${LISTA_TICKETS}/items?$select=id&$expand=fields($select=${selecao})&$top=999`);
+  const lidos = await lerTudo<ItemTicket>(`/sites/${SITE}/lists/${LISTA_TICKETS}/items?$select=id&$expand=fields($select=${selecaoQuadro})&$top=999`);
   cacheItens = { em: Date.now(), itens: lidos };
   return lidos;
 }
@@ -85,10 +86,10 @@ function pessoasAtribuiveis(lista: ItemTicket[], pessoas: Map<string, PessoaTick
   return [...ids].flatMap((id) => pessoas.get(id) ?? []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-export async function quadro(emailUsuario: string, forcar = false): Promise<{ tickets: Ticket[]; opcoes: OpcoesTickets; lidoEm: string }> {
+export async function quadro(emailUsuario: string, forcar = false): Promise<{ tickets: ResumoTicket[]; opcoes: OpcoesTickets; lidoEm: string }> {
   const [lista, base] = await Promise.all([itens(forcar), apoio()]);
   return {
-    tickets: lista.map((item) => normalizarTicket(item, base.pessoas)),
+    tickets: lista.map((item) => resumirTicket(normalizarTicket({ ...item, fields: { ...item.fields, Description: "" } }, base.pessoas))),
     opcoes: { ...base.escolhas, pessoas: pessoasAtribuiveis(lista, base.pessoas, emailUsuario) },
     lidoEm: new Date(cacheItens?.em ?? Date.now()).toISOString(),
   };

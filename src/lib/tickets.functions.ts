@@ -46,6 +46,19 @@ const edicaoSchema = z.object({
   category: z.string().max(255).optional(),
 });
 
+/** HTML completo apenas do cartão aberto, com a mesma autorização do quadro. */
+export const detalheTicket = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().regex(/^\d{1,9}$/) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const email = await emailAutorizado(context as unknown as Ctx);
+    if (email === null) throw new Error("Acesso restrito ao Administrativo e à Tecnologia.");
+    const { ticketAtual } = await import("./tickets.server");
+    const atual = await ticketAtual(data.id, email);
+    if (!atual) throw new Error("Ticket não encontrado no SharePoint.");
+    return atual.ticket;
+  });
+
 /** Grava no SharePoint só o que mudou no ticket; a Descrição não é aceita. */
 export const salvarTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

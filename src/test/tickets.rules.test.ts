@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
+import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, resumirTicket, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
 
 const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
 const opcoes: OpcoesTickets = {
@@ -32,6 +32,15 @@ describe("Acesso ao Kanban de tickets", () => {
 });
 
 describe("Leitura do ticket", () => {
+  it("retira apenas a descrição extensa do quadro, mantendo campos e todos os cartões", () => {
+    const completo = { ...ticket, descricaoHtml: "x".repeat(50_000) };
+    const quadro = Array.from({ length: 1648 }, (_, i) => resumirTicket({ ...completo, id: String(i) }));
+    expect(quadro).toHaveLength(1648);
+    expect(quadro[0]).not.toHaveProperty("descricaoHtml");
+    expect(quadro[0]).toMatchObject({ solucao: ticket.solucao, status: ticket.status, numero: ticket.numero });
+    expect(JSON.stringify(quadro).length).toBeLessThan(2_000_000);
+    expect(completo.descricaoHtml).toHaveLength(50_000);
+  });
   it("normaliza campos, responsável e solução em texto simples", () => {
     expect(ticket).toMatchObject({ id: "1716", numero: "#1716", status: "Novo", atribuidoId: "23", atribuidoNome: "Julia Solano", solucao: "Linha 1\nLinha 2", mesa: "Adm" });
   });

@@ -1,11 +1,11 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Lock, Mail, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { quadroTickets, salvarTicket } from "@/lib/tickets.functions";
-import { colunasDoQuadro, estruturarDescricao, pendenciaParaStatus, statusEncerrado, type EdicaoTicket, type OpcoesTickets, type Ticket } from "@/lib/tickets.rules";
+import { detalheTicket, quadroTickets, salvarTicket } from "@/lib/tickets.functions";
+import { colunasDoQuadro, estruturarDescricao, pendenciaParaStatus, resumirTicket, statusEncerrado, type EdicaoTicket, type OpcoesTickets, type Ticket } from "@/lib/tickets.rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -66,7 +66,7 @@ function TicketsPage() {
   const [sobre, setSobre] = useState<string | null>(null);
   const [expandidas, setExpandidas] = useState<string[]>([]);
 
-  const aplicar = (ticket: Ticket) => queryClient.setQueryData<Quadro>(CHAVE, (q) => (q ? { ...q, tickets: q.tickets.map((t) => (t.id === ticket.id ? ticket : t)) } : q));
+  const aplicar = (ticket: Ticket) => queryClient.setQueryData<Quadro>(CHAVE, (q) => (q ? { ...q, tickets: q.tickets.map((t) => (t.id === ticket.id ? resumirTicket(ticket) : t)) } : q));
 
   const mutacao = useMutation({
     mutationFn: (v: { id: string; edicao: EdicaoTicket }) => salvar({ data: v }),
@@ -202,9 +202,9 @@ function TicketsPage() {
       </div>
 
       {ticketAberto && aberto && (
-        <CartaoTicket
+        <CarregarCartaoTicket
           key={`${ticketAberto.id}-${aberto.statusInicial ?? ""}`}
-          ticket={ticketAberto}
+          id={ticketAberto.id}
           opcoes={data.opcoes}
           colunas={colunas}
           statusInicial={aberto.statusInicial}
@@ -214,6 +214,20 @@ function TicketsPage() {
         />
       )}
     </div>
+  );
+}
+
+function CarregarCartaoTicket({ id, ...props }: Omit<Parameters<typeof CartaoTicket>[0], "ticket"> & { id: string }) {
+  const consultar = useServerFn(detalheTicket);
+  const detalhe = useQuery({ queryKey: ["ticket-detalhe", id], queryFn: () => consultar({ data: { id } }), staleTime: 0, refetchOnWindowFocus: false });
+  if (detalhe.data) return <CartaoTicket ticket={detalhe.data} {...props} />;
+  return (
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) props.onFechar(); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Carregando ticket</DialogTitle><DialogDescription>A descrição completa é consultada ao abrir o cartão.</DialogDescription></DialogHeader>
+        {detalhe.isError ? <><p role="alert">Não foi possível carregar o ticket. Tente novamente.</p><Button onClick={() => void detalhe.refetch()}>Tentar novamente</Button></> : <p role="status">Carregando detalhes…</p>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
