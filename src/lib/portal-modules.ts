@@ -8,7 +8,7 @@ export type PortalRole = "admin" | "rh" | "funcionario";
 export type PortalNavGroup = "beneficios" | "feedbacks" | "avisos" | "formularios" | "documentos" | "relatorios" | "treinamentos" | "feriasAusencias";
 
 export type PortalModule = {
-  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/organograma" | "/calendario-2027" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/saldos-ferias" | "/solicitar-ausencia" | "/ponto" | "/relatorios-acessos" | "/relatorios-humor";
+  to: "/avisos" | "/ferias" | "/mural" | "/beneficios" | "/parceiros" | "/recompensas" | "/treinamentos/meus" | "/treinamentos/gerenciar" | "/treinamentos/gestao" | "/treinamentos/como-funciona" | "/formularios" | "/formularios-internos" | "/documentos" | "/feedback" | "/feedback-gestor" | "/pendencias" | "/inventario-brindes" | "/tickets" | "/organograma" | "/calendario-2027" | "/acessos-e-sistemas" | "/solicitar-ferias" | "/saldos-ferias" | "/solicitar-ausencia" | "/ponto" | "/relatorios-acessos" | "/relatorios-humor";
   label: string;
   /** Texto do item quando o módulo aparece como submenu. */
   menuLabel?: string;
@@ -53,6 +53,7 @@ export const PORTAL_MODULES: PortalModule[] = [
   { to: "/organograma", label: "DR-02-02: Organograma", group: "documentos" },
   { to: "/calendario-2027", label: "Calendário 2027", group: "documentos" },
   { to: "/inventario-brindes", label: "Inventário de Brindes (Comercial)", menuLabel: "Inventário de Brindes" },
+  { to: "/tickets", label: "Tickets (Kanban)", menuLabel: "Tickets" },
   { to: "/feedback", label: "Elogios", menuLabel: "Elogios", group: "feedbacks" },
   { to: "/feedback-gestor", label: "Feedback do gestor", group: "feedbacks" },
   { to: "/relatorios-acessos", label: "Relatórios de acesso", menuLabel: "Acessos ao Portal", group: "relatorios" },

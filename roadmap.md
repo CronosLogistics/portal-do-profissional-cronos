@@ -1,4 +1,7 @@
 # Atualização visual do Portal do Profissional
+## Kanban de tickets (SharePoint)
+- [x] Quadro por status, cartão com Descrição bloqueada e campos editáveis, gravação só do que mudou e acesso restrito a Administrativo, Tecnologia/TI e administradores.
+- [ ] Primeira gravação real em um ticket (mover ou salvar solução) para confirmar a permissão de escrita da conexão e o disparo das automações. Aguarda a usuária escolher um ticket de teste.
 ## Treinamentos no portal (conexão com o SharePoint)
 - [x] Liberar o menu Gestão de Pessoas para administradores e GP, mantendo demais profissionais fora da liberação temporária; 256 testes aprovados e painel/menu conferidos com administradora. Sessão pessoal de GP não exercitada; ações internas mantêm suas permissões específicas.
 - [x] Restringir temporariamente o novo módulo a administradores e Gestão de Pessoas no menu, nas páginas e nas consultas/gravações; automações continuam pendentes para adaptação posterior.

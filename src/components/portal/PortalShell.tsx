@@ -29,7 +29,8 @@ import { acessoSaldosFeriasQuery } from "@/lib/ferias-solicitacoes-query";
 import { cargoLiderancaPontoQuery } from "@/lib/ponto-consulta-query";
 import { deveCarregarEscopoPontoLiderados } from "@/lib/ponto-proprio-acesso";
 import { useQuery } from "@tanstack/react-query";
-import { Package } from "lucide-react";
+import { Kanban, Package } from "lucide-react";
+import { acessoTickets } from "@/lib/tickets.functions";
 import { acessoInventario } from "@/lib/inventario.functions";
 import { useOffice } from "@/components/clube/OfficeContext";
 import logo from "@/assets/cronos-full-logo.png.asset.json";
@@ -57,6 +58,7 @@ const moduleIcons: Record<PortalModule["to"], LucideIcon> = {
   "/feedback-gestor": MessageSquareHeart,
   "/pendencias": ListChecks,
   "/inventario-brindes": Package,
+  "/tickets": Kanban,
   "/organograma": FolderOpen,
   "/calendario-2027": CalendarDays,
   "/acessos-e-sistemas": MonitorUp,
@@ -215,9 +217,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const pendenciasTreinamento = usePendenciasTreinamento(usuarioTreinamentos);
   const roles = me.data?.roles ?? [];
   const inventario = useQuery({ queryKey: ["inventario-acesso", me.data?.id], queryFn: () => acessoInventario(), enabled: !!me.data?.id, staleTime: 5 * 60_000 });
+  const tickets = useQuery({ queryKey: ["tickets-acesso", me.data?.id], queryFn: () => acessoTickets(), enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const humor = useQuery({ queryKey: ["felizometro-acesso", me.data?.id], queryFn: acessoFelizometro, enabled: !!me.data?.id, staleTime: 5 * 60_000 });
   const saldosFerias = useQuery({ ...acessoSaldosFeriasQuery, queryKey: [...acessoSaldosFeriasQuery.queryKey, me.data?.id ?? ""], enabled: !!me.data?.id });
   const ocultar: PortalModule["to"][] = inventario.data?.permitido ? [] : ["/inventario-brindes"];
+  if (!tickets.data?.permitido) ocultar.push("/tickets");
   if (!saldosFerias.data?.liderados && !saldosFerias.data?.empresa && !saldosFerias.data?.acompanhamento) ocultar.push("/saldos-ferias");
   if (!me.data?.can("acessos.relatorios")) ocultar.push("/relatorios-acessos");
   if (!humor.data) ocultar.push("/relatorios-humor");

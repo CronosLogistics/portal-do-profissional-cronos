@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { CAMPO_TICKET, camposParaGravar, colunasDoQuadro, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
+
+const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
+const opcoes: OpcoesTickets = {
+  status: ["Novo", "Atendendo", "Concluído", "Cancelado"],
+  mesas: ["Adm", "BI e Inovação"],
+  categorias: ["Software - Instalar"],
+  categories: ["N/A"],
+  pessoas: [...pessoas.values()],
+};
+const item = { id: "1716", fields: { Title: "Erro no fluxo", Description: '<p>Veja <a href="/sites/ITTeamGroup/x">aqui</a><script>alert(1)</script></p>', Status: "Novo", Assignedto0LookupId: "23", Solu_x00e7__x00e3_o: "<div><p>Linha 1<br>Linha 2</p></div>", Assunto: "#1716", MesadeTrabalho: "Adm" } };
+const ticket = normalizarTicket(item, pessoas);
+
+describe("Acesso ao Kanban de tickets", () => {
+  it("libera Administrativo, Tecnologia, TI e administradores", () => {
+    expect(podeAcessarTickets({ admin: false, departamento: "ADMINISTRATIVO" })).toBe(true);
+    expect(podeAcessarTickets({ admin: false, departamento: "Tecnologia" })).toBe(true);
+    expect(podeAcessarTickets({ admin: false, departamento: "TI" })).toBe(true);
+    expect(podeAcessarTickets({ admin: true, departamento: null })).toBe(true);
+  });
+  it("bloqueia os demais setores e quem não tem setor", () => {
+    expect(podeAcessarTickets({ admin: false, departamento: "COMERCIAL SC" })).toBe(false);
+    expect(podeAcessarTickets({ admin: false, departamento: "ADMINISTRATIVO E GESTÃO DE PESSOAS" })).toBe(false);
+    expect(podeAcessarTickets({ admin: false, departamento: null })).toBe(false);
+  });
+});
+
+describe("Leitura do ticket", () => {
+  it("normaliza campos, responsável e solução em texto simples", () => {
+    expect(ticket).toMatchObject({ id: "1716", numero: "#1716", status: "Novo", atribuidoId: "23", atribuidoNome: "Julia Solano", solucao: "Linha 1\nLinha 2", mesa: "Adm" });
+  });
+  it("limpa a descrição e aponta links relativos para o SharePoint", () => {
+    expect(ticket.descricaoHtml).not.toContain("script");
+    expect(ticket.descricaoHtml).toContain('href="https://cronoslogisticscombr.sharepoint.com/sites/ITTeamGroup/x"');
+    expect(limparDescricao('<a href="javascript:alert(1)">x</a>')).not.toContain("javascript");
+  });
+  it("converte texto e HTML nos dois sentidos", () => {
+    expect(textoParaHtml("a <b>\nb\n\nc")).toBe("<p>a &lt;b&gt;<br>b</p><p>c</p>");
+    expect(htmlParaTexto(textoParaHtml("a <b>\nb\n\nc"))).toBe("a <b>\nb\n\nc");
+  });
+  it("mantém os status oficiais como colunas e acrescenta status fora das opções", () => {
+    expect(colunasDoQuadro(["Novo", "Concluído"], [{ status: "Novo" }, { status: "Em espera" }])).toEqual(["Novo", "Concluído", "Em espera"]);
+  });
+});
+
+describe("Gravação do ticket", () => {
+  it("envia só os campos alterados", () => {
+    expect(camposParaGravar(ticket, { status: "Atendendo", assunto: "Erro no fluxo", mesa: "Adm" }, opcoes)).toEqual({ [CAMPO_TICKET.status]: "Atendendo" });
+    expect(camposParaGravar(ticket, { status: "Novo", solucao: "Linha 1\nLinha 2" }, opcoes)).toEqual({});
+  });
+  it("grava a solução no campo do SharePoint que dispara a automação", () => {
+    expect(camposParaGravar(ticket, { solucao: "Reinstalado" }, opcoes)).toEqual({ Solu_x00e7__x00e3_o: "<p>Reinstalado</p>" });
+  });
+  it("nunca grava a Descrição", () => {
+    const campos = camposParaGravar(ticket, { descricao: "outra", status: "Atendendo" } as never, opcoes);
+    expect(Object.keys(campos)).toEqual([CAMPO_TICKET.status]);
+  });
+  it("grava responsável como número e permite limpar", () => {
+    const semResp = { ...ticket, atribuidoId: null };
+    expect(camposParaGravar(semResp, { atribuidoId: "23" }, opcoes)).toEqual({ [CAMPO_TICKET.atribuido]: 23 });
+    expect(camposParaGravar(ticket, { atribuidoId: null }, opcoes)).toEqual({ [CAMPO_TICKET.atribuido]: null });
+    expect(() => camposParaGravar(ticket, { atribuidoId: "999" }, opcoes)).toThrow("Responsável inválido");
+  });
+  it("recusa valores fora das opções da lista e assunto vazio", () => {
+    expect(() => camposParaGravar(ticket, { status: "Inventado" }, opcoes)).toThrow("não existe na lista");
+    expect(() => camposParaGravar(ticket, { mesa: "Outra" }, opcoes)).toThrow("não existe na lista");
+    expect(() => camposParaGravar(ticket, { assunto: "  " }, opcoes)).toThrow("obrigatório");
+    expect(camposParaGravar(ticket, { mesa: "" }, opcoes)).toEqual({ [CAMPO_TICKET.mesa]: null });
+  });
+  it("exige motivo para cancelar e solução para concluir", () => {
+    const semSolucao = { ...ticket, solucao: "" };
+    expect(() => camposParaGravar(ticket, { status: "Cancelado" }, opcoes)).toThrow("Motivo do Cancelamento");
+    expect(() => camposParaGravar(semSolucao, { status: "Concluído" }, opcoes)).toThrow("Solução / Sugestão");
+    expect(camposParaGravar(ticket, { status: "Cancelado", motivoCancelamento: "Duplicado" }, opcoes)).toEqual({ [CAMPO_TICKET.status]: "Cancelado", [CAMPO_TICKET.motivoCancelamento]: "Duplicado" });
+    expect(camposParaGravar(semSolucao, { status: "Concluído", solucao: "Feito" }, opcoes)).toEqual({ [CAMPO_TICKET.status]: "Concluído", [CAMPO_TICKET.solucao]: "<p>Feito</p>" });
+    expect(pendenciaParaStatus("Atendendo", { solucao: "", motivoCancelamento: "" })).toBeNull();
+  });
+});

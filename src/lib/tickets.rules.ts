@@ -1,0 +1,204 @@
+/** Regras puras do Kanban de tickets (lista "Listagem de Tickets" do site de TI no SharePoint). */
+import sanitizeHtml from "sanitize-html";
+
+export const ORIGEM_SHAREPOINT = "https://cronoslogisticscombr.sharepoint.com";
+export const LINK_LISTA_TICKETS = `${ORIGEM_SHAREPOINT}/sites/ITTeamGroup/Lists/Tquetes`;
+
+/** Nomes internos das colunas que o portal grava. A Descrição nunca entra aqui. */
+export const CAMPO_TICKET = {
+  assunto: "Title",
+  status: "Status",
+  atribuido: "Assignedto0LookupId",
+  solucao: "Solu_x00e7__x00e3_o",
+  motivoCancelamento: "MotivoCancelamento",
+  mesa: "MesadeTrabalho",
+  categoria: "Categoria_x002d_Sub",
+  category: "Category_x002d_Sub",
+} as const;
+
+export const CAMPOS_LEITURA = ["Title", "Description", "Status", "Assignedto0LookupId", "Solu_x00e7__x00e3_o", "MotivoCancelamento", "MesadeTrabalho", "Categoria_x002d_Sub", "Category_x002d_Sub", "Assunto", "Priori", "TipodeTicket", "SetordoSolicitante_", "Created", "Modified", "SLAEsperado", "Situa_x00e7__x00e3_o_x0020_do_x0"] as const;
+
+export type PessoaTicket = { id: string; nome: string; email: string };
+export type OpcoesTickets = { status: string[]; mesas: string[]; categorias: string[]; categories: string[]; pessoas: PessoaTicket[] };
+
+export type Ticket = {
+  id: string;
+  numero: string;
+  assunto: string;
+  descricaoHtml: string;
+  status: string;
+  atribuidoId: string | null;
+  atribuidoNome: string;
+  solucao: string;
+  motivoCancelamento: string;
+  mesa: string;
+  categoria: string;
+  category: string;
+  prioridade: string;
+  tipo: string;
+  setor: string;
+  criadoEm: string;
+  modificadoEm: string;
+  sla: string;
+  situacaoSla: string;
+  link: string;
+};
+
+export type EdicaoTicket = Partial<{
+  assunto: string;
+  status: string;
+  atribuidoId: string | null;
+  solucao: string;
+  motivoCancelamento: string;
+  mesa: string;
+  categoria: string;
+  category: string;
+}>;
+
+export type ItemTicket = { id: string; fields?: Record<string, unknown> };
+export type ContextoTickets = { admin: boolean; departamento: string | null };
+
+const norm = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+const SETORES_COM_ACESSO = ["ADMINISTRATIVO", "TECNOLOGIA", "TI"];
+
+/** Só Administrativo, Tecnologia/TI e administradores do sistema abrem o Kanban. */
+export function podeAcessarTickets(ctx: ContextoTickets): boolean {
+  return ctx.admin || SETORES_COM_ACESSO.includes(norm(ctx.departamento));
+}
+
+export const statusCancelado = (status: string) => norm(status) === "CANCELADO";
+export const statusConcluido = (status: string) => norm(status) === "CONCLUIDO";
+export const statusEncerrado = (status: string) => statusCancelado(status) || statusConcluido(status);
+
+const texto = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
+
+/** Texto simples a partir do HTML que o SharePoint guarda nos campos de texto formatado. */
+export function htmlParaTexto(html: string): string {
+  const comQuebras = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/<\/(div|li|h[1-6])>/gi, "\n");
+  const semTags = sanitizeHtml(comQuebras, { allowedTags: [], allowedAttributes: {} });
+  return semTags
+    .replace(/&nbsp;|\u00a0/g, " ").replace(/&#58;/g, ":").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** HTML seguro para gravar no campo de texto formatado, preservando as quebras de linha. */
+export function textoParaHtml(valor: string): string {
+  const escapado = valor.trim().replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  if (!escapado) return "";
+  return escapado.split(/\n{2,}/).map((p) => `<p>${p.replaceAll("\n", "<br>")}</p>`).join("");
+}
+
+/** Descrição só para leitura: marcação permitida e links relativos apontando para o SharePoint. */
+export function limparDescricao(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: ["p", "div", "br", "b", "strong", "i", "em", "u", "ul", "ol", "li", "a", "span", "table", "thead", "tbody", "tr", "td", "th", "h1", "h2", "h3", "h4", "blockquote", "pre"],
+    allowedAttributes: { a: ["href", "target", "rel"] },
+    allowedSchemes: ["https", "http", "mailto"],
+    allowProtocolRelative: false,
+    transformTags: {
+      a: (tagName, attribs) => {
+        const href = attribs["href"] ?? "";
+        const destino = href.startsWith("/") && !href.startsWith("//") ? `${ORIGEM_SHAREPOINT}${href}` : href;
+        return { tagName, attribs: { href: destino, target: "_blank", rel: "noopener noreferrer" } };
+      },
+    },
+  });
+}
+
+export function normalizarTicket(item: ItemTicket, pessoas: Map<string, PessoaTicket>): Ticket {
+  const f = item.fields ?? {};
+  const atribuidoId = texto(f["Assignedto0LookupId"]) || null;
+  return {
+    id: String(item.id),
+    numero: texto(f["Assunto"]) || `#${item.id}`,
+    assunto: texto(f["Title"]) || "(sem assunto)",
+    descricaoHtml: limparDescricao(texto(f["Description"])),
+    status: texto(f["Status"]),
+    atribuidoId,
+    atribuidoNome: atribuidoId ? (pessoas.get(atribuidoId)?.nome ?? "") : "",
+    solucao: htmlParaTexto(texto(f["Solu_x00e7__x00e3_o"])),
+    motivoCancelamento: texto(f["MotivoCancelamento"]),
+    mesa: texto(f["MesadeTrabalho"]),
+    categoria: texto(f["Categoria_x002d_Sub"]),
+    category: texto(f["Category_x002d_Sub"]),
+    prioridade: texto(f["Priori"]),
+    tipo: texto(f["TipodeTicket"]),
+    setor: texto(f["SetordoSolicitante_"]),
+    criadoEm: texto(f["Created"]),
+    modificadoEm: texto(f["Modified"]),
+    sla: texto(f["SLAEsperado"]),
+    situacaoSla: texto(f["Situa_x00e7__x00e3_o_x0020_do_x0"]),
+    link: `${LINK_LISTA_TICKETS}/DispForm.aspx?ID=${encodeURIComponent(String(item.id))}`,
+  };
+}
+
+/** Colunas do quadro: os status oficiais da lista, mais qualquer status em uso que não esteja nas opções. */
+export function colunasDoQuadro(statusOficiais: string[], tickets: Pick<Ticket, "status">[]): string[] {
+  const colunas = [...statusOficiais];
+  for (const t of tickets) if (t.status && !colunas.includes(t.status)) colunas.push(t.status);
+  return colunas;
+}
+
+/** O que falta preencher para o ticket poder ficar no status de destino. */
+export function pendenciaParaStatus(status: string, dados: { solucao: string; motivoCancelamento: string }): string | null {
+  if (statusConcluido(status) && !dados.solucao.trim()) return "Preencha a Solução / Sugestão para concluir o ticket.";
+  if (statusCancelado(status) && !dados.motivoCancelamento.trim()) return "Informe o Motivo do Cancelamento para cancelar o ticket.";
+  return null;
+}
+
+type ValorCampo = string | number | null;
+
+/**
+ * Compara a edição com o estado atual do SharePoint e devolve só os campos alterados.
+ * Valores fora das opções da lista são recusados; a Descrição nunca é gravada.
+ */
+export function camposParaGravar(atual: Ticket, edicao: EdicaoTicket, opcoes: OpcoesTickets): Record<string, ValorCampo> {
+  const campos: Record<string, ValorCampo> = {};
+  const escolha = (valor: string | undefined, anterior: string, lista: string[], campo: string, rotulo: string, obrigatorio = false) => {
+    if (valor === undefined) return;
+    const v = valor.trim();
+    if (v === anterior) return;
+    if (!v) {
+      if (obrigatorio) throw new Error(`${rotulo} é obrigatório.`);
+      campos[campo] = null;
+      return;
+    }
+    if (!lista.includes(v)) throw new Error(`${rotulo} inválido: "${v}" não existe na lista do SharePoint.`);
+    campos[campo] = v;
+  };
+
+  if (edicao.assunto !== undefined) {
+    const assunto = edicao.assunto.trim();
+    if (!assunto) throw new Error("O Assunto é obrigatório.");
+    if (assunto.length > 255) throw new Error("O Assunto aceita até 255 caracteres.");
+    if (assunto !== atual.assunto) campos[CAMPO_TICKET.assunto] = assunto;
+  }
+  escolha(edicao.status, atual.status, opcoes.status, CAMPO_TICKET.status, "Status", true);
+  escolha(edicao.mesa, atual.mesa, opcoes.mesas, CAMPO_TICKET.mesa, "Mesa de trabalho");
+  escolha(edicao.categoria, atual.categoria, opcoes.categorias, CAMPO_TICKET.categoria, "Categoria");
+  escolha(edicao.category, atual.category, opcoes.categories, CAMPO_TICKET.category, "Category");
+
+  if (edicao.atribuidoId !== undefined) {
+    const id = edicao.atribuidoId?.trim() || null;
+    if (id !== atual.atribuidoId) {
+      if (id === null) campos[CAMPO_TICKET.atribuido] = null;
+      else {
+        if (!/^\d+$/.test(id) || !opcoes.pessoas.some((p) => p.id === id)) throw new Error("Responsável inválido para este ticket.");
+        campos[CAMPO_TICKET.atribuido] = Number(id);
+      }
+    }
+  }
+  const solucao = edicao.solucao !== undefined ? edicao.solucao.trim() : atual.solucao;
+  if (solucao.length > 20_000) throw new Error("A Solução / Sugestão está longa demais.");
+  if (solucao !== atual.solucao) campos[CAMPO_TICKET.solucao] = textoParaHtml(solucao);
+  const motivo = edicao.motivoCancelamento !== undefined ? edicao.motivoCancelamento.trim() : atual.motivoCancelamento;
+  if (motivo.length > 5_000) throw new Error("O Motivo do Cancelamento está longo demais.");
+  if (motivo !== atual.motivoCancelamento) campos[CAMPO_TICKET.motivoCancelamento] = motivo || null;
+
+  const statusFinal = typeof campos[CAMPO_TICKET.status] === "string" ? String(campos[CAMPO_TICKET.status]) : atual.status;
+  if (statusFinal !== atual.status) {
+    const pendencia = pendenciaParaStatus(statusFinal, { solucao, motivoCancelamento: motivo });
+    if (pendencia) throw new Error(pendencia);
+  }
+  return campos;
+}

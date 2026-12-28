@@ -35,6 +35,7 @@ import { Route as AuthenticatedRelatoriosHumorRouteImport } from './routes/_auth
 import { Route as AuthenticatedSaldosFeriasRouteImport } from './routes/_authenticated/saldos-ferias'
 import { Route as AuthenticatedSolicitarAusenciaRouteImport } from './routes/_authenticated/solicitar-ausencia'
 import { Route as AuthenticatedSolicitarFeriasRouteImport } from './routes/_authenticated/solicitar-ferias'
+import { Route as AuthenticatedTicketsRouteImport } from './routes/_authenticated/tickets'
 import { Route as AuthenticatedTreinamentosRouteImport } from './routes/_authenticated/treinamentos'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminBeneficiosRouteImport } from './routes/_authenticated/admin.beneficios'
@@ -226,6 +227,11 @@ const AuthenticatedSolicitarFeriasRoute =
     path: '/solicitar-ferias',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTicketsRoute = AuthenticatedTicketsRouteImport.update({
+  id: '/tickets',
+  path: '/tickets',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTreinamentosRoute =
   AuthenticatedTreinamentosRouteImport.update({
     id: '/treinamentos',
@@ -541,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
+  '/tickets': typeof AuthenticatedTicketsRoute
   '/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
   '/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
   '/admin/historico': typeof AuthenticatedAdminHistoricoRoute
@@ -615,6 +622,7 @@ export interface FileRoutesByTo {
   '/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
+  '/tickets': typeof AuthenticatedTicketsRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
   '/admin/historico': typeof AuthenticatedAdminHistoricoRoute
@@ -689,6 +697,7 @@ export interface FileRoutesById {
   '/_authenticated/saldos-ferias': typeof AuthenticatedSaldosFeriasRoute
   '/_authenticated/solicitar-ausencia': typeof AuthenticatedSolicitarAusenciaRoute
   '/_authenticated/solicitar-ferias': typeof AuthenticatedSolicitarFeriasRoute
+  '/_authenticated/tickets': typeof AuthenticatedTicketsRoute
   '/_authenticated/treinamentos': typeof AuthenticatedTreinamentosRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/beneficios': typeof AuthenticatedAdminBeneficiosRoute
@@ -768,6 +777,7 @@ export interface FileRouteTypes {
     | '/saldos-ferias'
     | '/solicitar-ausencia'
     | '/solicitar-ferias'
+    | '/tickets'
     | '/treinamentos'
     | '/admin/beneficios'
     | '/admin/historico'
@@ -842,6 +852,7 @@ export interface FileRouteTypes {
     | '/saldos-ferias'
     | '/solicitar-ausencia'
     | '/solicitar-ferias'
+    | '/tickets'
     | '/'
     | '/admin/beneficios'
     | '/admin/historico'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/_authenticated/saldos-ferias'
     | '/_authenticated/solicitar-ausencia'
     | '/_authenticated/solicitar-ferias'
+    | '/_authenticated/tickets'
     | '/_authenticated/treinamentos'
     | '/_authenticated/'
     | '/_authenticated/admin/beneficios'
@@ -1162,6 +1174,13 @@ declare module '@tanstack/react-router' {
       path: '/solicitar-ferias'
       fullPath: '/solicitar-ferias'
       preLoaderRoute: typeof AuthenticatedSolicitarFeriasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tickets': {
+      id: '/_authenticated/tickets'
+      path: '/tickets'
+      fullPath: '/tickets'
+      preLoaderRoute: typeof AuthenticatedTicketsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/treinamentos': {
@@ -1680,6 +1699,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSaldosFeriasRoute: typeof AuthenticatedSaldosFeriasRoute
   AuthenticatedSolicitarAusenciaRoute: typeof AuthenticatedSolicitarAusenciaRoute
   AuthenticatedSolicitarFeriasRoute: typeof AuthenticatedSolicitarFeriasRoute
+  AuthenticatedTicketsRoute: typeof AuthenticatedTicketsRoute
   AuthenticatedTreinamentosRoute: typeof AuthenticatedTreinamentosRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedBeneficiosSlugRoute: typeof AuthenticatedBeneficiosSlugRoute
@@ -1714,6 +1734,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSaldosFeriasRoute: AuthenticatedSaldosFeriasRoute,
   AuthenticatedSolicitarAusenciaRoute: AuthenticatedSolicitarAusenciaRoute,
   AuthenticatedSolicitarFeriasRoute: AuthenticatedSolicitarFeriasRoute,
+  AuthenticatedTicketsRoute: AuthenticatedTicketsRoute,
   AuthenticatedTreinamentosRoute: AuthenticatedTreinamentosRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedBeneficiosSlugRoute: AuthenticatedBeneficiosSlugRoute,
