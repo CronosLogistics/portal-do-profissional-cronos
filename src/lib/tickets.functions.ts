@@ -12,7 +12,8 @@ async function emailAutorizado(ctx: Ctx): Promise<string | null> {
   const [adm, esc] = await Promise.all([ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" }), ctx.supabase.rpc("meu_escopo_departamento")]);
   if (adm.error || esc.error) throw new Error("Não foi possível verificar o acesso aos tickets.");
   const departamento = esc.data && typeof esc.data["departamento"] === "string" ? esc.data["departamento"] : null;
-  return podeAcessarTickets({ admin: adm.data === true, departamento }) ? String(eu.email ?? "") : null;
+  const email = typeof eu.email === "string" ? eu.email : null;
+  return podeAcessarTickets({ admin: adm.data === true, departamento, userId: ctx.userId, email }) ? String(eu.email ?? "") : null;
 }
 
 /** Define se o menu mostra o Kanban de tickets. */

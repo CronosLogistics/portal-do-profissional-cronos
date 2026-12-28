@@ -56,14 +56,20 @@ export type EdicaoTicket = Partial<{
 }>;
 
 export type ItemTicket = { id: string; fields?: Record<string, unknown> };
-export type ContextoTickets = { admin: boolean; departamento: string | null };
+export type ContextoTickets = { admin: boolean; departamento: string | null; userId?: string | null; email?: string | null };
 
 const norm = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
 const SETORES_COM_ACESSO = ["ADMINISTRATIVO", "TECNOLOGIA", "TI"];
+/** Contas nominais autorizadas fora dos setores exatos (Gabrielle Rossato). */
+export const IDS_COM_ACESSO_TICKETS = ["37894b67-ce27-4d09-a31c-5ac4190a8ae6"] as const;
+export const EMAILS_COM_ACESSO_TICKETS = ["gabrielle.rossato@cronoslogistics.com.br"] as const;
 
-/** Só Administrativo, Tecnologia/TI e administradores do sistema abrem o Kanban. */
+/** Só Administrativo, Tecnologia/TI, administradores do sistema e contas nominais autorizadas abrem o Kanban. */
 export function podeAcessarTickets(ctx: ContextoTickets): boolean {
-  return ctx.admin || SETORES_COM_ACESSO.includes(norm(ctx.departamento));
+  if (ctx.admin || SETORES_COM_ACESSO.includes(norm(ctx.departamento))) return true;
+  if (ctx.userId && (IDS_COM_ACESSO_TICKETS as readonly string[]).includes(ctx.userId)) return true;
+  const email = (ctx.email ?? "").trim().toLowerCase();
+  return email.length > 0 && (EMAILS_COM_ACESSO_TICKETS as readonly string[]).includes(email);
 }
 
 export const statusCancelado = (status: string) => norm(status) === "CANCELADO";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMPO_TICKET, camposParaGravar, colunasDoQuadro, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
+import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
 
 const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
 const opcoes: OpcoesTickets = {
@@ -18,6 +18,11 @@ describe("Acesso ao Kanban de tickets", () => {
     expect(podeAcessarTickets({ admin: false, departamento: "Tecnologia" })).toBe(true);
     expect(podeAcessarTickets({ admin: false, departamento: "TI" })).toBe(true);
     expect(podeAcessarTickets({ admin: true, departamento: null })).toBe(true);
+  });
+  it("libera Gabrielle Rossato por e-mail ou UUID nominal", () => {
+    expect(podeAcessarTickets({ admin: false, departamento: "ADMINISTRATIVO E GESTÃO DE PESSOAS", email: "gabrielle.rossato@cronoslogistics.com.br" })).toBe(true);
+    expect(podeAcessarTickets({ admin: false, departamento: "ADMINISTRATIVO E GESTÃO DE PESSOAS", email: " Gabrielle.Rossato@cronoslogistics.com.br " })).toBe(true);
+    expect(podeAcessarTickets({ admin: false, departamento: null, userId: IDS_COM_ACESSO_TICKETS[0] })).toBe(true);
   });
   it("bloqueia os demais setores e quem não tem setor", () => {
     expect(podeAcessarTickets({ admin: false, departamento: "COMERCIAL SC" })).toBe(false);
