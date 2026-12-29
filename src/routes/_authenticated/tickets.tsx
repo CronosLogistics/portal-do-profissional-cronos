@@ -57,7 +57,7 @@ const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
 const COR_PRIORIDADE: Record<NivelPrioridade, string> = {
   alta: "border border-red-300 bg-red-100 text-red-700",
-  media: "border border-yellow-400 bg-yellow-200 text-yellow-900",
+  media: "border border-yellow-300/80 bg-yellow-100/60 text-yellow-800",
   baixa: "border border-green-300 bg-green-100 text-green-800",
 };
 const corPrioridade = (prioridade: string) => {
