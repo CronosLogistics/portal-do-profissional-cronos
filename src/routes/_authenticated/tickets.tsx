@@ -2,10 +2,10 @@ import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Lock, Mail, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Lock, Mail, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { detalheTicket, quadroTickets, salvarTicket } from "@/lib/tickets.functions";
-import { colunasDoQuadro, estruturarDescricao, pendenciaParaStatus, resumirTicket, statusEncerrado, type EdicaoTicket, type OpcoesTickets, type Ticket } from "@/lib/tickets.rules";
+import { abertoNoIntervalo, colunasDoQuadro, diaBrasil, estruturarDescricao, intervaloDoPeriodo, nivelPrioridade, pendenciaParaStatus, resumirTicket, somarDias, statusEncerrado, type EdicaoTicket, type NivelPrioridade, type OpcoesTickets, type PeriodoTickets, type Ticket } from "@/lib/tickets.rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,6 +53,17 @@ const dataAbertura = (iso: string) => {
 };
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
 const mensagemErro = (e: unknown) => (e instanceof Error && e.message ? e.message : "Não foi possível salvar o ticket.");
+const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+
+const COR_PRIORIDADE: Record<NivelPrioridade, string> = {
+  alta: "border border-red-300 bg-red-100 text-red-700",
+  media: "border border-yellow-400 bg-yellow-200 text-yellow-900",
+  baixa: "border border-green-300 bg-green-100 text-green-800",
+};
+const corPrioridade = (prioridade: string) => {
+  const nivel = nivelPrioridade(prioridade);
+  return nivel ? COR_PRIORIDADE[nivel] : "bg-muted text-muted-foreground";
+};
 
 function TicketsPage() {
   const { data, isFetching, refetch } = useSuspenseQuery(quadroQuery);
@@ -61,6 +72,8 @@ function TicketsPage() {
   const [busca, setBusca] = useState("");
   const [responsavel, setResponsavel] = useState(TODOS);
   const [mesa, setMesa] = useState("BI e Inovação");
+  const [periodo, setPeriodo] = useState<PeriodoTickets>("todos");
+  const [dia, setDia] = useState(() => diaBrasil(new Date()));
   const [aberto, setAberto] = useState<{ id: string; statusInicial?: string } | null>(null);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -89,11 +102,14 @@ function TicketsPage() {
   });
 
   const termo = normalizar(busca.trim());
+  const intervalo = useMemo(() => intervaloDoPeriodo(periodo, dia), [periodo, dia]);
+  const passo = periodo === "semana" ? 7 : 1;
   const filtrados = useMemo(() => data.tickets.filter((t) =>
     (responsavel === TODOS || (responsavel === NENHUM ? !t.atribuidoId : t.atribuidoId === responsavel)) &&
     (mesa === TODOS || t.mesa === mesa) &&
+    abertoNoIntervalo(t.criadoEm, intervalo) &&
     (!termo || normalizar(`${t.numero} ${t.assunto} ${t.atribuidoNome} ${t.categoria} ${t.setor}`).includes(termo)),
-  ), [data.tickets, responsavel, mesa, termo]);
+  ), [data.tickets, responsavel, mesa, intervalo, termo]);
 
   const colunas = useMemo(() => colunasDoQuadro(data.opcoes.status, data.tickets), [data.opcoes.status, data.tickets]);
   const ticketAberto = aberto ? data.tickets.find((t) => t.id === aberto.id) : undefined;
@@ -125,8 +141,8 @@ function TicketsPage() {
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:max-w-xs">
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="relative col-span-2 w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por número, assunto ou pessoa" aria-label="Buscar tickets" className="pl-9" />
         </div>
@@ -145,6 +161,31 @@ function TicketsPage() {
             {data.opcoes.mesas.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
           </SelectContent>
         </Select>
+        <div className="col-span-2 flex flex-wrap items-center gap-1.5">
+          <Select value={periodo} onValueChange={(v) => setPeriodo(v as PeriodoTickets)}>
+            <SelectTrigger className={intervalo ? "w-full sm:w-28" : "w-full sm:w-44"} aria-label="Filtrar por data de abertura" title="Data de abertura do ticket"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todas as datas</SelectItem>
+              <SelectItem value="dia">Dia</SelectItem>
+              <SelectItem value="semana">Semana</SelectItem>
+            </SelectContent>
+          </Select>
+          {intervalo && (
+            <>
+              <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={periodo === "semana" ? "Semana anterior" : "Dia anterior"} onClick={() => setDia((d) => somarDias(d, -passo))}><ChevronLeft /></Button>
+              <Input
+                type="date"
+                value={dia}
+                onChange={(e) => { if (intervaloDoPeriodo(periodo, e.target.value)) setDia(e.target.value); }}
+                aria-label={periodo === "semana" ? "Escolher um dia da semana" : "Escolher o dia"}
+                title="Data de abertura do ticket"
+                className="w-40 px-2"
+              />
+              <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={periodo === "semana" ? "Próxima semana" : "Próximo dia"} onClick={() => setDia((d) => somarDias(d, passo))}><ChevronRight /></Button>
+              {periodo === "semana" && <span className="text-xs text-muted-foreground" aria-live="polite">{diaCurto(intervalo.inicio)} a {diaCurto(intervalo.fim)}</span>}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="tickets-board">
@@ -180,7 +221,7 @@ function TicketsPage() {
                     >
                       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="font-semibold text-accent">{t.numero}</span>
-                        {t.prioridade && <span className="truncate">{curto(t.prioridade)}</span>}
+                        {t.prioridade && <span className={`truncate rounded-full px-2 py-0.5 font-semibold ${corPrioridade(t.prioridade)}`}>{curto(t.prioridade)}</span>}
                       </div>
                       <p className="mt-1 line-clamp-3 text-sm font-medium text-foreground">{t.assunto}</p>
                       {t.mesa && <p className="mt-2 truncate text-xs text-muted-foreground">{t.mesa}</p>}
@@ -265,7 +306,7 @@ function CartaoTicket({ ticket, opcoes, colunas, statusInicial, salvando, onFech
     ? [{ id: ticket.atribuidoId, nome: ticket.atribuidoNome || "Responsável atual", email: "" }, ...opcoes.pessoas]
     : opcoes.pessoas;
   const descricao = estruturarDescricao(ticket.descricaoHtml);
-  const prioridadeAlta = /alta|urgente|high/i.test(ticket.prioridade);
+  const prioridadeAlta = nivelPrioridade(ticket.prioridade) === "alta";
   const dentroSla = /dentro/i.test(ticket.situacaoSla);
 
   return (
@@ -291,7 +332,7 @@ function CartaoTicket({ ticket, opcoes, colunas, statusInicial, salvando, onFech
             <div className="mt-3 flex flex-wrap gap-2">
               {f.status && <Selo className="bg-sky-50 text-sky-700">{f.status}</Selo>}
               {ticket.prioridade && (
-                <Selo className={prioridadeAlta ? "bg-orange-50 text-orange-700" : "bg-muted text-muted-foreground"}>
+                <Selo className={corPrioridade(ticket.prioridade)}>
                   {prioridadeAlta && <AlertTriangle className="size-3" />}
                   {curto(ticket.prioridade)}
                 </Selo>

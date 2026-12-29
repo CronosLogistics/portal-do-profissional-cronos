@@ -196,6 +196,58 @@ export function colunasDoQuadro(statusOficiais: string[], tickets: Pick<Ticket, 
   return colunas;
 }
 
+export type NivelPrioridade = "alta" | "media" | "baixa";
+
+/** Nível da prioridade vinda do SharePoint (ex.: "Alto/ High"). */
+export function nivelPrioridade(prioridade: string): NivelPrioridade | null {
+  const v = norm(prioridade);
+  if (/\b(ALTO|ALTA|HIGH|URGENTE|URGENT|CRITICO|CRITICA|CRITICAL)\b/.test(v)) return "alta";
+  if (/\b(MEDIO|MEDIA|MEDIUM|NORMAL|MODERADO|MODERADA)\b/.test(v)) return "media";
+  if (/\b(BAIXO|BAIXA|LOW)\b/.test(v)) return "baixa";
+  return null;
+}
+
+export type PeriodoTickets = "todos" | "dia" | "semana";
+
+const formatoDiaBrasil = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Dia civil de Brasília (AAAA-MM-DD) de um instante; vazio quando a data é inválida. */
+export function diaBrasil(instante: string | Date): string {
+  const d = typeof instante === "string" ? new Date(instante) : instante;
+  if (instante === "" || Number.isNaN(d.getTime())) return "";
+  const partes = Object.fromEntries(formatoDiaBrasil.formatToParts(d).map((p) => [p.type, p.value]));
+  return `${partes["year"]}-${partes["month"]}-${partes["day"]}`;
+}
+
+const diaUtc = (dia: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return null;
+  const d = new Date(`${dia}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dia ? null : d;
+};
+
+export function somarDias(dia: string, quantidade: number): string {
+  const d = diaUtc(dia);
+  if (!d) return dia;
+  d.setUTCDate(d.getUTCDate() + quantidade);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Intervalo inclusivo do filtro: o próprio dia ou a semana de segunda a domingo que o contém. */
+export function intervaloDoPeriodo(periodo: PeriodoTickets, dia: string): { inicio: string; fim: string } | null {
+  const d = diaUtc(dia);
+  if (periodo === "todos" || !d) return null;
+  if (periodo === "dia") return { inicio: dia, fim: dia };
+  const inicio = somarDias(dia, -((d.getUTCDay() + 6) % 7));
+  return { inicio, fim: somarDias(inicio, 6) };
+}
+
+/** O ticket foi aberto dentro do intervalo, considerando o dia de Brasília. */
+export function abertoNoIntervalo(criadoEm: string, intervalo: { inicio: string; fim: string } | null): boolean {
+  if (!intervalo) return true;
+  const dia = diaBrasil(criadoEm);
+  return dia !== "" && dia >= intervalo.inicio && dia <= intervalo.fim;
+}
+
 /** O que falta preencher para o ticket poder ficar no status de destino. */
 export function pendenciaParaStatus(status: string, dados: { solucao: string; motivoCancelamento: string }): string | null {
   if (statusConcluido(status) && !dados.solucao.trim()) return "Preencha a Solução / Sugestão para concluir o ticket.";

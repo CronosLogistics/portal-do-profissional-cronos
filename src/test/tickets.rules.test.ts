@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, resumirTicket, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
+import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, abertoNoIntervalo, diaBrasil, intervaloDoPeriodo, nivelPrioridade, somarDias, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, resumirTicket, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
 
 const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
 const opcoes: OpcoesTickets = {
@@ -72,6 +72,38 @@ describe("Leitura do ticket", () => {
   });
   it("mantém descrição livre quando não há rótulos", () => {
     expect(estruturarDescricao("<p>Preciso de acesso ao sistema.</p>")).toEqual({ campos: [], linkFalha: null, texto: "Preciso de acesso ao sistema." });
+  });
+});
+
+describe("Prioridade e filtro de data", () => {
+  it("reconhece os níveis de prioridade", () => {
+    expect(nivelPrioridade("Alto/ High")).toBe("alta");
+    expect(nivelPrioridade("Alta")).toBe("alta");
+    expect(nivelPrioridade("Médio/ Medium")).toBe("media");
+    expect(nivelPrioridade("Média")).toBe("media");
+    expect(nivelPrioridade("Baixo/ Low")).toBe("baixa");
+    expect(nivelPrioridade("Baixa")).toBe("baixa");
+    expect(nivelPrioridade("Outro")).toBeNull();
+  });
+  it("usa o dia de Brasília da abertura", () => {
+    expect(diaBrasil("2026-12-29T02:59:00Z")).toBe("2026-12-28");
+    expect(diaBrasil("2026-12-29T03:00:00Z")).toBe("2026-12-29");
+    expect(diaBrasil("")).toBe("");
+  });
+  it("filtra um dia ou a semana de segunda a domingo", () => {
+    expect(intervaloDoPeriodo("todos", "2026-12-29")).toBeNull();
+    expect(intervaloDoPeriodo("dia", "")).toBeNull();
+    const dia = intervaloDoPeriodo("dia", "2026-12-28");
+    expect(abertoNoIntervalo("2026-12-28T11:30:00Z", dia)).toBe(true);
+    expect(abertoNoIntervalo("2026-12-29T11:30:00Z", dia)).toBe(false);
+    const semana = intervaloDoPeriodo("semana", "2026-12-29");
+    expect(semana).toEqual({ inicio: "2026-12-28", fim: "2027-01-03" });
+    expect(intervaloDoPeriodo("semana", "2027-01-03")).toEqual(semana);
+    expect(abertoNoIntervalo("2027-01-04T02:00:00Z", semana)).toBe(true);
+    expect(abertoNoIntervalo("2026-12-27T12:00:00Z", semana)).toBe(false);
+    expect(abertoNoIntervalo("", semana)).toBe(false);
+    expect(abertoNoIntervalo("", null)).toBe(true);
+    expect(somarDias("2026-12-29", 7)).toBe("2027-01-05");
   });
 });
 
