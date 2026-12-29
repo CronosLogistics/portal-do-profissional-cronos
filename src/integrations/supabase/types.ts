@@ -2154,6 +2154,15 @@ export type Database = {
         }[]
       }
       administra_avisos: { Args: Record<PropertyKey, never>; Returns: boolean }
+      agendar_edicao_insider: {
+        Args: {
+          _id: string
+          _perfil: string
+          _publicar_em: string
+          _revisao: number
+        }
+        Returns: string
+      }
       aplicar_carga_ponto_mapeamento: {
         Args: { _carga_id: string }
         Returns: Json
@@ -2265,6 +2274,10 @@ export type Database = {
           full_name: string
           id: string
         }[]
+      }
+      cancelar_agendamento_insider: {
+        Args: { _id: string; _revisao: number }
+        Returns: number
       }
       cancelar_carga_ponto: { Args: { _carga_id: string }; Returns: undefined }
       cancelar_solicitacao_ferias: {
@@ -2422,6 +2435,13 @@ export type Database = {
       iniciar_exclusao_questionario: {
         Args: { _id: string }
         Returns: undefined
+      }
+      insider_agendamentos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          edicao_id: string
+          publicar_em: string
+        }[]
       }
       insider_vigente: {
         Args: Record<PropertyKey, never>
