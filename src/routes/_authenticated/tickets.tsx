@@ -23,7 +23,7 @@ const NENHUM = "__nenhum";
 const LIMITE_ENCERRADOS = 15;
 
 export const Route = createFileRoute("/_authenticated/tickets")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(quadroQuery),
+  loader: ({ context }) => context.queryClient.query({ ...quadroQuery, staleTime: "static" }),
   pendingComponent: () => <p className="p-8 text-sm text-muted-foreground">Carregando tickets…</p>,
   errorComponent: () => <p className="p-8 text-sm text-muted-foreground">Você não tem acesso aos tickets ou a lista do SharePoint está indisponível no momento.</p>,
   notFoundComponent: () => <p className="p-8 text-sm text-muted-foreground">Página não encontrada.</p>,
