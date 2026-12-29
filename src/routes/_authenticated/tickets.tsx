@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, ChevronLeft, ChevronRight, Lock, Mail, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { detalheTicket, quadroTickets, salvarTicket } from "@/lib/tickets.functions";
-import { abertoNoIntervalo, colunasDoQuadro, diaBrasil, estruturarDescricao, intervaloDoPeriodo, nivelPrioridade, pendenciaParaStatus, resumirTicket, somarDias, statusEncerrado, type EdicaoTicket, type NivelPrioridade, type OpcoesTickets, type PeriodoTickets, type Ticket } from "@/lib/tickets.rules";
+import { abertoNoIntervalo, colunasDoQuadro, diaBrasil, estruturarDescricao, intervaloDoPeriodo, mesaParaFiltro, mesasDoFiltro, nivelPrioridade, pendenciaParaStatus, resumirTicket, somarDias, statusEncerrado, type EdicaoTicket, type NivelPrioridade, type OpcoesTickets, type PeriodoTickets, type Ticket } from "@/lib/tickets.rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -106,7 +106,7 @@ function TicketsPage() {
   const passo = periodo === "semana" ? 7 : 1;
   const filtrados = useMemo(() => data.tickets.filter((t) =>
     (responsavel === TODOS || (responsavel === NENHUM ? !t.atribuidoId : t.atribuidoId === responsavel)) &&
-    (mesa === TODOS || t.mesa === mesa) &&
+    (mesa === TODOS || mesaParaFiltro(t.mesa) === mesa) &&
     abertoNoIntervalo(t.criadoEm, intervalo) &&
     (!termo || normalizar(`${t.numero} ${t.assunto} ${t.atribuidoNome} ${t.categoria} ${t.setor}`).includes(termo)),
   ), [data.tickets, responsavel, mesa, intervalo, termo]);
@@ -158,7 +158,7 @@ function TicketsPage() {
           <SelectTrigger className="w-full sm:w-64" aria-label="Filtrar por mesa de trabalho"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value={TODOS}>Todas as mesas de trabalho</SelectItem>
-            {data.opcoes.mesas.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+            {mesasDoFiltro(data.opcoes.mesas).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
           </SelectContent>
         </Select>
         <div className="col-span-2 flex flex-wrap items-center gap-1.5">

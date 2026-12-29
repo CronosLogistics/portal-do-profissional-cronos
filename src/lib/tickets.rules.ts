@@ -21,6 +21,23 @@ export const CAMPOS_LEITURA = ["Title", "Description", "Status", "Assignedto0Loo
 export type PessoaTicket = { id: string; nome: string; email: string };
 export type OpcoesTickets = { status: string[]; mesas: string[]; categorias: string[]; categories: string[]; pessoas: PessoaTicket[] };
 
+/** Agrupamento apenas para consulta; a edição mantém as mesas oficiais do SharePoint. */
+export const MESAS_TI = [
+  "TI - Aquisições e Trocas de Equipamentos",
+  "TI - Chamados de ausência",
+  "TI - Chamados EUA",
+  "TI - CHAMADOS RH",
+  "TI - Incidentes e Problemas",
+] as const;
+
+export function mesaParaFiltro(mesa: string): string {
+  return (MESAS_TI as readonly string[]).includes(mesa) ? "TI" : mesa;
+}
+
+export function mesasDoFiltro(mesas: string[]): string[] {
+  return [...new Set(mesas.map(mesaParaFiltro))];
+}
+
 export type Ticket = {
   id: string;
   numero: string;

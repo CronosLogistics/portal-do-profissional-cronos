@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MESAS_TI, mesaParaFiltro, mesasDoFiltro } from "../lib/tickets.rules";
 import { CAMPO_TICKET, IDS_COM_ACESSO_TICKETS, abertoNoIntervalo, diaBrasil, intervaloDoPeriodo, nivelPrioridade, somarDias, camposParaGravar, colunasDoQuadro, estruturarDescricao, htmlParaTexto, limparDescricao, normalizarTicket, pendenciaParaStatus, podeAcessarTickets, resumirTicket, textoParaHtml, type OpcoesTickets } from "../lib/tickets.rules";
 
 const pessoas = new Map([["23", { id: "23", nome: "Julia Solano", email: "julia.solano@cronoslogistics.com.br" }]]);
@@ -11,6 +12,21 @@ const opcoes: OpcoesTickets = {
 };
 const item = { id: "1716", fields: { Title: "Erro no fluxo", Description: '<p>Veja <a href="/sites/ITTeamGroup/x">aqui</a><script>alert(1)</script></p>', Status: "Novo", Assignedto0LookupId: "23", Solu_x00e7__x00e3_o: "<div><p>Linha 1<br>Linha 2</p></div>", Assunto: "#1716", MesadeTrabalho: "Adm" } };
 const ticket = normalizarTicket(item, pessoas);
+
+describe("Agrupamento de mesas no filtro", () => {
+  it("reúne as cinco mesas circuladas em uma única opção TI", () => {
+    expect(mesasDoFiltro(["Adm", "BI e Inovação", "Sales intelligence", ...MESAS_TI])).toEqual(["Adm", "BI e Inovação", "Sales intelligence", "TI"]);
+    for (const mesa of MESAS_TI) expect(mesaParaFiltro(mesa)).toBe("TI");
+  });
+  it("preserva outras mesas e não modifica as opções oficiais de edição", () => {
+    const mesas = ["BI e Inovação", ...MESAS_TI, "TI - Outra mesa"];
+    const anteriores = [...mesas];
+    expect(mesasDoFiltro(mesas)).toEqual(["BI e Inovação", "TI", "TI - Outra mesa"]);
+    expect(mesaParaFiltro("BI e Inovação")).toBe("BI e Inovação");
+    expect(mesaParaFiltro("TI - Outra mesa")).toBe("TI - Outra mesa");
+    expect(mesas).toEqual(anteriores);
+  });
+});
 
 describe("Acesso ao Kanban de tickets", () => {
   it("libera Administrativo, Tecnologia, TI e administradores", () => {
