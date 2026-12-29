@@ -26,6 +26,8 @@ type ContextoServidor = { supabase: SupabaseClient<Database>; userId: string };
 
 /** E-mail (efetivo) do profissional ativo autenticado: a única identidade que as telas de colaborador aceitam. */
 async function emailDoColaborador(context: ContextoServidor): Promise<string> {
+  const { exigirAcessoTreinamentos } = await import("./treinamentos-acesso.server");
+  await exigirAcessoTreinamentos(context.supabase);
   const { data, error } = await context.supabase.from("profiles").select("email,is_active").eq("id", context.userId).maybeSingle();
   if (error || data?.is_active !== true || !data.email) throw new Error("Profissional não disponível.");
   return emailEfetivo(String(data.email));
