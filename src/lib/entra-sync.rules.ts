@@ -1,3 +1,5 @@
+import { emailDoDominioCorporativo } from "./acesso-portal.rules";
+
 /** Regras puras da sincronização diária com o Microsoft Entra ID. */
 export type EntraUser = {
   id: string;
@@ -46,7 +48,7 @@ export function novosAdmitidos(users: EntraUser[], profiles: ProfileRow[], ativo
     const email = entraEmail(u);
     return u.accountEnabled === true && u.userType === "Member" && !!u.displayName?.trim()
       && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u.id)
-      && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !email.includes("#ext#")
+      && emailDoDominioCorporativo(email) && !email.includes("#ext#")
       && contagens.get(email) === 1 && ativos.has(email) && !oids.has(u.id) && !emails.has(email);
   }).sort((a, b) => entraEmail(a).localeCompare(entraEmail(b)));
 }
@@ -68,7 +70,7 @@ export function computePatch(p: ProfileRow, u: EntraUser | null): ProfilePatch |
     full_name: (u.displayName || p.full_name).trim(),
     email: entraEmail(u) || p.email,
     employee_id: u.employeeId?.trim() || p.employee_id,
-    is_active: u.accountEnabled === true,
+    is_active: u.accountEnabled === true && emailDoDominioCorporativo(entraEmail(u) || p.email),
   };
   const same =
     p.entra_oid === next.entra_oid &&

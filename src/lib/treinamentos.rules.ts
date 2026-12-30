@@ -8,6 +8,7 @@
  */
 import { feriadosEm } from "./ferias-inicio.rules";
 import { normalizarEmail } from "./departamentos.rules";
+import { emailDoDominioCorporativo } from "./acesso-portal.rules";
 import {
   CAMPOS_CONTROLE_FLUXO,
   CLASSIFICACOES_TREINAMENTO,
@@ -42,7 +43,7 @@ export const HORAS_ALERTA_FIM_DO_PRAZO = 4;
 export const DIAS_UTEIS_ATRASO_LISTA = 3;
 export const MAX_TURMAS_AGENDAMENTO = 5;
 export const DIAS_RETENCAO_AVISO_LIDO = 90;
-export const DOMINIO_CORPORATIVO = "cronoslogistics.com.br";
+export { DOMINIO_CORPORATIVO } from "./acesso-portal.rules";
 
 /** Tabela oficial de pontuação (demais classificações não pontuam). Mudanças de regra estão fora desta fase. */
 export const PONTOS_POR_CLASSIFICACAO: Record<ClassificacaoTreinamento, number> = {
@@ -344,7 +345,7 @@ export function rotuloPresencaParticipante(entrada: { presenca: PresencaStatus; 
 
 /** Instrutor externo (sem e-mail corporativo) não acessa o portal. */
 export function podeAcessarPortal(email: string): boolean {
-  return normalizarEmail(email).endsWith(`@${DOMINIO_CORPORATIVO}`);
+  return emailDoDominioCorporativo(email);
 }
 
 /**

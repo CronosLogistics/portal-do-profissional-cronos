@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { emailDoDominioCorporativo } from "./acesso-portal.rules";
 import { entraEmail, type EntraUser } from "./entra-sync.rules";
 
 /** Never sends invitations, creates passwords, confirms email or changes an existing account's roles. */
 export async function provisionarAdmitido(admin: SupabaseClient<Database>, user: EntraUser, sincronizadoEm: string) {
   const email = entraEmail(user);
+  if (!emailDoDominioCorporativo(email)) throw new Error("Admitido sem e-mail @cronoslogistics.com.br.");
   const fullName = user.displayName?.trim() ?? "";
   const employeeId = user.employeeId?.trim() || null;
   const created = await admin.auth.admin.createUser({

@@ -5,8 +5,8 @@ import { filtrarNav, principalNav, visibleModules } from "@/lib/portal-modules";
 
 describe("cadastro de usuários", () => {
   it("normaliza o e-mail para minúsculas, evitando contas duplicadas por caixa", () => {
-    const r = normalizeUserInput({ email: " Ana@Cronos.COM ", fullName: "Ana  Souza", employeeId: "", role: "funcionario" });
-    expect(r.email).toBe("ana@cronos.com");
+    const r = normalizeUserInput({ email: " Ana@CronosLogistics.COM.BR ", fullName: "Ana  Souza", employeeId: "", role: "funcionario" });
+    expect(r.email).toBe("ana@cronoslogistics.com.br");
     expect(r.fullName).toBe("Ana Souza");
   });
 
@@ -15,7 +15,11 @@ describe("cadastro de usuários", () => {
   });
 
   it("exige nome completo", () => {
-    expect(() => normalizeUserInput({ email: "a@b.com", fullName: "  ", employeeId: "", role: "admin" })).toThrow();
+    expect(() => normalizeUserInput({ email: "a@cronoslogistics.com.br", fullName: "  ", employeeId: "", role: "admin" })).toThrow();
+  });
+
+  it("recusa e-mail fora do domínio corporativo", () => {
+    expect(() => normalizeUserInput({ email: "ana@consultoria.com", fullName: "Ana Souza", employeeId: "", role: "funcionario" })).toThrow(/cronoslogistics/);
   });
 });
 

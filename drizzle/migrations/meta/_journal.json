@@ -743,6 +743,13 @@
       "when": 1798624200000,
       "tag": "0105_auditoria_retencao_45_dias",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798632000000,
+      "tag": "0106_acesso_dominio_corporativo",
+      "breakpoints": true
     }
   ]
 }

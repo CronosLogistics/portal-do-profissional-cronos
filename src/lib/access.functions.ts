@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { emailDoDominioCorporativo } from "@/lib/acesso-portal.rules";
 
 type MicrosoftIdentity = { oid: string | null; name: string | null; email: string | null };
 
@@ -28,10 +29,12 @@ export const registrarAcesso = createServerFn({ method: "POST" })
     if (import.meta.env.DEV && !process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
       const { data: perfil, error } = await context.supabase
         .from("profiles")
-        .select("is_active")
+        .select("is_active, email")
         .eq("id", context.userId)
         .maybeSingle();
-      if (error || perfil?.is_active !== true) throw new Error("Profissional não disponível.");
+      if (error || perfil?.is_active !== true || !emailDoDominioCorporativo(perfil.email)) {
+        throw new Error("Profissional não disponível.");
+      }
       // Do not fabricate access records or update corporate identity without admin credentials.
       return { ok: true, registroIgnorado: true };
     }
@@ -57,12 +60,18 @@ export const registrarAcesso = createServerFn({ method: "POST" })
       .eq("id", context.userId)
       .maybeSingle();
 
+    const email = (ms.email ?? current?.email ?? au.user.email ?? "").toLowerCase();
+    if (!emailDoDominioCorporativo(email)) {
+      if (current) await supabaseAdmin.from("profiles").update({ is_active: false }).eq("id", context.userId);
+      throw new Error("Acesso restrito a contas @cronoslogistics.com.br.");
+    }
+
     const now = new Date().toISOString();
     const { error: upErr } = await supabaseAdmin.from("profiles").upsert({
       id: context.userId,
       entra_oid: ms.oid,
       full_name: ms.name?.trim() || current?.full_name || "",
-      email: (ms.email ?? current?.email ?? au.user.email ?? "").toLowerCase(),
+      email,
       is_active: true,
       primeiro_acesso: current?.primeiro_acesso ?? now,
       ultimo_acesso: now,

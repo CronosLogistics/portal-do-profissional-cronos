@@ -60,7 +60,7 @@ function AuthPage() {
         <div className="login-form-content">
           <span className="login-eyebrow">PORTAL DO PROFISSIONAL</span>
           <h1>Bem-vindo(a).</h1>
-          <p className="login-description">Entre com sua conta corporativa para acessar o portal.</p>
+          <p className="login-description">Entre com sua conta Microsoft @cronoslogistics.com.br para acessar o portal.</p>
           <Button type="button" className="login-microsoft" disabled={loading} onClick={handleMicrosoft}>
             {loading ? <Loader2 className="animate-spin" /> : <svg viewBox="0 0 21 21" aria-hidden="true" className="microsoft-icon"><rect x="1" y="1" width="9" height="9" className="ms-red" /><rect x="11" y="1" width="9" height="9" className="ms-green" /><rect x="1" y="11" width="9" height="9" className="ms-blue" /><rect x="11" y="11" width="9" height="9" className="ms-yellow" /></svg>}
             {loading ? "Conectando..." : "Entrar com Microsoft"}<ArrowRight className="ml-auto" />

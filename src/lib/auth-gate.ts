@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { registrarAcesso } from "@/lib/access.functions";
+import { emailDoDominioCorporativo } from "@/lib/acesso-portal.rules";
 import { currentUserQueryKey } from "@/hooks/useAuth";
 
 let verificacao: { userId: string; promise: Promise<User | null> } | null = null;
@@ -37,11 +38,11 @@ async function verificarAcesso(queryClient: QueryClient): Promise<User | null> {
 
   const pendente = iniciarRegistro(queryClient, user.id);
 
-  // Contas desativadas não acessam o portal, mesmo com sessão antiga.
-  let ativo = await perfilAtivo(user.id);
+  // Contas desativadas ou fora do domínio corporativo não acessam o portal, mesmo com sessão antiga.
+  let ativo = await perfilPodeEntrar(user.id);
   if (!ativo) {
     await pendente;
-    ativo = await perfilAtivo(user.id);
+    ativo = await perfilPodeEntrar(user.id);
   }
   if (!ativo) {
     await supabase.auth.signOut();
@@ -50,9 +51,9 @@ async function verificarAcesso(queryClient: QueryClient): Promise<User | null> {
   return user;
 }
 
-async function perfilAtivo(userId: string) {
-  const { data } = await supabase.from("profiles").select("is_active").eq("id", userId).maybeSingle();
-  return data?.is_active === true;
+async function perfilPodeEntrar(userId: string) {
+  const { data } = await supabase.from("profiles").select("is_active, email").eq("id", userId).maybeSingle();
+  return data?.is_active === true && emailDoDominioCorporativo(data.email);
 }
 
 function iniciarRegistro(queryClient: QueryClient, userId: string): Promise<void> {

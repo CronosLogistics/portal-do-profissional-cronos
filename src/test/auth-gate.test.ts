@@ -30,7 +30,7 @@ describe("gate de acesso do portal", () => {
     sessionStorage.clear();
     mocks.getSession.mockResolvedValue(sessao("u1"));
     mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
-    mocks.perfil.mockResolvedValue({ data: { is_active: true } });
+    mocks.perfil.mockResolvedValue({ data: { is_active: true, email: "ana@cronoslogistics.com.br" } });
     mocks.registrarAcesso.mockResolvedValue({ ok: true });
   });
   afterEach(() => vi.clearAllMocks());
@@ -63,16 +63,16 @@ describe("gate de acesso do portal", () => {
   });
 
   it("encerra a sessão de conta desativada e não guarda a negação", async () => {
-    mocks.perfil.mockResolvedValue({ data: { is_active: false } });
+    mocks.perfil.mockResolvedValue({ data: { is_active: false, email: "ana@cronoslogistics.com.br" } });
     expect(await garantirAcesso(qc)).toBeNull();
     expect(mocks.signOut).toHaveBeenCalled();
-    mocks.perfil.mockResolvedValue({ data: { is_active: true } });
+    mocks.perfil.mockResolvedValue({ data: { is_active: true, email: "ana@cronoslogistics.com.br" } });
     expect(await garantirAcesso(qc)).toEqual({ id: "u1" });
     expect(mocks.getUser).toHaveBeenCalledTimes(2);
   });
 
   it("espera o registro antes de negar quando o perfil ainda não existe", async () => {
-    mocks.perfil.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce({ data: { is_active: true } });
+    mocks.perfil.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce({ data: { is_active: true, email: "ana@cronoslogistics.com.br" } });
     expect(await garantirAcesso(qc)).toEqual({ id: "u1" });
     expect(mocks.registrarAcesso).toHaveBeenCalledTimes(1);
     expect(mocks.signOut).not.toHaveBeenCalled();
@@ -97,6 +97,12 @@ describe("gate de acesso do portal", () => {
   it("falha do servidor de autenticação nega o acesso", async () => {
     mocks.getUser.mockResolvedValue({ data: { user: null }, error: { message: "expired" } });
     expect(await garantirAcesso(qc)).toBeNull();
+  });
+
+  it("encerra a sessão de conta ativa fora do domínio corporativo", async () => {
+    mocks.perfil.mockResolvedValue({ data: { is_active: true, email: "externo@consultoria.com" } });
+    expect(await garantirAcesso(qc)).toBeNull();
+    expect(mocks.signOut).toHaveBeenCalled();
   });
 });
 

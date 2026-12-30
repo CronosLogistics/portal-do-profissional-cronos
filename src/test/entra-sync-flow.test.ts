@@ -12,8 +12,8 @@ vi.mock("@/lib/perfil.server", () => ({ cadastrosAtivos: mocks.ativos }));
 vi.mock("@/lib/departamentos.server", () => ({ sincronizarDepartamentos: mocks.departments }));
 vi.mock("@/lib/entra-admissions.server", () => ({ provisionarAdmitido: mocks.provision }));
 
-const user: EntraUser = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ana Souza", mail: "ana@cronos.com", userPrincipalName: null, accountEnabled: true, employeeId: null, userType: "Member" };
-const profile: ProfileRow = { id: "auth-ana", email: "ana@cronos.com", full_name: "Ana Souza", entra_oid: user.id, employee_id: null, is_active: true };
+const user: EntraUser = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ana Souza", mail: "ana@cronoslogistics.com.br", userPrincipalName: null, accountEnabled: true, employeeId: null, userType: "Member" };
+const profile: ProfileRow = { id: "auth-ana", email: "ana@cronoslogistics.com.br", full_name: "Ana Souza", entra_oid: user.id, employee_id: null, is_active: true };
 
 function database(profiles: ProfileRow[] = []) {
   const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }), in: vi.fn().mockResolvedValue({ error: null }) });
@@ -58,8 +58,8 @@ describe("fluxo diário/manual de atualização do organograma", () => {
     expect(mocks.provision).not.toHaveBeenCalled();
   });
   it("profissional sem mudança só recebe a marca de sincronização, em lote", async () => {
-    const db = database([profile, { ...profile, id: "auth-bia", email: "bia@cronos.com" }]);
-    const bia = { ...user, id: "22222222-2222-4222-8222-222222222222", displayName: "Bia", mail: "bia@cronos.com" };
+    const db = database([profile, { ...profile, id: "auth-bia", email: "bia@cronoslogistics.com.br" }]);
+    const bia = { ...user, id: "22222222-2222-4222-8222-222222222222", displayName: "Bia", mail: "bia@cronoslogistics.com.br" };
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ value: [user, bia] })));
     mocks.ativos.mockResolvedValue(new Map([[user.mail, {}], [bia.mail, {}]]));
     await runEntraSync();
@@ -102,7 +102,7 @@ describe("fluxo diário/manual de atualização do organograma", () => {
   });
   it("limita o lote a 50 admissões e informa as restantes", async () => {
     database();
-    const users = Array.from({ length: 51 }, (_, i) => ({ ...user, id: `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`, mail: `p${i}@cronos.com` }));
+    const users = Array.from({ length: 51 }, (_, i) => ({ ...user, id: `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`, mail: `p${i}@cronoslogistics.com.br` }));
     mocks.ativos.mockResolvedValue(new Map(users.map((u) => [u.mail, {}])));
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ value: users })));
     expect(await runEntraSync()).toMatchObject({ sucesso: true, incluidos: 50, pendentes: 1 });

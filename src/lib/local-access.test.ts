@@ -22,8 +22,8 @@ import { escopoDepartamento, sincronizarDepartamentos } from "./departamentos.se
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-function clientFor(isActive: boolean, error: unknown = null) {
-  const maybeSingle = vi.fn().mockResolvedValue({ data: { is_active: isActive, email: "professional@example.test" }, error });
+function clientFor(isActive: boolean, error: unknown = null, email = "professional@cronoslogistics.com.br") {
+  const maybeSingle = vi.fn().mockResolvedValue({ data: { is_active: isActive, email }, error });
   const eq = vi.fn().mockReturnValue({ maybeSingle });
   const select = vi.fn().mockReturnValue({ eq });
   return {
@@ -62,6 +62,11 @@ describe("desenvolvimento local sem credencial administrativa", () => {
   it("não libera profissional inativo", async () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     await expect(invokeRegistration({ data: { providerToken: null }, context: { userId: "current-user", supabase: clientFor(false) } })).rejects.toThrow("Profissional não disponível.");
+  });
+
+  it("não libera profissional ativo fora do domínio corporativo", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    await expect(invokeRegistration({ data: { providerToken: null }, context: { userId: "current-user", supabase: clientFor(true, null, "externo@consultoria.com") } })).rejects.toThrow("Profissional não disponível.");
   });
 
   it("não ignora falhas na consulta do perfil", async () => {
