@@ -14,11 +14,138 @@ export type ItemAnaliseNC = {
 export type PendenciaNC = {
   id: string;
   nc: string;
+  ncLookupId: string;
   status: "No prazo" | "A vencer" | "Vencido";
   diasSemResposta: number;
   responsavel: string;
   link: string;
 };
+
+/** Ficha do Controle de NC (RQ-00-02) exibida na expansão da linha de pendência. */
+export type DetalheNC = {
+  id: string;
+  numero: string;
+  referenciasInternas: string;
+  responsavelPreenchimento: string;
+  origem: string;
+  departamentoResponsavel: string;
+  profissionalResponsavel: string;
+  profissionalForaDoQuadro: string;
+  cliente: string;
+  reclamacaoCliente: string;
+  tipoFornecedor: string;
+  nomeFornecedor: string;
+  detalhamento: string;
+  acoesImediatas: string;
+  valorLoss: string;
+  ajusteFinanceiro: string;
+};
+
+/** Campos projetados da lista Controle de NC para a ficha sob demanda. */
+export const CAMPOS_DETALHE_NC = [
+  "Title",
+  "field_4",
+  "AuthorLookupId",
+  "field_8",
+  "field_10",
+  "COLABORADORRESPONS_x00c1_VEL_NEWLookupId",
+  "Colaborador_x0020_n_x00e3_o_x002",
+  "field_14",
+  "field_17",
+  "field_19",
+  "field_18",
+  "field_20",
+  "field_23",
+  "field_27",
+  "field_29",
+  "field_35",
+] as const;
+
+/** Texto da ficha: remove HTML e preserva quebras de linha dos campos longos. */
+export function textoNc(v: unknown): string {
+  return String(v ?? "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li)>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Campo vazio, nulo ou só com traço não entra na ficha. Zero numérico permanece. */
+export function campoNcPreenchido(v: unknown): boolean {
+  if (typeof v === "number") return Number.isFinite(v);
+  const t = textoNc(v);
+  return t !== "" && t !== "-";
+}
+
+const reaisNc = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Valor do loss em BRL quando for só número; senão mantém o texto informado (ex.: USD). */
+export function formatarValorLossNc(valorLoss: unknown, valorBrl?: unknown): string {
+  if (typeof valorLoss === "number" && Number.isFinite(valorLoss)) return reaisNc(valorLoss);
+  const texto = textoNc(valorLoss);
+  if (texto) {
+    const compacto = texto.replace(/\s/g, "");
+    if (/^-?\d+([.,]\d+)?$/.test(compacto) || /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(compacto)) {
+      const n = Number(compacto.replace(/\./g, "").replace(",", "."));
+      if (Number.isFinite(n)) return reaisNc(n);
+    }
+    return texto;
+  }
+  if (typeof valorBrl === "number" && Number.isFinite(valorBrl)) return reaisNc(valorBrl);
+  const brlTexto = textoNc(valorBrl);
+  return campoNcPreenchido(brlTexto) ? brlTexto : "";
+}
+
+const nomePessoaNc = (v: unknown, usuarios: Map<string, { email: string; nome: string }>): string => {
+  const ids = Array.isArray(v) ? v : [v];
+  return ids.flatMap((item) => {
+    if (item && typeof item === "object") {
+      const o = item as { LookupValue?: unknown; LookupId?: unknown; Title?: unknown };
+      const rotulo = textoNc(o.LookupValue ?? o.Title);
+      if (rotulo) return [rotulo.replace(/\s*-\s*Cronos Logistics$/i, "").trim()];
+      item = o.LookupId;
+    }
+    const nome = usuarios.get(String(item ?? ""))?.nome ?? "";
+    return nome ? [nome] : [];
+  }).join(", ");
+};
+
+/** Monta a ficha a partir dos campos do Controle de NC e da lista de usuários do site. */
+export function montarDetalheNC(
+  item: ItemAnaliseNC,
+  usuarios: Map<string, { email: string; nome: string }>,
+): DetalheNC {
+  const f = item.fields;
+  return {
+    id: item.id,
+    numero: textoNc(f["Title"]),
+    referenciasInternas: textoNc(f["field_4"]),
+    responsavelPreenchimento: nomePessoaNc(f["AuthorLookupId"] ?? f["Author"], usuarios),
+    origem: textoNc(f["field_8"]),
+    departamentoResponsavel: textoNc(f["field_10"]),
+    profissionalResponsavel: nomePessoaNc(f["COLABORADORRESPONS_x00c1_VEL_NEWLookupId"] ?? f["COLABORADORRESPONS_x00c1_VEL_NEW"], usuarios),
+    profissionalForaDoQuadro: textoNc(f["Colaborador_x0020_n_x00e3_o_x002"]),
+    cliente: textoNc(f["field_14"]),
+    reclamacaoCliente: textoNc(f["field_17"]),
+    tipoFornecedor: textoNc(f["field_19"]),
+    nomeFornecedor: textoNc(f["field_18"]),
+    detalhamento: textoNc(f["field_20"]),
+    acoesImediatas: textoNc(f["field_23"]),
+    valorLoss: formatarValorLossNc(f["field_27"], f["field_29"]),
+    ajusteFinanceiro: textoNc(f["field_35"]),
+  };
+}
+
+/** IDs do Controle de NC ligados às pendências visíveis (próprias ou da equipe). */
+export function lookupIdsNc(pendencias: readonly Pick<PendenciaNC, "ncLookupId">[]): Set<string> {
+  return new Set(pendencias.map((p) => p.ncLookupId).filter((id) => !!id));
+}
 
 export const LINK_ANALISE_NC = "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/Plano%20de%20ao/EditForm.aspx?ID=";
 
@@ -66,6 +193,7 @@ export function pendenciasDoUsuario(
       return {
         id: i.id,
         nc: ncs.get(String(i.fields.NCLookupId ?? "")) ?? "-",
+        ncLookupId: String(i.fields.NCLookupId ?? ""),
         status: cfg.status(dias),
         diasSemResposta: dias,
         responsavel: usuarios.get(String(i.fields.Respons_x00e1_velLookupId))?.nome ?? "",
@@ -109,6 +237,7 @@ export function planosDoUsuario(
       return {
         id: i.id,
         nc: ncs.get(String(i.fields.NCLookupId ?? "")) ?? "-",
+        ncLookupId: String(i.fields.NCLookupId ?? ""),
         status: s.status,
         diasSemResposta: s.diasAtraso,
         responsavel: usuarios.get(String(i.fields.Respons_x00e1_velLookupId))?.nome ?? "",

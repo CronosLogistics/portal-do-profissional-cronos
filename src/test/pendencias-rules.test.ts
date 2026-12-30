@@ -47,6 +47,7 @@ describe("pendências de análise de NC", () => {
     const r = pendenciasDoUsuario([item("1", "1", "2026-10-30T10:00:00Z"), item("2", "2", "2026-10-30T10:00:00Z")], "ANA@cronos.com", usuarios, new Map([["9", "561/26"]]), agora);
     expect(r.map((p) => p.id)).toEqual(["1"]);
     expect(r[0]?.nc).toBe("561/26");
+    expect(r[0]?.ncLookupId).toBe("9");
     expect(r[0]?.link).toContain("EditForm.aspx?ID=1");
   });
   it("ignora análises fechadas", () => {
@@ -130,5 +131,63 @@ describe("Controle de Loss", () => {
       link: "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/ControleDeLoss/EditForm.aspx?ID=7",
       linkNc: "https://cronoslogisticscombr.sharepoint.com/sites/qualityteamgroup/Lists/RQ0002%20%20Controle%20de%20NC%20%20v2/DispForm.aspx?ID=975",
     });
+  });
+});
+
+import { campoNcPreenchido, formatarValorLossNc, lookupIdsNc, montarDetalheNC, textoNc } from "@/lib/pendencias.rules";
+describe("Ficha do Controle de NC", () => {
+  const usuariosNc = new Map([["21", { email: "preenche@cronos.com", nome: "Quem Preencheu" }], ["32", { email: "resp@cronos.com", nome: "Colaborador Resp" }]]);
+  const item = (extra: Record<string, unknown> = {}) => ({
+    id: "975",
+    fields: {
+      Title: "698/26",
+      field_4: "IA12321/25",
+      AuthorLookupId: "21",
+      field_8: "Externa",
+      field_10: "Operação - IA",
+      COLABORADORRESPONS_x00c1_VEL_NEWLookupId: "32",
+      field_14: "HEINZ",
+      field_17: "Sim",
+      field_19: "Agente",
+      field_18: "TRACOSA",
+      field_20: "O cliente pediu<br>ajuste",
+      field_23: "Supervisor envolvido",
+      field_27: "0",
+      field_35: "Não",
+      ...extra,
+    },
+  });
+  it("mapeia os campos da lista e resolve pessoas pelo lookup", () => {
+    expect(montarDetalheNC(item(), usuariosNc)).toEqual({
+      id: "975",
+      numero: "698/26",
+      referenciasInternas: "IA12321/25",
+      responsavelPreenchimento: "Quem Preencheu",
+      origem: "Externa",
+      departamentoResponsavel: "Operação - IA",
+      profissionalResponsavel: "Colaborador Resp",
+      profissionalForaDoQuadro: "",
+      cliente: "HEINZ",
+      reclamacaoCliente: "Sim",
+      tipoFornecedor: "Agente",
+      nomeFornecedor: "TRACOSA",
+      detalhamento: "O cliente pediu\najuste",
+      acoesImediatas: "Supervisor envolvido",
+      valorLoss: formatarValorLossNc("0"),
+      ajusteFinanceiro: "Não",
+    });
+  });
+  it("formata loss numérico em BRL e preserva texto em outra moeda", () => {
+    expect(formatarValorLossNc("2830").replace(/\s/g, " ")).toBe("R$ 2.830,00");
+    expect(formatarValorLossNc("USD 500,00")).toBe("USD 500,00");
+    expect(formatarValorLossNc("", 1698).replace(/\s/g, " ")).toBe("R$ 1.698,00");
+    expect(campoNcPreenchido("")).toBe(false);
+    expect(campoNcPreenchido("-")).toBe(false);
+    expect(campoNcPreenchido(null)).toBe(false);
+    expect(campoNcPreenchido(0)).toBe(true);
+    expect(textoNc("A<br>B")).toBe("A\nB");
+  });
+  it("só considera lookups das pendências visíveis", () => {
+    expect([...lookupIdsNc([{ ncLookupId: "9" }, { ncLookupId: "" }, { ncLookupId: "9" }])]).toEqual(["9"]);
   });
 });

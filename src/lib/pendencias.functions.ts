@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { PendenciaLoss, PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
+import type { DetalheNC, PendenciaLoss, PendenciaNC, PendenciaNPS, PendenciaRevisao } from "@/lib/pendencias.rules";
 import { normalizarEmail, unirPendencias } from "./departamentos.rules";
 
 export type ListasQualidade = {
@@ -69,4 +70,39 @@ export const minhasPendencias = createServerFn({ method: "GET" })
       console.error(e);
       return vazio(e instanceof Error ? e.message : "Falha ao carregar as pendências.");
     }
+  });
+
+const pedidoDetalheNC = z.object({
+  ncLookupId: z.string().regex(/^\d{1,12}$/).optional(),
+  numero: z.string().trim().min(1).max(40).optional(),
+}).refine((d) => !!d.ncLookupId || !!d.numero, { message: "Informe a NC." });
+
+/** Ficha do Controle de NC, só se a NC estiver entre as pendências próprias ou dos liderados. */
+export const detalhesNC = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => pedidoDetalheNC.parse(d))
+  .handler(async ({ context, data }): Promise<DetalheNC> => {
+    const { data: perfil } = await context.supabase.from("profiles").select("email,is_active").eq("id", context.userId).maybeSingle();
+    if (!perfil?.email || perfil.is_active !== true) throw new Error("Profissional não disponível.");
+    const { escopoDepartamento } = await import("./departamentos.server");
+    const escopo = await escopoDepartamento(context.supabase, context.userId);
+    const { dadosAnaliseNC, detalheNC } = await import("@/lib/pendencias.server");
+    const { pendenciasDoUsuario, planosDoUsuario, lookupIdsNc } = await import("@/lib/pendencias.rules");
+    const d = await dadosAnaliseNC();
+    const agora = new Date();
+    const vaz = new Map<string, string>();
+    const emails = [...new Set([normalizarEmail(perfil.email), ...escopo.emails])];
+    const visiveis = unirPendencias(emails, (email) => [
+      ...pendenciasDoUsuario(d.itens, email, d.usuarios, vaz, agora, "analise"),
+      ...pendenciasDoUsuario(d.itensMaior, email, d.usuarios, vaz, agora, "maior"),
+      ...planosDoUsuario(d.itensPlano, email, d.usuarios, vaz, agora),
+    ]);
+    const permitidos = lookupIdsNc(visiveis);
+    const lookupId = data.ncLookupId
+      || visiveis.find((p) => p.nc === data.numero)?.ncLookupId
+      || "";
+    if (!lookupId || !permitidos.has(lookupId)) throw new Error("Você não tem acesso a esta NC.");
+    const ficha = await detalheNC({ ncLookupId: lookupId }, d.usuarios);
+    if (!ficha) throw new Error("NC não encontrada no Controle da Qualidade.");
+    return ficha;
   });

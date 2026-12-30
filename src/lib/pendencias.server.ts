@@ -1,4 +1,4 @@
-import { textoSimples, type DocumentoControlado, type ItemAnaliseNC } from "@/lib/pendencias.rules";
+import { CAMPOS_DETALHE_NC, montarDetalheNC, textoSimples, type DetalheNC, type DocumentoControlado, type ItemAnaliseNC } from "@/lib/pendencias.rules";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev";
 const SITE = "cronoslogisticscombr.sharepoint.com,bab7a2b3-a0a2-4ade-8ae1-646c300682c8,6caaae7c-2a4d-4322-82a8-354fe45cfde2";
@@ -113,4 +113,49 @@ export async function linksNCPorTitulo(titulos: string[]): Promise<Map<string, s
   const out = new Map<string, string>();
   for (const t of titulos) { const id = ncIdsPorTitulo.get(t.trim())?.id; if (id) out.set(t, NC_CONTROLE_URL + encodeURIComponent(id)); }
   return out;
+}
+
+const cacheDetalheNC = new Map<string, { em: number; item: ItemAnaliseNC }>();
+const SELECAO_DETALHE_NC = CAMPOS_DETALHE_NC.join(",");
+
+async function lerItemControleNC(id: string): Promise<ItemAnaliseNC | null> {
+  const cached = cacheDetalheNC.get(id);
+  if (cached && Date.now() - cached.em < CACHE_MS) return cached.item;
+  const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${LISTA_CONTROLE_NC}/items/${encodeURIComponent(id)}?$expand=fields($select=${SELECAO_DETALHE_NC})`, { headers: headers(), signal: AbortSignal.timeout(20000) });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    console.error(`SharePoint NC detalhe [${res.status}]: ${(await res.text()).slice(0, 200)}`);
+    throw new Error(res.status === 403 ? "Sem permissão para ler a ficha da NC." : "Falha ao consultar a ficha da NC.");
+  }
+  const body = (await res.json()) as ItemAnaliseNC;
+  if (!body?.id || !body.fields) return null;
+  const item = { id: String(body.id), fields: body.fields };
+  cacheDetalheNC.set(id, { em: Date.now(), item });
+  return item;
+}
+
+async function idNcPorTitulo(titulo: string): Promise<string | null> {
+  const t = titulo.trim();
+  if (!t || t === "-") return null;
+  const agora = Date.now();
+  const cached = ncIdsPorTitulo.get(t);
+  if (cached && agora - cached.em <= 60 * 60 * 1000) return cached.id;
+  const filtro = encodeURIComponent(`fields/Title eq '${t.replace(/'/g, "''")}'`);
+  const res = await fetch(`${GATEWAY_URL}/azure_graph/v1.0/sites/${SITE}/lists/${LISTA_CONTROLE_NC}/items?$filter=${filtro}&$select=id&$top=1`, { headers: headers(), signal: AbortSignal.timeout(20000) });
+  if (!res.ok) {
+    console.error(`SharePoint NC por título [${res.status}]: ${(await res.text()).slice(0, 200)}`);
+    throw new Error("Falha ao localizar a NC pelo número.");
+  }
+  const body = (await res.json()) as { value?: { id: string }[] };
+  const id = body.value?.[0]?.id ?? null;
+  ncIdsPorTitulo.set(t, { id, em: agora });
+  return id;
+}
+
+/** Ficha da NC a partir do ID do Controle ou do número (Title), com cache curto em memória. */
+export async function detalheNC(pedido: { ncLookupId?: string; numero?: string }, usuarios: Map<string, { email: string; nome: string }>): Promise<DetalheNC | null> {
+  const id = (pedido.ncLookupId ?? "").trim() || (pedido.numero ? await idNcPorTitulo(pedido.numero) : null);
+  if (!id) return null;
+  const item = await lerItemControleNC(id);
+  return item ? montarDetalheNC(item, usuarios) : null;
 }
