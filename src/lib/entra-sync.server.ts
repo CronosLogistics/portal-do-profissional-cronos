@@ -33,8 +33,16 @@ async function fetchAllEntraUsers(): Promise<EntraUser[]> {
 export type SyncOrigin = "automatica" | "manual";
 
 /** Sincroniza os cadastros do portal com o diretório Microsoft e registra o resultado. */
+async function purgarLogsAuditoria(
+  supabaseAdmin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"],
+) {
+  const { error } = await supabaseAdmin.rpc("purgar_auditoria_logs");
+  if (error) console.error("Falha ao aplicar retenção dos logs de auditoria:", error.message);
+}
+
 export async function runEntraSync(opts: { origem: SyncOrigin; disparadoPor?: string | null } = { origem: "automatica" }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await purgarLogsAuditoria(supabaseAdmin);
   const lock = await supabaseAdmin.rpc("reservar_sincronizacao");
   if (lock.error) throw new Error("Não foi possível iniciar a sincronização.");
   if (lock.data !== true) {

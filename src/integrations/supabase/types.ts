@@ -2755,6 +2755,10 @@ export type Database = {
         Args: { _id: string; _perfil: string; _revisao: number }
         Returns: string
       }
+      purgar_auditoria_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       questionario_para_usuario: {
         Args: { _questionario_id: string; _usuario_id: string }
         Returns: boolean

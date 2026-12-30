@@ -29,7 +29,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("LOVABLE_API_KEY", "test-key");
   vi.stubEnv("AZURE_GRAPH_API_KEY", "test-graph-key");
-  mocks.rpc.mockResolvedValue({ data: true, error: null });
+  mocks.rpc.mockImplementation(async (fn: string) => {
+    if (fn === "purgar_auditoria_logs") return { data: 0, error: null };
+    return { data: true, error: null };
+  });
   mocks.ativos.mockResolvedValue(new Map([[user.mail, {}]]));
   mocks.ban.mockResolvedValue({ error: null });
   mocks.departments.mockResolvedValue(undefined);
@@ -89,8 +92,12 @@ describe("fluxo diário/manual de atualização do organograma", () => {
     expect(mocks.ban).not.toHaveBeenCalled();
   });
   it("a trava impede duas sincronizações simultâneas", async () => {
-    mocks.rpc.mockResolvedValue({ data: false, error: null });
+    mocks.rpc.mockImplementation(async (fn: string) => {
+      if (fn === "purgar_auditoria_logs") return { data: 0, error: null };
+      return { data: false, error: null };
+    });
     expect(await runEntraSync()).toMatchObject({ emAndamento: true, incluidos: 0 });
+    expect(mocks.rpc).toHaveBeenCalledWith("purgar_auditoria_logs");
     expect(fetch).not.toHaveBeenCalled();
   });
   it("limita o lote a 50 admissões e informa as restantes", async () => {

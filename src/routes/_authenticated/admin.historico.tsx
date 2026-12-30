@@ -101,6 +101,7 @@ function HistoricoPage() {
         <History className="h-6 w-6 text-primary" />
         <h1 className="text-2xl font-bold text-secondary">Histórico</h1>
       </div>
+      <p className="text-sm text-muted-foreground">Os registros ficam disponíveis por 45 dias.</p>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select value={autor} onValueChange={(v) => { setAutor(v); setPagina(0); }}>
