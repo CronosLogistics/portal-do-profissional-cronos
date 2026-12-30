@@ -750,6 +750,13 @@
       "when": 1798632000000,
       "tag": "0106_acesso_dominio_corporativo",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798633892461,
+      "tag": "0107_aplicar_pendentes_105_106",
+      "breakpoints": true
     }
   ]
 }
