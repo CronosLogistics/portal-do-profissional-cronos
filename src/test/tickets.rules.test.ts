@@ -48,6 +48,17 @@ describe("Acesso ao Kanban de tickets", () => {
 });
 
 describe("Leitura do ticket", () => {
+  it("resolve quem abriu o chamado separadamente de quem atende e mantém o autor no quadro", () => {
+    const diretorio = new Map([...pessoas, ["9", { id: "9", nome: "Autor do chamado", email: "autor@cronoslogistics.com.br" }] as const]);
+    const lido = normalizarTicket({ ...item, fields: { ...item.fields, AuthorLookupId: 9 } }, diretorio);
+    expect(lido.autorNome).toBe("Autor do chamado");
+    expect(lido.atribuidoNome).toBe("Julia Solano");
+    expect(resumirTicket(lido).autorNome).toBe("Autor do chamado");
+  });
+  it("não inventa um autor quando o SharePoint não o informa ou o usuário não é encontrado", () => {
+    expect(ticket.autorNome).toBe("");
+    expect(normalizarTicket({ ...item, fields: { ...item.fields, AuthorLookupId: "999" } }, pessoas).autorNome).toBe("");
+  });
   it("retira apenas a descrição extensa do quadro, mantendo campos e todos os cartões", () => {
     const completo = { ...ticket, descricaoHtml: "x".repeat(50_000) };
     const quadro = Array.from({ length: 1648 }, (_, i) => resumirTicket({ ...completo, id: String(i) }));

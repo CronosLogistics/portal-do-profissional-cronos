@@ -16,7 +16,7 @@ export const CAMPO_TICKET = {
   category: "Category_x002d_Sub",
 } as const;
 
-export const CAMPOS_LEITURA = ["Title", "Description", "Status", "Assignedto0LookupId", "Solu_x00e7__x00e3_o", "MotivoCancelamento", "MesadeTrabalho", "Categoria_x002d_Sub", "Category_x002d_Sub", "Assunto", "Priori", "TipodeTicket", "SetordoSolicitante_", "Created", "Modified", "SLAEsperado", "Situa_x00e7__x00e3_o_x0020_do_x0"] as const;
+export const CAMPOS_LEITURA = ["Title", "Description", "Status", "Assignedto0LookupId", "AuthorLookupId", "Solu_x00e7__x00e3_o", "MotivoCancelamento", "MesadeTrabalho", "Categoria_x002d_Sub", "Category_x002d_Sub", "Assunto", "Priori", "TipodeTicket", "SetordoSolicitante_", "Created", "Modified", "SLAEsperado", "Situa_x00e7__x00e3_o_x0020_do_x0"] as const;
 
 export type PessoaTicket = { id: string; nome: string; email: string };
 export type OpcoesTickets = { status: string[]; mesas: string[]; categorias: string[]; categories: string[]; pessoas: PessoaTicket[] };
@@ -46,6 +46,7 @@ export type Ticket = {
   status: string;
   atribuidoId: string | null;
   atribuidoNome: string;
+  autorNome: string;
   solucao: string;
   motivoCancelamento: string;
   mesa: string;
@@ -190,6 +191,7 @@ export function normalizarTicket(item: ItemTicket, pessoas: Map<string, PessoaTi
     status: texto(f["Status"]),
     atribuidoId,
     atribuidoNome: atribuidoId ? (pessoas.get(atribuidoId)?.nome ?? "") : "",
+    autorNome: pessoas.get(texto(f["AuthorLookupId"]))?.nome ?? "",
     solucao: htmlParaTexto(texto(f["Solu_x00e7__x00e3_o"])),
     motivoCancelamento: texto(f["MotivoCancelamento"]),
     mesa: texto(f["MesadeTrabalho"]),

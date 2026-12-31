@@ -225,6 +225,7 @@ function TicketsPage() {
                       </div>
                       <p className="mt-1 line-clamp-3 text-sm font-medium text-foreground">{t.assunto}</p>
                       {t.mesa && <p className="mt-2 truncate text-xs text-muted-foreground">{t.mesa}</p>}
+                      <p className="mt-2 break-words text-xs text-muted-foreground">Aberto por: {t.autorNome || "Não informado"}</p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <span className="min-w-0 truncate text-xs text-muted-foreground">{t.atribuidoNome || "Sem responsável"}</span>
                         {t.atribuidoNome && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{iniciais(t.atribuidoNome)}</span>}
@@ -320,6 +321,7 @@ function CartaoTicket({ ticket, opcoes, colunas, statusInicial, salvando, onFech
             </span>
           </DialogTitle>
           <DialogDescription className="sr-only">Detalhes do ticket {ticket.numero}. A descrição permanece somente leitura.</DialogDescription>
+          <p className="pt-2 text-sm text-muted-foreground">Aberto por: {ticket.autorNome || "Não informado"}</p>
         </DialogHeader>
 
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); if (!erro) onSalvar({ ...f, atribuidoId: f.atribuidoId || null }); }}>
